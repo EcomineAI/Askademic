@@ -665,17 +665,17 @@ export default function ProfileEditModal({
         { id: 'name',    label: 'Name & Title', icon: Tag },
       ],
     },
-    ...(!isPC && isFaculty ? [{
+    ...(isFaculty ? (isPC || role === 'dean' ? [] : [{
       group: 'WORK',
       items: [
         { id: 'professional', label: 'Professional', icon: Briefcase },
       ],
-    }] : !isPC ? [{
+    }]) : [{
       group: 'ACADEMICS',
       items: [
         { id: 'academic', label: 'Academic', icon: GraduationCap },
       ],
-    }] : []),
+    }]),
   ];
 
   const renderContent = () => {

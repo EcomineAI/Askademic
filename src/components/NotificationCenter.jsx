@@ -10,6 +10,8 @@ const TYPE_META = {
   new_request: { label: 'New consultation request', icon: <Calendar size={14} color="#fff" />, iconBg: '#2e4a87' },
   completed:   { label: 'Consultation completed',   icon: <Check    size={14} color="#fff" />, iconBg: '#22c55e' },
   expired:     { label: 'Request expired',     icon: <Clock  size={14} color="#fff" />, iconBg: '#9ca3af' },
+  institution_closed: { label: 'Institution closed', icon: <AlertTriangle size={14} color="#fff" />, iconBg: '#ef4444' },
+  institution_reopened: { label: 'Institution reopened', icon: <Check size={14} color="#fff" />, iconBg: '#22c55e' },
 };
 
 const getTypeMeta = (type) =>
@@ -28,8 +30,8 @@ const extractNameFromMessage = (msg = '') => {
   return null;
 };
 
-const AVATAR_COLORS = ['#5bc8c8','#2e4a87','#7c3aed','#0891b2','#0d9488','#1a2d5a'];
-const nameToColor = (name = '') => AVATAR_COLORS[name.charCodeAt(0) % AVATAR_COLORS.length];
+const AVATAR_COLORS = ['#2e4a87','#7c3aed','#0891b2','#0d9488','#d97706','#db2777','#059669','#dc2626'];
+const nameToColor = (name = '') => AVATAR_COLORS[(name.charCodeAt(0) || 0) % AVATAR_COLORS.length];
 
 const requestPushPermission = () => {
   if ('Notification' in window && Notification.permission === 'default') {

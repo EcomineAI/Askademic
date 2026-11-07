@@ -491,6 +491,7 @@ const AdminContent = ({ viewerRole = 'dean', viewerProgram = null }) => {
   const [selectedUser, setSelectedUser] = useState(null);
   const [togglingActive, setTogglingActive] = useState(false);
   const [activeFilter, setActiveFilter] = useState(null);
+  const [programFilter, setProgramFilter] = useState('All');
 
   // Appointments tab filters
   const [apptSearch,      setApptSearch]      = useState('');
@@ -539,26 +540,30 @@ const AdminContent = ({ viewerRole = 'dean', viewerProgram = null }) => {
   // PC sees only users in their department.
   // Faculty: matched by department or program field (abbreviation, e.g. 'EMC').
   // Students: all student programs are CCS-based; only PC-CCS sees students.
-  const profiles = isPC && viewerProgram
+  const scopeProgram = isPC ? viewerProgram : (programFilter === 'All' ? null : programFilter);
+  const isScoped = isPC || scopeProgram !== null;
+
+  const profiles = scopeProgram
     ? allProfiles.filter(p => {
         if (p.role === 'faculty') {
           const facDept = p.program || null;
-          return facDept ? facDept === viewerProgram : viewerProgram === 'CCS';
+          return facDept ? facDept === scopeProgram : scopeProgram === 'CCS';
         }
         if (p.role === 'student') {
           const abbr = p.program ? ((p.program.match(/\(([^)]+)\)/) || [])[1] || null) : null;
           const studDept = abbr === 'BSEMC' ? 'EMC' : abbr === 'BSIT' ? 'IT' : 'CCS';
-          return studDept === viewerProgram;
+          return studDept === scopeProgram;
         }
+        if (isDean && p.role === 'program_chair') return p.program === scopeProgram;
         return false;
       })
     : allProfiles;
 
-  const pcFacultyIds = isPC
+  const pcFacultyIds = isScoped
     ? new Set(profiles.filter(p => p.role === 'faculty' || p.role === 'program_chair').map(p => p.id))
     : null;
 
-  const requests = isPC && pcFacultyIds
+  const requests = isScoped && pcFacultyIds
     ? allRequests.filter(r => pcFacultyIds.has(r.facultyId))
     : allRequests;
 
@@ -722,20 +727,20 @@ const AdminContent = ({ viewerRole = 'dean', viewerProgram = null }) => {
   };
 
   // ── Derived: ratings tab ──────────────────────────────────────────────────
-  const ratedRequests = requests.filter(r => r.status === 'Completed' && r.satisfactionRating);
+  const ratedRequests = requests.filter(r => r.status === 'Completed' && r.satisfactionRating && r.completionStatus !== 'no_show_student');
   const flaggedRequests = requests.filter(r =>
     r.status === 'Completed' && (
       r.completionStatus === 'no_show_faculty' ||
-      (r.satisfactionRating && r.satisfactionRating <= 2)
+      (r.satisfactionRating && r.satisfactionRating <= 2 && r.completionStatus !== 'no_show_student')
     )
   );
 
   const facultyRatings = faculty.map(f => {
     const fReqs     = requests.filter(r => r.facultyId === f.id && r.status === 'Completed');
-    const rated     = fReqs.filter(r => r.satisfactionRating);
+    const rated     = fReqs.filter(r => r.satisfactionRating && r.completionStatus !== 'no_show_student');
     const avg       = rated.length > 0 ? (rated.reduce((s, r) => s + r.satisfactionRating, 0) / rated.length) : null;
     const noShows   = fReqs.filter(r => r.completionStatus === 'no_show_faculty').length;
-    const flagged   = fReqs.filter(r => r.completionStatus === 'no_show_faculty' || (r.satisfactionRating && r.satisfactionRating <= 2));
+    const flagged   = fReqs.filter(r => r.completionStatus === 'no_show_faculty' || (r.satisfactionRating && r.satisfactionRating <= 2 && r.completionStatus !== 'no_show_student'));
     const pcFlagged = flagged.filter(r => r.pcRemarks);
     return { ...f, fReqs, rated, avg, noShows, flagged, pcFlagged, completed: fReqs.length };
   }).filter(f => f.completed > 0);
@@ -791,10 +796,27 @@ const AdminContent = ({ viewerRole = 'dean', viewerProgram = null }) => {
       {/* Header */}
       <div className="admin-header">
         <div>
-          <h2>{isPC ? 'Program Chair Dashboard' : 'Admin Dashboard'}</h2>
-          <p>{isPC ? `Overview — ${viewerProgram || 'your program'}` : 'System overview — users & consultation requests'}</p>
+          <h2>{isPC ? 'Program Chair Dashboard' : 'Dean Dashboard'}</h2>
+          <p>{isPC ? `Overview — ${viewerProgram === 'CCS' ? 'CS' : viewerProgram || 'your program'}` : programFilter === 'All' ? 'System overview — users & consultation requests' : `Overview — ${programFilter === 'CCS' ? 'CS' : programFilter} only`}</p>
         </div>
         <div className="admin-header-right">
+          {isDean && (
+            <div style={{ display: 'flex', gap: '0.35rem', flexWrap: 'wrap' }}>
+              {[['All', 'All'], ['CCS', 'CS'], ['IT', 'IT'], ['EMC', 'EMC']].map(([val, label]) => (
+                <button
+                  key={val}
+                  onClick={() => setProgramFilter(val)}
+                  style={{
+                    padding: '0.35rem 0.85rem', borderRadius: 20, cursor: 'pointer', fontFamily: 'inherit',
+                    fontSize: '0.78rem', fontWeight: 700,
+                    border: `1.5px solid ${programFilter === val ? '#1a2d5a' : '#d1d5db'}`,
+                    background: programFilter === val ? '#1a2d5a' : '#fff',
+                    color: programFilter === val ? '#fff' : '#374151',
+                  }}
+                >{label}</button>
+              ))}
+            </div>
+          )}
           {tab === 'reports' && (
             <button className="admin-export-btn" onClick={() => exportCSV(filteredRequests, profiles)}>
               <Download size={14} /> Export CSV
@@ -1392,7 +1414,7 @@ const AdminContent = ({ viewerRole = 'dean', viewerProgram = null }) => {
       {/* ── FEEDBACK TAB (PC only) ── */}
       {tab === 'feedback' && isPC && (() => {
         const evalRequests = requests.filter(r =>
-          r.status === 'Completed' && r.satisfactionRating && r.satisfactionRating > 0
+          r.status === 'Completed' && r.satisfactionRating && r.satisfactionRating > 0 && r.completionStatus !== 'no_show_student'
         );
         const pcFaculty = profiles.filter(p => p.role === 'faculty' || p.role === 'program_chair');
 

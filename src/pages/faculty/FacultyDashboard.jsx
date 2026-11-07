@@ -935,7 +935,7 @@ const FacultyDashboard = () => {
 
     // Elevated roles stay on AdminContent except for their Calendar and Settings tabs
     if (isDeanRole || isPCRole) {
-      if (activeTab === 'Calendar') return <FacultyCalendarPage onTabChange={handleTabChange} />;
+      if (activeTab === 'Calendar') return <FacultyCalendarPage onTabChange={handleTabChange} role={user?.role} />;
       if (activeTab !== 'Settings') {
         const rawProg = profileData?.program || profileData?.department || null;
         const pcProgram = rawProg ? ((rawProg.match(/\(([^)]+)\)/) || [])[1] || rawProg) : null;
@@ -952,9 +952,9 @@ const FacultyDashboard = () => {
       case 'Dashboard':
         return <FacultyDashboardContent onTabChange={handleTabChange} />;
       case 'Calendar':
-        return <FacultyCalendarPage onTabChange={handleTabChange} />;
+        return <FacultyCalendarPage onTabChange={handleTabChange} role={user?.role} />;
       case 'Schedule':
-        return <FacultyCalendarPage onTabChange={handleTabChange} />;
+        return <FacultyCalendarPage onTabChange={handleTabChange} role={user?.role} />;
       case 'Requests':
         return <FacultyRequestsContent
           initialFilter={requestFilter}

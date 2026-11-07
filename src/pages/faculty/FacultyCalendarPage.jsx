@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { CalendarDays, Clock, MapPin, Plus, Ban, Activity, Trash2, X, Pencil, Check } from 'lucide-react';
 import { useAuth } from '../../hooks/useAuth';
-import { getFacultyRequests, getFacultySchedules, createSchedule, updateSchedule, deleteSchedule, getBlockedDates, createBlockedDate, deleteBlockedDate, setOutOfOffice, getProfile, getDeanBlockedDates, addDeanBlockedDate, removeDeanBlockedDate } from '../../supabase/api';
+import { getFacultyRequests, getFacultySchedules, createSchedule, updateSchedule, deleteSchedule, getBlockedDates, createBlockedDate, deleteBlockedDate, setOutOfOffice, getProfile, getDeanBlockedDates, addDeanBlockedDate, removeDeanBlockedDate, notifyAllUsers } from '../../supabase/api';
 import { subscribeToRequests, subscribeToSchedules, subscribeToSlotFills, subscribeToStudentProfiles } from '../../supabase/realtime';
 import { withMinDelay, toast, optimistic } from '../../supabase/ux';
 import SharedCalendarGrid, { STATUS_STYLES, WEEKDAYS, MONTH_NAMES, fmt12, calendarSharedStyles } from '../../components/SharedCalendarGrid';
@@ -19,6 +19,11 @@ const facultyCalStyles = `
   margin: 0 auto;
 }
 .fcp-layout .sc-right { height: 100%; overflow-y: auto; }
+.fcp-layout .sc-day-dean-blocked { cursor: pointer !important; }
+@media (min-width: 1201px) {
+  .fcp-layout-wide .sc-left { min-width: clamp(640px, 58vw, 880px); }
+  .fcp-layout-wide .sc-day, .fcp-layout-wide .sc-day-empty { min-height: clamp(72px, 10vh, 96px); }
+}
 
 /* Stack right panel below calendar when viewport is too narrow */
 @media (max-width: 1200px) {
@@ -392,10 +397,11 @@ const fcpBlockedStyles = `
 }
 `;
 
-const FacultyCalendarPage = ({ onTabChange }) => {
+const FacultyCalendarPage = ({ onTabChange, role }) => {
   const { user } = useAuth();
-  const userRole = user?.role;
+  const userRole = role ?? user?.role;
   const isDean = userRole === 'dean';
+  const isPC = userRole === 'program_chair';
   const [requests, setRequests] = useState([]);
   const [schedules, setSchedules] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -409,6 +415,7 @@ const FacultyCalendarPage = ({ onTabChange }) => {
   const [newBlockDate, setNewBlockDate] = useState('');
   const [newBlockReason, setNewBlockReason] = useState('');
   const [submittingBlock, setSubmittingBlock] = useState(false);
+  const [confirmBlock, setConfirmBlock] = useState(false);
   const [popover, setPopover] = useState(null);
   const [modal, setModal] = useState(null);
   const [facultyDisplayName, setFacultyDisplayName] = useState('');
@@ -477,6 +484,12 @@ const FacultyCalendarPage = ({ onTabChange }) => {
   const today    = new Date();
   const todayStr = `${today.getFullYear()}-${String(today.getMonth()+1).padStart(2,'0')}-${String(today.getDate()).padStart(2,'0')}`;
 
+  useEffect(() => {
+    if (!isDean || !selectedDate) return;
+    const alreadyBlocked = deanBlockedList.some(d => d.date === selectedDate);
+    setNewBlockDate(selectedDate >= todayStr && !alreadyBlocked ? selectedDate : '');
+  }, [isDean, selectedDate, deanBlockedList, todayStr]);
+
   const counts = {
     Approved:  requests.filter(r => r.status === 'Approved').length,
     Pending:   requests.filter(r => r.status === 'Pending').length,
@@ -515,11 +528,6 @@ const FacultyCalendarPage = ({ onTabChange }) => {
     : '';
 
   const handleDayClick = (dateStr) => {
-    if (deanBlockedDatesSet.has(dateStr)) {
-      const reason = deanBlockedDatesMap[dateStr];
-      toast.error(`This date is blocked: ${reason}`);
-      return;
-    }
     setSelectedDate(prev => {
       const next = prev === dateStr ? null : dateStr;
       if (next && window.innerWidth < 900) {
@@ -639,6 +647,12 @@ const FacultyCalendarPage = ({ onTabChange }) => {
     ...requests.filter(r => r.status === 'Declined').slice(0,2).map(r => ({ id: `decl-${r.id}`, desc: `Declined ${r.name?.split('(')[0]?.trim() || 'student'} · ${r.day}, ${fmt12(r.startTime)}`, ts: r.date })),
   ].sort((a,b) => (b.ts||'').localeCompare(a.ts||'')).slice(0,10);
 
+  const activityLogItems = isPC
+    ? [...deanBlockedList]
+        .sort((a, b) => b.date.localeCompare(a.date))
+        .map(bd => ({ id: `dean-${bd.id}`, desc: `Dean closed the institution on ${formatDate(bd.date)}`, ts: bd.reason ? `Reason: ${bd.reason}` : '' }))
+    : mockActivityLog;
+
   // Skeleton cells shown while data loads
   const skeletonCells = Array.from({ length: 35 }, (_, i) => (
     <div key={`sk-${i}`} className="sc-day-skel">
@@ -646,31 +660,54 @@ const FacultyCalendarPage = ({ onTabChange }) => {
     </div>
   ));
 
-  const handleAddDeanBlock = async () => {
+  const handleAddDeanBlock = () => {
     if (!newBlockDate) { toast.error('Please select a date.'); return; }
     if (newBlockDate < todayStr) { toast.error('Cannot block a date in the past.'); return; }
     if (!newBlockReason.trim()) { toast.error('Please enter a reason.'); return; }
+    setConfirmBlock(true);
+  };
+
+  const confirmAddDeanBlock = async () => {
     setSubmittingBlock(true);
     const createdBy = user?.id === 'admin-bypass' ? null : user?.id;
     const result = await addDeanBlockedDate(newBlockDate, newBlockReason.trim(), createdBy);
     setSubmittingBlock(false);
+    setConfirmBlock(false);
     if (result) {
       setDeanBlockedList(prev => [...prev, result].sort((a, b) => a.date.localeCompare(b.date)));
       setNewBlockDate('');
       setNewBlockReason('');
       toast.success('Date blocked successfully.');
+      notifyAllUsers(
+        'institution_closed',
+        `The Dean has closed ${formatDate(result.date)} for the whole institution${result.reason ? ` (${result.reason})` : ''}. Consultations cannot be booked on this date.`,
+        createdBy
+      );
     } else {
       toast.error('Could not block this date. It may already be blocked.');
     }
   };
 
-  const handleRemoveDeanBlock = (id) => optimistic(
-    setDeanBlockedList,
-    deanBlockedList,
-    deanBlockedList.filter(d => d.id !== id),
-    () => removeDeanBlockedDate(id),
-    { success: 'Blocked date removed.', error: 'Could not remove blocked date.' }
-  );
+  const handleRemoveDeanBlock = (id) => {
+    const removed = deanBlockedList.find(d => d.id === id);
+    return optimistic(
+      setDeanBlockedList,
+      deanBlockedList,
+      deanBlockedList.filter(d => d.id !== id),
+      async () => {
+        const ok = await removeDeanBlockedDate(id);
+        if (ok && removed) {
+          notifyAllUsers(
+            'institution_reopened',
+            `The Dean has reopened ${formatDate(removed.date)}. Consultations can be booked on this date again.`,
+            user?.id
+          );
+        }
+        return ok;
+      },
+      { success: 'Blocked date removed.', error: 'Could not remove blocked date.' }
+    );
+  };
 
   // Build calendar cells using sc-* classes
   const cells = [];
@@ -743,26 +780,30 @@ const FacultyCalendarPage = ({ onTabChange }) => {
   // Header action buttons passed to SharedCalendarGrid via headerExtra
   const headerExtra = (
     <div className="fcp-actions">
-      <button
-        className={`fcp-action-btn${modal === 'weekly' ? ' active' : ''}`}
-        onClick={() => {
-          const prefillDay = weekdayFromIso(selectedDate);
-          if (prefillDay) { setWhForm(f => ({ ...f, day: prefillDay })); setShowAddForm(true); }
-          else             { setShowAddForm(false); }
-          setModal('weekly');
-        }}
-      >
-        <Clock size={11} /> Weekly hours
-      </button>
-      <button
-        className={`fcp-action-btn${modal === 'block' ? ' active' : ''}`}
-        onClick={() => {
-          if (selectedDate) { setBdFrom(selectedDate); setBdTo(selectedDate); }
-          setModal('block');
-        }}
-      >
-        <Ban size={11} /> Block dates
-      </button>
+      {!isPC && (
+        <button
+          className={`fcp-action-btn${modal === 'weekly' ? ' active' : ''}`}
+          onClick={() => {
+            const prefillDay = weekdayFromIso(selectedDate);
+            if (prefillDay) { setWhForm(f => ({ ...f, day: prefillDay })); setShowAddForm(true); }
+            else             { setShowAddForm(false); }
+            setModal('weekly');
+          }}
+        >
+          <Clock size={11} /> Weekly hours
+        </button>
+      )}
+      {!isPC && (
+        <button
+          className={`fcp-action-btn${modal === 'block' ? ' active' : ''}`}
+          onClick={() => {
+            if (selectedDate) { setBdFrom(selectedDate); setBdTo(selectedDate); }
+            setModal('block');
+          }}
+        >
+          <Ban size={11} /> Block dates
+        </button>
+      )}
       <button className={`fcp-action-btn${modal === 'activity' ? ' active' : ''}`} onClick={() => setModal('activity')}>
         <Activity size={11} /> Activity log
       </button>
@@ -776,7 +817,7 @@ const FacultyCalendarPage = ({ onTabChange }) => {
       <style>{facultyCalStyles}</style>
       <style>{fcpBlockedStyles}</style>
 
-      <div className="fcp-layout">
+      <div className={`fcp-layout${isDean ? ' fcp-layout-dean' : ''}${isDean || isPC ? ' fcp-layout-wide' : ''}`}>
 
         {/* ── Left: SharedCalendarGrid ── */}
         <SharedCalendarGrid
@@ -869,10 +910,18 @@ const FacultyCalendarPage = ({ onTabChange }) => {
                 })()}
               </div>
 
-              {detailData.daySchedules.length === 0 && detailData.dayRequests.length === 0 ? (
-                <div style={{ padding: '1.5rem 1rem', textAlign: 'center', color: 'var(--text-muted)', fontSize: '0.82rem' }}>
-                  No events on this day.
+              {deanBlockedDatesSet.has(selectedDate) && (
+                <div style={{ margin: '0.75rem 1rem', padding: '0.7rem 0.85rem', background: '#fee2e2', border: '1px solid #fca5a5', borderLeft: '4px solid #dc2626', borderRadius: 8, color: '#b91c1c', fontSize: '0.84rem' }}>
+                  <strong>Institution closed.</strong>{deanBlockedDatesMap[selectedDate] && <> — <em>{deanBlockedDatesMap[selectedDate]}</em></>}
                 </div>
+              )}
+
+              {detailData.daySchedules.length === 0 && detailData.dayRequests.length === 0 ? (
+                deanBlockedDatesSet.has(selectedDate) ? null : (
+                  <div style={{ padding: '1.5rem 1rem', textAlign: 'center', color: 'var(--text-muted)', fontSize: '0.82rem' }}>
+                    No events on this day.
+                  </div>
+                )
               ) : (
                 <>
                   {detailData.daySchedules.length > 0
@@ -1015,7 +1064,7 @@ const FacultyCalendarPage = ({ onTabChange }) => {
                 </div>
               ) : null}
 
-              {selectedDate && selectedDate >= todayStr && (
+              {selectedDate && selectedDate >= todayStr && !isPC && !isDean && !deanBlockedDatesSet.has(selectedDate) && (
                 <div className="fcp-detail-actions">
                   <button
                     className="fcp-block-btn"
@@ -1059,28 +1108,31 @@ const FacultyCalendarPage = ({ onTabChange }) => {
                   {submittingBlock ? 'Adding…' : 'Add'}
                 </button>
               </div>
-              {deanBlockedList.length === 0 ? (
-                <div className="fcp-blocked-empty">No blocked dates</div>
-              ) : (
-                <div className="fcp-blocked-list">
-                  {deanBlockedList.map(bd => (
-                    <div key={bd.id} className="fcp-blocked-item">
-                      <span className="fcp-blocked-item-date">{formatDate(bd.date)}</span>
-                      <span className="fcp-blocked-item-reason">{bd.reason}</span>
-                      <button className="fcp-blocked-del-btn" onClick={() => handleRemoveDeanBlock(bd.id)} title="Remove blocked date">
-                        <Trash2 size={13} />
-                      </button>
-                    </div>
-                  ))}
-                </div>
-              )}
             </div>
           )}
 
+          {isDean && selectedDate && deanBlockedDatesSet.has(selectedDate) && (() => {
+            const bd = deanBlockedList.find(d => d.date === selectedDate);
+            if (!bd) return null;
+            return (
+              <div className="sc-section">
+                <div className="sc-section-title">Activity</div>
+                <div className="fcp-blocked-item">
+                  <span className="fcp-blocked-item-date">{formatDate(bd.date)}</span>
+                  <span className="fcp-blocked-item-reason">{bd.reason}</span>
+                  <button className="fcp-blocked-del-btn" onClick={() => handleRemoveDeanBlock(bd.id)} title="Remove blocked date">
+                    <Trash2 size={13} />
+                  </button>
+                </div>
+              </div>
+            );
+          })()}
+
           {/* Activity summary */}
+          {!isDean && !isPC && (
           <div className="sc-section">
             <div className="sc-section-title">Activity</div>
-            {!isDean && (loading ? (
+            {loading ? (
               Array.from({ length: 5 }, (_, i) => (
                 <div key={i} className="sc-skel-activity-row">
                   <div className="sc-skel sc-skel-dot" />
@@ -1098,12 +1150,38 @@ const FacultyCalendarPage = ({ onTabChange }) => {
                   <span className="sc-count-badge" style={{ background: badgeBg, color: badgeColor }}>{counts[key]}</span>
                 </button>
               ))
-            ))}
+            )}
           </div>
+          )}
 
         </div>
       </div>
     </div>
+
+    {confirmBlock && (
+      <div className="fcp-modal-overlay" onClick={() => !submittingBlock && setConfirmBlock(false)}>
+        <div className="fcp-modal" style={{ maxWidth: 420 }} onClick={e => e.stopPropagation()}>
+          <div className="fcp-modal-header">
+            <p className="fcp-modal-title" style={{ color: '#b91c1c' }}>Close this date?</p>
+            <button className="fcp-modal-close" onClick={() => setConfirmBlock(false)} disabled={submittingBlock}><X size={18} /></button>
+          </div>
+          <div className="fcp-modal-body">
+            <p style={{ margin: '0 0 0.75rem', fontSize: '0.88rem', color: 'var(--text-primary)' }}>
+              <strong>{formatDate(newBlockDate)}</strong> will be closed for the whole institution{newBlockReason.trim() && <> ({newBlockReason.trim()})</>}.
+            </p>
+            <p style={{ margin: 0, fontSize: '0.85rem', color: 'var(--text-secondary)', lineHeight: 1.5 }}>
+              Students will not be able to book this date, and faculty slots and pending student requests on this date will be affected. Are you sure?
+            </p>
+          </div>
+          <div className="fcp-modal-footer">
+            <button className="fcp-modal-btn-cancel" onClick={() => setConfirmBlock(false)} disabled={submittingBlock}>Cancel</button>
+            <button className="fcp-modal-btn-primary" style={{ background: '#dc2626', borderColor: '#dc2626' }} onClick={confirmAddDeanBlock} disabled={submittingBlock}>
+              {submittingBlock ? 'Closing…' : 'Yes, close date'}
+            </button>
+          </div>
+        </div>
+      </div>
+    )}
 
     {/* ══════════════════════════════════════
         WEEKLY HOURS MODAL
@@ -1284,16 +1362,16 @@ const FacultyCalendarPage = ({ onTabChange }) => {
           <div className="fcp-modal-header">
             <div>
               <p className="fcp-modal-title">Activity log</p>
-              <p className="fcp-modal-sub">Schedule and availability updates</p>
+              <p className="fcp-modal-sub">{isPC ? 'Institution closed dates set by the Dean' : 'Schedule and availability updates'}</p>
             </div>
             <button className="fcp-modal-close" onClick={() => setModal(null)}><X size={18} /></button>
           </div>
           <hr className="fcp-modal-divider" style={{ margin: '1rem 0 0' }} />
           <div className="fcp-modal-body">
-            {mockActivityLog.length === 0 ? (
+            {activityLogItems.length === 0 ? (
               <div style={{ textAlign: 'center', padding: '2rem 0', color: 'var(--text-muted)', fontSize: '0.82rem' }}>No activity recorded yet.</div>
             ) : (
-              mockActivityLog.map(item => (
+              activityLogItems.map(item => (
                 <div key={item.id} className="fcp-al-item">
                   <p className="fcp-al-desc">{item.desc}</p>
                   <p className="fcp-al-time">{item.ts}</p>

@@ -644,9 +644,9 @@ const AppointmentsContent = ({ initialFilter = 'All', onResetFilter, focusAppoin
               <div style={{ display: 'flex', gap: '0.3rem', marginBottom: '1.1rem', flexWrap: 'wrap' }}>
                 {[1,2,3,4,5].map(n => (
                   <div key={n} style={{ display: 'flex', alignItems: 'center', gap: '0.25rem' }}>
-                    <span style={{ fontSize: '0.68rem', fontWeight: 800, background: '#f1f5f9', color: '#475569', padding: '0.1rem 0.4rem', borderRadius: 4 }}>{n}</span>
-                    <span style={{ fontSize: '0.68rem', color: '#9ca3af' }}>{RATING_LABELS[n]}</span>
-                    {n < 5 && <span style={{ color: '#e5e7eb', marginLeft: '0.15rem' }}>·</span>}
+                    <span style={{ fontSize: '0.72rem', fontWeight: 800, color: '#1f2937' }}>{n}</span>
+                    <span style={{ fontSize: '0.72rem', fontWeight: 600, color: '#1f2937' }}>{RATING_LABELS[n]}</span>
+                    {n < 5 && <span style={{ color: '#9ca3af', marginLeft: '0.15rem' }}>·</span>}
                   </div>
                 ))}
               </div>

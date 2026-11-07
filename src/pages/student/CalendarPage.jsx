@@ -17,6 +17,7 @@ const CalendarPage = ({ onTabChange, focusAppointmentId = null, focusDate = null
   const [requests, setRequests] = useState([]);
   const [loading, setLoading] = useState(true);
   const [deanBlockedDatesSet, setDeanBlockedDatesSet] = useState(new Set());
+  const [deanBlockedReasons, setDeanBlockedReasons] = useState({});
   const [currentDate, setCurrentDate] = useState(new Date());
   const [selectedDate, setSelectedDate] = useState(null);
   const [statusFilter, setStatusFilter] = useState('All');
@@ -76,6 +77,7 @@ const CalendarPage = ({ onTabChange, focusAppointmentId = null, focusDate = null
       );
       setRequests(data);
       setDeanBlockedDatesSet(new Set((deanBlocks || []).map(d => d.date)));
+      setDeanBlockedReasons(Object.fromEntries((deanBlocks || []).map(d => [d.date, d.reason])));
       setLoading(false);
     };
     fetchData();
@@ -252,6 +254,7 @@ const CalendarPage = ({ onTabChange, focusAppointmentId = null, focusDate = null
     <div className="sc-wrapper">
       <style>{calendarSharedStyles}</style>
       <style>{`
+        .sc-day-dean-blocked { cursor: pointer !important; }
         @keyframes detailsGlowPulse {
           0%   { box-shadow: 0 0 0 2px #1a2d5a, 0 4px 20px rgba(26,45,90,0.18); }
           50%  { box-shadow: 0 0 0 4px #1a2d5a, 0 6px 28px rgba(26,45,90,0.32); }
@@ -363,11 +366,18 @@ const CalendarPage = ({ onTabChange, focusAppointmentId = null, focusDate = null
               ref={detailsRef}
             >
               <div className="sc-section-title">{selectedDayLabel}</div>
-              {selectedDayRequests.length === 0 ? (
-                <div className="sc-detail-empty">
-                  <CalendarDays size={22} strokeWidth={1.5} />
-                  <p>No appointments on this day.</p>
+              {deanBlockedDatesSet.has(selectedDate) && (
+                <div style={{ background: '#fee2e2', color: '#b91c1c', border: '1px solid #fca5a5', borderLeft: '4px solid #dc2626', borderRadius: 8, padding: '0.7rem 0.85rem', fontSize: '0.84rem', marginBottom: '0.6rem' }}>
+                  <strong>Institution closed.</strong>{deanBlockedReasons[selectedDate] && <> — <em>{deanBlockedReasons[selectedDate]}</em></>}
                 </div>
+              )}
+              {selectedDayRequests.length === 0 ? (
+                deanBlockedDatesSet.has(selectedDate) ? null : (
+                  <div className="sc-detail-empty">
+                    <CalendarDays size={22} strokeWidth={1.5} />
+                    <p>No appointments on this day.</p>
+                  </div>
+                )
               ) : (
                 selectedDayRequests.map((r, idx) => {
                   const st = STATUS_STYLES[r.status] || STATUS_STYLES.Cancelled;

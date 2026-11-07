@@ -59,6 +59,18 @@ const insertNotification = async (userId, type, message, requestId = null) => {
   if (error) logError('[notif] insert failed:', error);
 };
 
+export const notifyAllUsers = async (type, message, senderId = null) => {
+  let query = supabase.from('profiles').select('id').or('is_active.is.null,is_active.eq.true');
+  if (senderId) query = query.neq('id', senderId);
+  const { data: recipients, error } = await query;
+  if (error) { logError('[notif] fetch recipients failed:', error); return false; }
+  if (!recipients?.length) return true;
+  const rows = recipients.map(u => ({ user_id: u.id, type, message, request_id: null, is_read: false, sender_id: senderId }));
+  const { error: insertError } = await supabase.from('notifications').insert(rows);
+  if (insertError) { logError('[notif] broadcast insert failed:', insertError); return false; }
+  return true;
+};
+
 // ==========================================
 // PROFILE API
 // ==========================================
