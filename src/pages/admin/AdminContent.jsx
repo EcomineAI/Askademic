@@ -480,6 +480,15 @@ const adminStyles = `
 .fb-no-evals { font-size: 0.82rem; color: var(--text-muted); padding: 0.6rem 0.2rem; }
 `;
 
+const readComments = (raw) => {
+  if (!raw) return '';
+  try {
+    const parsed = JSON.parse(raw);
+    if (parsed && typeof parsed === 'object') return parsed.comments || '';
+  } catch { /* plain-text legacy note */ }
+  return raw;
+};
+
 const AdminContent = ({ viewerRole = 'dean', viewerProgram = null, focusRequestId = null, onFocusHandled = null }) => {
   const isPC = viewerRole === 'program_chair';
   const isDean = !isPC;
@@ -1385,7 +1394,7 @@ const AdminContent = ({ viewerRole = 'dean', viewerProgram = null, focusRequestI
                                     {req.satisfactionRating && (
                                       <div style={{ display: 'flex', alignItems: 'center', gap: 3, marginTop: 4 }}>
                                         {[1,2,3,4,5].map(s => <Star key={s} size={11} fill={s <= req.satisfactionRating ? '#f59e0b' : 'none'} stroke={s <= req.satisfactionRating ? '#f59e0b' : '#d1d5db'} />)}
-                                        {req.feedbackNotes && <span style={{ fontSize: '0.72rem', color: '#6b7280', marginLeft: 4 }}>"{req.feedbackNotes}"</span>}
+                                        {readComments(req.feedbackNotes) && <span style={{ fontSize: '0.72rem', color: '#6b7280', marginLeft: 4 }}>"{readComments(req.feedbackNotes)}"</span>}
                                       </div>
                                     )}
                                     {hasPCReport && <div style={{ fontSize: '0.72rem', color: '#0891b2', marginTop: 4, fontStyle: 'italic' }}><MessageSquare size={10} style={{ verticalAlign: 'middle', marginRight: 3 }} />PC: {req.pcRemarks}</div>}
@@ -1519,7 +1528,7 @@ const AdminContent = ({ viewerRole = 'dean', viewerProgram = null, focusRequestI
                             ) : f.evals.map(ev => {
                               const rowKey = ev.id;
                               const isRowExpanded = feedbackExpandedRow === rowKey;
-                              const notes = ev.feedbackNotes || '';
+                              const notes = readComments(ev.feedbackNotes);
                               const snippet = notes.length > 100 ? notes.slice(0, 100) + '…' : notes;
                               return (
                                 <div
