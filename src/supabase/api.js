@@ -717,16 +717,18 @@ export const getAllRequestsAdmin = async () => {
 };
 
 export const submitRating = async (requestId, rating, notes = null) => {
-  const { error } = await supabase
+  const { data, error } = await supabase
     .from('requests')
     .update({
       student_satisfaction_rating: rating,
       student_feedback_notes: notes,
       updated_at: new Date().toISOString(),
     })
-    .eq('id', requestId);
+    .eq('id', requestId)
+    .is('student_satisfaction_rating', null)
+    .select('id');
   if (error) { logError('Error submitting rating:', error); return false; }
-  return true;
+  return (data || []).length > 0;
 };
 
 export const submitPCReport = async (requestId, pcRemarks, deanUserId, facultyName, facultyId) => {

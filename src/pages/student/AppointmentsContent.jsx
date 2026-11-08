@@ -392,6 +392,7 @@ const AppointmentsContent = ({ initialFilter = 'All', onResetFilter, focusAppoin
     { key: 'helpfulness',     label: 'Helpfulness',     desc: 'Faculty provided useful guidance and addressed your concern' },
     { key: 'professionalism', label: 'Professionalism', desc: 'Faculty was respectful, punctual, and professional' },
   ];
+  const ratingLocked = !!(ratingModal && ratingModal.satisfactionRating);
   const RATING_LABELS = ['', 'Poor', 'Fair', 'Good', 'Very Good', 'Excellent'];
 
   // ── Rating ──
@@ -411,6 +412,7 @@ const AppointmentsContent = ({ initialFilter = 'All', onResetFilter, focusAppoin
     setRatingModal(app);
   };
   const executeRating = async () => {
+    if (ratingModal?.satisfactionRating) return;
     const allFilled = EVAL_CRITERIA.every(c => ratingCriteria[c.key] > 0);
     if (!allFilled) { toast.error('Please rate all criteria before submitting.'); return; }
     setRatingSubmitting(true);
@@ -505,7 +507,7 @@ const AppointmentsContent = ({ initialFilter = 'All', onResetFilter, focusAppoin
           {canResched && <button className="ac-action-btn" onClick={() => openResched(app)} style={{ border: 'none', background: '#1a2d5a', color: '#fff' }}>Reschedule</button>}
           {isCompleted && !isNoShowStudent && (
             <button className="ac-action-btn" onClick={() => openRating(app)} style={{ border: hasRated ? '1.5px solid #86efac' : 'none', background: hasRated ? '#f0fdf4' : '#1a2d5a', color: hasRated ? '#15803d' : '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.4rem' }}>
-              <ClipboardCheck size={14} /> {hasRated ? 'View / Update Evaluation' : 'Evaluate Faculty'}
+              <ClipboardCheck size={14} /> {hasRated ? 'View Evaluation' : 'Evaluate Faculty'}
             </button>
           )}
           {['Completed','Cancelled','Declined'].includes(app.status) && (
@@ -638,7 +640,7 @@ const AppointmentsContent = ({ initialFilter = 'All', onResetFilter, focusAppoin
                 <h2 style={{ fontSize: '1.15rem', fontWeight: 800, color: '#1f2937', margin: 0 }}>Faculty Evaluation</h2>
               </div>
               <p style={{ fontSize: '0.82rem', color: '#6b7280', marginBottom: '1.2rem', lineHeight: 1.5 }}>
-                Evaluate your consultation with <strong style={{ color: '#1a2d5a' }}>{ratingModal.name || ratingModal.facultyName}</strong> on {(() => { const d = ratingModal.date; if (!d) return '—'; const [y,mo,dy] = d.split('-').map(Number); return new Date(y, mo-1, dy).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }); })()}.
+                {ratingLocked ? 'Your submitted evaluation of' : 'Evaluate your consultation with'} <strong style={{ color: '#1a2d5a' }}>{ratingModal.name || ratingModal.facultyName}</strong> on {(() => { const d = ratingModal.date; if (!d) return '—'; const [y,mo,dy] = d.split('-').map(Number); return new Date(y, mo-1, dy).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }); })()}.
               </p>
 
               {/* Rating scale legend */}
@@ -674,10 +676,10 @@ const AppointmentsContent = ({ initialFilter = 'All', onResetFilter, focusAppoin
                       <div style={{ display: 'flex', gap: '0.4rem' }}>
                         {[1,2,3,4,5].map(s => (
                           <button key={s} type="button"
-                            onMouseEnter={() => setRatingHover(prev => ({ ...prev, [criterion.key]: s }))}
+                            onMouseEnter={() => !ratingLocked && setRatingHover(prev => ({ ...prev, [criterion.key]: s }))}
                             onMouseLeave={() => setRatingHover(prev => ({ ...prev, [criterion.key]: 0 }))}
-                            onClick={() => setRatingCriteria(prev => ({ ...prev, [criterion.key]: s }))}
-                            style={{ flex: 1, padding: '0.5rem 0', border: active === s ? '1.5px solid #f59e0b' : '1.5px solid #e5e8f0', borderRadius: 7, background: active === s ? '#fffbeb' : '#f8fafc', cursor: 'pointer', fontFamily: 'inherit', fontSize: '0.78rem', fontWeight: 800, color: active === s ? '#92400e' : '#94a3b8', transition: 'all 0.1s' }}>
+                            onClick={() => !ratingLocked && setRatingCriteria(prev => ({ ...prev, [criterion.key]: s }))}
+                            style={{ flex: 1, padding: '0.5rem 0', border: active === s ? '1.5px solid #f59e0b' : '1.5px solid #e5e8f0', borderRadius: 7, background: active === s ? '#fffbeb' : '#f8fafc', cursor: ratingLocked ? 'default' : 'pointer', fontFamily: 'inherit', fontSize: '0.78rem', fontWeight: 800, color: active === s ? '#92400e' : '#94a3b8', transition: 'all 0.1s' }}>
                             {s}
                           </button>
                         ))}
@@ -706,6 +708,7 @@ const AppointmentsContent = ({ initialFilter = 'All', onResetFilter, focusAppoin
               <textarea
                 value={ratingNotes}
                 onChange={e => setRatingNotes(e.target.value)}
+                readOnly={ratingLocked}
                 placeholder="Any additional comments about the consultation..."
                 rows={3}
                 style={{ width: '100%', padding: '0.65rem 0.8rem', borderRadius: 9, border: '1.5px solid #e5e8f0', fontFamily: 'inherit', fontSize: '0.84rem', resize: 'none', boxSizing: 'border-box', marginBottom: '1.2rem', outline: 'none', color: '#1f2937' }}
@@ -713,8 +716,8 @@ const AppointmentsContent = ({ initialFilter = 'All', onResetFilter, focusAppoin
 
               {/* Footer */}
               <div style={{ display: 'flex', gap: '0.7rem' }}>
-                <button onClick={() => setRatingModal(null)} disabled={ratingSubmitting} style={{ flex: 1, padding: '0.72rem', borderRadius: 9, border: '1.5px solid #e5e8f0', background: '#fff', color: '#1f2937', fontWeight: 700, fontSize: '0.85rem', cursor: 'pointer', fontFamily: 'inherit' }}>Cancel</button>
-                <button onClick={executeRating} disabled={ratingSubmitting} style={{ flex: 1, padding: '0.72rem', borderRadius: 9, border: 'none', background: '#1a2d5a', color: '#fff', fontWeight: 700, fontSize: '0.85rem', cursor: 'pointer', fontFamily: 'inherit', opacity: ratingSubmitting ? 0.6 : 1 }}>{ratingSubmitting ? 'Submitting…' : 'Submit Evaluation'}</button>
+                <button onClick={() => setRatingModal(null)} disabled={ratingSubmitting} style={{ flex: 1, padding: '0.72rem', borderRadius: 9, border: '1.5px solid #e5e8f0', background: '#fff', color: '#1f2937', fontWeight: 700, fontSize: '0.85rem', cursor: 'pointer', fontFamily: 'inherit' }}>{ratingLocked ? 'Close' : 'Cancel'}</button>
+                {!ratingLocked && <button onClick={executeRating} disabled={ratingSubmitting} style={{ flex: 1, padding: '0.72rem', borderRadius: 9, border: 'none', background: '#1a2d5a', color: '#fff', fontWeight: 700, fontSize: '0.85rem', cursor: 'pointer', fontFamily: 'inherit', opacity: ratingSubmitting ? 0.6 : 1 }}>{ratingSubmitting ? 'Submitting…' : 'Submit Evaluation'}</button>}
               </div>
             </div>
           </div>
