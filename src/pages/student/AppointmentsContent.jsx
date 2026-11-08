@@ -265,7 +265,7 @@ const AppointmentsContent = ({ initialFilter = 'All', onResetFilter, focusAppoin
     if (target) {
       setActiveFilter(target.status === 'Completed' ? 'History' : 'All');
       setSelectedId(target.id);
-      if (target.status === 'Completed' && !target.satisfactionRating) {
+      if (target.status === 'Completed' && !target.satisfactionRating && target.completionStatus !== 'no_show_student') {
         openRating(target);
       }
       if (onFocusHandled) onFocusHandled();

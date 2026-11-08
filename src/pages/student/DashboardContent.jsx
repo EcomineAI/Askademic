@@ -116,7 +116,7 @@ const DashboardContent = ({ onTabChange, realName }) => {
     History:  requests.filter(r => ['Completed', 'Cancelled', 'Declined'].includes(r.status)).length,
   };
 
-  const unratedCompleted = requests.filter(r => r.status === 'Completed' && !r.satisfactionRating);
+  const unratedCompleted = requests.filter(r => r.status === 'Completed' && !r.satisfactionRating && r.completionStatus !== 'no_show_student');
 
   const todayStr = todayDateStr();
   const upcomingApproved = requests
