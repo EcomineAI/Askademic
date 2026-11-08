@@ -1,10 +1,10 @@
-import { statusLabel } from '../../utils/constants';
+import { statusLabel, ACTIVE_REQUEST_STATUSES } from '../../utils/constants';
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { CalendarDays, Clock, MapPin, Plus, Ban, Activity, Trash2, X, Pencil, Check } from 'lucide-react';
 import { useAuth } from '../../hooks/useAuth';
 import { getFacultyRequests, getFacultySchedules, createSchedule, updateSchedule, deleteSchedule, getBlockedDates, createBlockedDate, deleteBlockedDate, setOutOfOffice, getProfile, getDeanBlockedDates, removeDeanBlockedDate, notifyAllUsers, deanCountBookingsOnDate, deanCloseDate } from '../../supabase/api';
 import { subscribeToRequests, subscribeToSchedules, subscribeToSlotFills, subscribeToStudentProfiles } from '../../supabase/realtime';
-import { withMinDelay, toast, optimistic } from '../../supabase/ux';
+import { toast, optimistic } from '../../supabase/ux';
 import SharedCalendarGrid, { STATUS_STYLES, WEEKDAYS, MONTH_NAMES, fmt12, calendarSharedStyles } from '../../components/SharedCalendarGrid';
 import { getInitials, formatDate, withFollowupEvents } from '../../utils/dateUtils';
 
@@ -87,18 +87,21 @@ const facultyCalStyles = `
 .fcp-block-banner {
   display: flex; align-items: center; justify-content: space-between;
   gap: 0.75rem;
-  background: #fee2e2; color: #991b1b;
-  border-bottom: 1px solid rgba(220,38,38,0.25);
+  background: #f3f4f6; color: #374151;
+  border-bottom: 1px solid #d1d5db;
   padding: 0.65rem 0.9rem; font-size: 0.82rem;
 }
-.fcp-block-banner-sub { font-size: 0.72rem; color: #b91c1c; opacity: 0.85; margin-top: 2px; }
+.fcp-block-banner-sub { font-size: 0.72rem; color: #6b7280; margin-top: 2px; }
 .fcp-block-banner-btn {
-  background: #fff; color: #991b1b;
-  border: 1px solid rgba(220,38,38,0.4); border-radius: 7px;
+  background: #fff; color: #374151;
+  border: 1px solid #9ca3af; border-radius: 7px;
   font-size: 0.74rem; font-weight: 700;
   padding: 4px 10px; cursor: pointer; transition: background 0.15s; flex-shrink: 0;
 }
-.fcp-block-banner-btn:hover { background: #fecaca; }
+.fcp-block-banner-btn:hover { background: #e5e7eb; }
+.fcp-slot-badge.closed { background: #fee2e2; color: #991b1b; border-color: rgba(220,38,38,0.3); font-weight: 800; }
+.fcp-slot-row.fcp-slot-unbookable { opacity: 0.55; }
+.fcp-slot-unbookable-note { color: #6b7280; font-weight: 600; }
 
 /* Day detail card */
 .fcp-detail-card {
@@ -113,7 +116,6 @@ const facultyCalStyles = `
   border-bottom: 1px solid var(--card-border, #e5e8f0);
 }
 .fcp-detail-day-label { font-size: 0.9rem; font-weight: 800; color: var(--text-primary); margin: 0 0 0.15rem; }
-.fcp-detail-hours { font-size: 0.72rem; color: var(--text-muted); margin: 0; display: flex; align-items: center; gap: 0.3rem; }
 
 /* Slot card actions */
 .fcp-slot-actions { display: flex; align-items: center; gap: 4px; margin-left: auto; }
@@ -185,13 +187,16 @@ const facultyCalStyles = `
 .fcp-student-avatar img { width: 100%; height: 100%; object-fit: cover; }
 .fcp-student-name { flex: 1; min-width: 0; font-size: 0.8rem; font-weight: 600; color: var(--text-primary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fcp-appt-badge { font-size: 0.6rem; font-weight: 700; padding: 2px 6px; border-radius: 8px; border: 1px solid; flex-shrink: 0; }
-.fcp-cancel-btn {
-  font-size: 0.68rem; font-weight: 600; padding: 0.22rem 0.55rem;
-  border-radius: 6px; border: 1px solid #f87171;
-  background: transparent; color: #ef4444;
+.fcp-view-btn {
+  font-size: 0.68rem; font-weight: 600; padding: 0.22rem 0.6rem;
+  border-radius: 6px; border: 1px solid var(--border-color, #d1d5db);
+  background: transparent; color: var(--text-primary, #1a2d5a);
   cursor: pointer; font-family: inherit; transition: all 0.12s; flex-shrink: 0;
 }
-.fcp-cancel-btn:hover { background: #fee2e2; }
+.fcp-view-btn:hover { border-color: #1a2d5a; background: rgba(26,45,90,0.06); }
+.fcp-student-info { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 3px; }
+.fcp-student-info .fcp-student-name { white-space: normal; overflow-wrap: anywhere; line-height: 1.25; }
+.fcp-duration-hint { margin: 0; font-size: 0.7rem; color: #b45309; line-height: 1.4; }
 
 /* Detail actions */
 .fcp-detail-actions { display: flex; flex-direction: column; gap: 0.45rem; padding: 0.7rem 1rem; }
@@ -358,6 +363,14 @@ const facultyCalStyles = `
 // ─── Blocked dates helpers ───────────────────────────────────────────────────
 const normBlock = (row) => ({ id: row.id, from: row.from_date, to: row.to_date, reason: row.reason || '' });
 const findBlock = (list, dateStr) => list.find(b => dateStr >= b.from && dateStr <= b.to) || null;
+
+const toMinutes = (t) => { const [h, m] = String(t || '').split(':').map(Number); return h * 60 + (m || 0); };
+const DurationHint = ({ start, end, duration }) => {
+  const total = toMinutes(end) - toMinutes(start);
+  const d = Number(duration);
+  if (!start || !end || !d || total <= 0 || total % d === 0) return null;
+  return <p className="fcp-duration-hint">{total} min doesn't divide evenly into {d}-min sessions ({total % d} min left over).</p>;
+};
 const weekdayFromIso = (iso) => {
   if (!iso) return null;
   const [y, m, d] = iso.split('-').map(Number);
@@ -430,6 +443,8 @@ const FacultyCalendarPage = ({ onTabChange, role }) => {
   const closeCountDateRef = useRef(null);
   const [popover, setPopover] = useState(null);
   const [modal, setModal] = useState(null);
+  const [slotToDelete, setSlotToDelete] = useState(null);
+  const [deletingSlot, setDeletingSlot] = useState(false);
   const [facultyDisplayName, setFacultyDisplayName] = useState('');
   const detailsRef = useRef(null);
 
@@ -449,10 +464,9 @@ const FacultyCalendarPage = ({ onTabChange, role }) => {
   useEffect(() => {
     if (!user) return;
     const fetchData = async () => {
-      const [reqs, scheds, blocks, profile, deanBlocks] = await withMinDelay(
-        Promise.all([getFacultyRequests(user.id), getFacultySchedules(user.id), getBlockedDates(user.id), getProfile(user.id), getDeanBlockedDates()]),
-        300
-      );
+      const [reqs, scheds, blocks, profile, deanBlocks] = await Promise.all([
+        getFacultyRequests(user.id), getFacultySchedules(user.id), getBlockedDates(user.id), getProfile(user.id), getDeanBlockedDates(),
+      ]);
       setRequests(reqs);
       setSchedules(scheds);
       setBlockedDates(blocks.map(normBlock));
@@ -601,6 +615,7 @@ const FacultyCalendarPage = ({ onTabChange, role }) => {
     const ok = await deleteSchedule(id);
     if (ok) { setSchedules(prev => prev.filter(s => s.id !== id)); toast?.success?.('Slot deleted'); }
     else    { toast?.error?.('Could not delete slot.'); }
+    return ok;
   };
 
   // Inline slot editing
@@ -625,7 +640,7 @@ const FacultyCalendarPage = ({ onTabChange, role }) => {
   };
 
   const handleAddSlot = async () => {
-    if (!user || !selectedDate) return;
+    if (!user || !selectedDate || selectedDayUnbookable) return;
     setAddSlotSaving(true);
     const dayName = weekdayFromIso(selectedDate);
     const row = await createSchedule({
@@ -768,12 +783,13 @@ const FacultyCalendarPage = ({ onTabChange, role }) => {
         aria-label={`${MONTH_NAMES[month]} ${d}${isDeanBlocked ? ' (institution closed)' : ''}${block ? ' (blocked)' : ''}`}
       >
         <span className="sc-day-num">{d}</span>
-        {block && (
+        {isDeanBlocked && <span className="fcp-slot-badge closed" title={deanBlockedDatesMap[dateStr] || 'Institution closed'}>Closed</span>}
+        {block && !isDeanBlocked && (
           block.reason === 'Out of office'
             ? <span className="fcp-slot-badge ooo" title="Out of office">Out of office</span>
             : <span className="fcp-slot-badge blocked" title={block.reason || 'Blocked'}>Blocked</span>
         )}
-        {!block && showBadge && (
+        {!block && !isDeanBlocked && showBadge && (
           <span className={`fcp-slot-badge${hasPending ? ' has-pending' : ''}`}>
             {isFiltered
               ? `${dayRequests.length} ${statusFilter.toLowerCase()}`
@@ -801,6 +817,8 @@ const FacultyCalendarPage = ({ onTabChange, role }) => {
   ];
 
   const detailData = selectedDate ? getDetailForDate(selectedDate) : null;
+  const selectedDayUnbookable = !!selectedDate && (!!findBlock(blockedDates, selectedDate) || deanBlockedDatesSet.has(selectedDate));
+  const selectedDayReadOnly = selectedDayUnbookable || (!!selectedDate && selectedDate < todayStr);
 
   const buildSlotGroups = (daySchedules, dayRequests) =>
     daySchedules.map(s => ({
@@ -911,11 +929,11 @@ const FacultyCalendarPage = ({ onTabChange, role }) => {
                 if (!block) return null;
                 const isOoo = block.reason === 'Out of office';
                 return (
-                  <div className="fcp-block-banner" style={isOoo ? { background: '#f3f4f6', color: '#374151', borderBottom: '1px solid #d1d5db' } : {}}>
+                  <div className="fcp-block-banner">
                     <div>
                       <strong>{isOoo ? 'Out of office.' : 'This date is blocked.'}</strong>
                       {!isOoo && block.reason && <> — <em>{block.reason}</em></>}
-                      <div className="fcp-block-banner-sub" style={isOoo ? { color: '#6b7280' } : {}}>
+                      <div className="fcp-block-banner-sub">
                         {block.from === block.to ? 'Single day' : `Range: ${block.from} to ${block.to}`}
                       </div>
                     </div>
@@ -934,11 +952,6 @@ const FacultyCalendarPage = ({ onTabChange, role }) => {
               {/* Day header */}
               <div className="fcp-detail-header">
                 <p className="fcp-detail-day-label">{selectedDayLabel}</p>
-                {detailData.daySchedules.length > 0 && (() => {
-                  const earliest = detailData.daySchedules.reduce((min,s) => s.start_time < min ? s.start_time : min, detailData.daySchedules[0].start_time);
-                  const latest   = detailData.daySchedules.reduce((max,s) => s.end_time   > max ? s.end_time   : max, detailData.daySchedules[0].end_time);
-                  return <p className="fcp-detail-hours"><Clock size={10} />Hours: {fmt12(earliest)} to {fmt12(latest)}</p>;
-                })()}
               </div>
 
               {deanBlockedDatesSet.has(selectedDate) && (
@@ -958,7 +971,7 @@ const FacultyCalendarPage = ({ onTabChange, role }) => {
                   {detailData.daySchedules.length > 0
                     ? buildSlotGroups(detailData.daySchedules, detailData.dayRequests).map((group, gi) => (
                         <React.Fragment key={gi}>
-                          <div className="fcp-slot-row">
+                          <div className={`fcp-slot-row${selectedDayUnbookable ? ' fcp-slot-unbookable' : ''}`}>
                             <div className="fcp-slot-bar-row">
                               <div className="fcp-slot-bar" />
                               <div className="fcp-slot-info">
@@ -969,15 +982,20 @@ const FacultyCalendarPage = ({ onTabChange, role }) => {
                                   )}
                                   {group.schedule.room && <><span>·</span><MapPin size={9} /><span>{group.schedule.room}</span></>}
                                 </div>
+                                {selectedDayUnbookable && (
+                                  <div className="fcp-slot-meta-row fcp-slot-unbookable-note">Not bookable on this date</div>
+                                )}
                               </div>
-                              <div className="fcp-slot-actions">
-                                <button className="fcp-slot-icon-btn" title="Edit slot" onClick={() => startEditSlot(group.schedule)}><Pencil size={13} /></button>
-                                <button className="fcp-slot-icon-btn danger" title="Delete slot" onClick={() => handleDeleteSchedule(group.schedule.id)}><Trash2 size={13} /></button>
-                              </div>
+                              {!selectedDayReadOnly && (
+                                <div className="fcp-slot-actions">
+                                  <button className="fcp-slot-icon-btn" title="Edit slot" onClick={() => startEditSlot(group.schedule)}><Pencil size={13} /></button>
+                                  <button className="fcp-slot-icon-btn danger" title="Delete slot" onClick={() => setSlotToDelete(group.schedule)}><Trash2 size={13} /></button>
+                                </div>
+                              )}
                             </div>
                           </div>
 
-                          {editingSlotId === group.schedule.id && editSlotForm && (
+                          {editingSlotId === group.schedule.id && editSlotForm && !selectedDayReadOnly && (
                             <div className="fcp-slot-edit">
                               <div className="fcp-slot-edit-row">
                                 <div className="fcp-slot-edit-field">
@@ -1001,6 +1019,7 @@ const FacultyCalendarPage = ({ onTabChange, role }) => {
                                   <input type="number" min={1} max={20} value={editSlotForm.max_slots} onChange={e => setEditSlotForm(f => ({ ...f, max_slots: e.target.value }))} />
                                 </div>
                               </div>
+                              <DurationHint start={editSlotForm.start_time} end={editSlotForm.end_time} duration={editSlotForm.duration} />
                               <div className="fcp-slot-edit-field">
                                 <label>Room</label>
                                 <input type="text" placeholder="e.g. Room 510 or TBA" value={editSlotForm.room} onChange={e => setEditSlotForm(f => ({ ...f, room: e.target.value }))} />
@@ -1021,11 +1040,11 @@ const FacultyCalendarPage = ({ onTabChange, role }) => {
                                 <div className="fcp-student-avatar" style={r.avatarColor ? { background: r.avatarColor, color: '#fff' } : {}}>
                                   <span style={{ fontSize: '0.72rem', fontWeight: 700 }}>{getInitials(r.name || r.studentName)}</span>
                                 </div>
-                                <span className="fcp-student-name">{r.name || r.studentName || '—'}</span>
-                                <span className="fcp-appt-badge" style={{ background: st.bg, color: st.color, borderColor: st.border }}>{statusLabel(r.status)}</span>
-                                {r.status !== 'Cancelled' && r.status !== 'Declined' && (
-                                  <button className="fcp-cancel-btn" onClick={e => { e.stopPropagation(); onTabChange('Requests', getReqFilter(r.status), r.sourceId || r.id); }}>View</button>
-                                )}
+                                <div className="fcp-student-info">
+                                  <span className="fcp-student-name">{r.name || r.studentName || '—'}</span>
+                                  <span className="fcp-appt-badge" style={{ background: st.bg, color: st.color, borderColor: st.border }}>{statusLabel(r.status)}</span>
+                                </div>
+                                <button className="fcp-view-btn" onClick={e => { e.stopPropagation(); onTabChange('Requests', getReqFilter(r.status), r.sourceId || r.id); }}>View</button>
                               </div>
                             );
                           })}
@@ -1038,11 +1057,11 @@ const FacultyCalendarPage = ({ onTabChange, role }) => {
                             <div className="fcp-student-avatar" style={r.avatarColor ? { background: r.avatarColor, color: '#fff' } : {}}>
                               <span style={{ fontSize: '0.72rem', fontWeight: 700 }}>{getInitials(r.name || r.studentName)}</span>
                             </div>
-                            <span className="fcp-student-name">{r.name || r.studentName || '—'}</span>
-                            <span className="fcp-appt-badge" style={{ background: st.bg, color: st.color, borderColor: st.border }}>{statusLabel(r.status)}</span>
-                            {r.status !== 'Cancelled' && r.status !== 'Declined' && (
-                              <button className="fcp-cancel-btn" onClick={e => { e.stopPropagation(); onTabChange('Requests', getReqFilter(r.status), r.sourceId || r.id); }}>Cancel</button>
-                            )}
+                            <div className="fcp-student-info">
+                              <span className="fcp-student-name">{r.name || r.studentName || '—'}</span>
+                              <span className="fcp-appt-badge" style={{ background: st.bg, color: st.color, borderColor: st.border }}>{statusLabel(r.status)}</span>
+                            </div>
+                            <button className="fcp-view-btn" onClick={e => { e.stopPropagation(); onTabChange('Requests', getReqFilter(r.status), r.sourceId || r.id); }}>View</button>
                           </div>
                         );
                       })
@@ -1055,7 +1074,7 @@ const FacultyCalendarPage = ({ onTabChange, role }) => {
                 <div style={{ padding: '0.75rem 1rem', fontSize: '0.78rem', color: 'var(--text-muted)', fontStyle: 'italic', borderTop: '1px solid var(--border-color, #e5e8f0)', marginTop: '0.25rem' }}>
                   This date has already passed.
                 </div>
-              ) : showAddSlotForm ? (
+              ) : showAddSlotForm && !selectedDayUnbookable ? (
                 <div className="fcp-slot-edit" style={{ margin: '0.75rem 0.9rem 0' }}>
                   <div style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-primary)', marginBottom: '0.6rem' }}>
                     New slot for {selectedDayLabel}
@@ -1082,6 +1101,7 @@ const FacultyCalendarPage = ({ onTabChange, role }) => {
                       <input type="number" min={1} max={20} value={addSlotForm.max_slots} onChange={e => setAddSlotForm(f => ({ ...f, max_slots: e.target.value }))} />
                     </div>
                   </div>
+                  <DurationHint start={addSlotForm.start_time} end={addSlotForm.end_time} duration={addSlotForm.duration} />
                   <div className="fcp-slot-edit-field">
                     <label>Room</label>
                     <input type="text" placeholder="e.g. Room 510 or TBA" value={addSlotForm.room} onChange={e => setAddSlotForm(f => ({ ...f, room: e.target.value }))} />
@@ -1095,7 +1115,7 @@ const FacultyCalendarPage = ({ onTabChange, role }) => {
                 </div>
               ) : null}
 
-              {selectedDate && selectedDate >= todayStr && !isPC && !isDean && !deanBlockedDatesSet.has(selectedDate) && (
+              {selectedDate && selectedDate >= todayStr && !isPC && !isDean && !selectedDayUnbookable && (
                 <div className="fcp-detail-actions">
                   <button
                     className="fcp-block-btn"
@@ -1189,6 +1209,46 @@ const FacultyCalendarPage = ({ onTabChange, role }) => {
       </div>
     </div>
 
+    {slotToDelete && (() => {
+      const s = slotToDelete;
+      const activeBookings = rawRequests.filter(r => r.schedule_id === s.id && ACTIVE_REQUEST_STATUSES.includes(r.status) && (!r.date || r.date >= todayStr)).length;
+      const timeLabel = `${fmt12(s.start_time)}–${fmt12(s.end_time)}`;
+      return (
+        <div className="fcp-modal-overlay" style={{ zIndex: 2100 }} onClick={() => !deletingSlot && setSlotToDelete(null)}>
+          <div className="fcp-modal" style={{ maxWidth: 420 }} onClick={e => e.stopPropagation()}>
+            <div className="fcp-modal-header">
+              <p className="fcp-modal-title" style={{ color: '#b91c1c' }}>Delete this slot?</p>
+              <button className="fcp-modal-close" onClick={() => setSlotToDelete(null)} disabled={deletingSlot} aria-label="Close"><X size={18} /></button>
+            </div>
+            <div className="fcp-modal-body">
+              <p style={{ margin: 0, fontSize: '0.88rem', color: 'var(--text-primary)', lineHeight: 1.5 }}>
+                {s.schedule_type === 'one-time'
+                  ? <>This removes the <strong>{timeLabel}</strong> slot on <strong>{formatDate(s.specific_date)}</strong>.</>
+                  : <>This removes the <strong>{s.day} {timeLabel}</strong> slot <strong>every week</strong>, not just this date.</>}
+              </p>
+              {activeBookings > 0 && (
+                <p aria-live="polite" style={{ margin: '0.75rem 0 0', padding: '0.55rem 0.75rem', borderLeft: '3px solid #dc2626', fontSize: '0.84rem', color: 'var(--text-secondary)', lineHeight: 1.5 }}>
+                  <strong>{activeBookings} active booking{activeBookings === 1 ? '' : 's'}</strong> use this slot. Cancel or decline {activeBookings === 1 ? 'it' : 'them'} in Requests first.
+                </p>
+              )}
+            </div>
+            <div className="fcp-modal-footer">
+              <button className="fcp-modal-btn-cancel" onClick={() => setSlotToDelete(null)} disabled={deletingSlot}>Cancel</button>
+              <button className="fcp-modal-btn-primary" style={{ background: '#dc2626', borderColor: '#dc2626' }} disabled={activeBookings > 0 || deletingSlot}
+                onClick={async () => {
+                  setDeletingSlot(true);
+                  const ok = await handleDeleteSchedule(s.id);
+                  setDeletingSlot(false);
+                  if (ok) setSlotToDelete(null);
+                }}>
+                {deletingSlot ? 'Deleting…' : 'Delete slot'}
+              </button>
+            </div>
+          </div>
+        </div>
+      );
+    })()}
+
     {confirmBlock && (
       <div className="fcp-modal-overlay" onClick={() => !submittingBlock && setConfirmBlock(false)}>
         <div className="fcp-modal" style={{ maxWidth: 420 }} onClick={e => e.stopPropagation()}>
@@ -1253,7 +1313,7 @@ const FacultyCalendarPage = ({ onTabChange, role }) => {
                         {s.room      ? ` · ${s.room}`               : ' · Room TBA'}
                       </div>
                     </div>
-                    <button className="fcp-wh-icon-btn danger" title="Delete" onClick={() => handleDeleteSchedule(s.id)}><Trash2 size={15} /></button>
+                    <button className="fcp-wh-icon-btn danger" title="Delete" onClick={() => setSlotToDelete(s)}><Trash2 size={15} /></button>
                   </div>
                 ))
               )
@@ -1288,6 +1348,7 @@ const FacultyCalendarPage = ({ onTabChange, role }) => {
                     <input className="fcp-wh-input" type="number" min={1} max={20} value={whForm.max_slots} onChange={e => setWhForm(f => ({ ...f, max_slots: e.target.value }))} />
                   </div>
                 </div>
+                <DurationHint start={whForm.start_time} end={whForm.end_time} duration={whForm.duration} />
                 <div>
                   <label className="fcp-wh-label">Room (optional)</label>
                   <input className="fcp-wh-input" type="text" placeholder="e.g. Room 510" value={whForm.room} onChange={e => setWhForm(f => ({ ...f, room: e.target.value }))} />

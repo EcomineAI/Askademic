@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { RefreshCw, Users, GraduationCap, CalendarClock, CheckCircle, XCircle, Clock, X, BarChart2, Download, Search, ListFilter, Star, Flag, MessageSquare, Send, ChevronDown, ChevronUp, UserCog } from 'lucide-react';
 import { getAllProfiles, getAllRequestsAdmin, submitPCReport, submitDeanIntervention, toggleUserActive, updateUserRole } from '../../supabase/api';
 import { toast } from '../../supabase/ux';
@@ -499,6 +499,8 @@ const AdminContent = ({ viewerRole = 'dean', viewerProgram = null, focusRequestI
   const [allProfiles, setAllProfiles] = useState([]);
   const [allRequests, setAllRequests] = useState([]);
   const [loading, setLoading]   = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const hasLoadedRef = useRef(false);
   const [selectedUser, setSelectedUser] = useState(null);
   const [togglingActive, setTogglingActive] = useState(false);
   const [activeFilter, setActiveFilter] = useState(null);
@@ -533,31 +535,39 @@ const AdminContent = ({ viewerRole = 'dean', viewerProgram = null, focusRequestI
   const [customTo,   setCustomTo]   = useState(today);
 
   const load = useCallback(async () => {
-    setLoading(true);
+    if (hasLoadedRef.current) setRefreshing(true);
+    else setLoading(true);
     try {
       const results = await Promise.all([getAllProfiles(), getAllRequestsAdmin()]);
       setAllProfiles(results[0]);
       setAllRequests(results[1]);
+      return results[1];
     } catch (err) {
       toast.error('Failed to load dashboard data. Please refresh.');
+      return null;
     } finally {
+      hasLoadedRef.current = true;
       setLoading(false);
+      setRefreshing(false);
     }
   }, [isPC]);
 
   useEffect(() => { load(); }, [load]);
 
-  useEffect(() => { if (focusRequestId) load(); }, [focusRequestId]);
-
   useEffect(() => {
-    if (!focusRequestId || loading) return;
-    const target = allRequests.find(r => r.id === focusRequestId);
-    if (target) {
-      setTab('ratings');
-      setRatingFacultyId(target.facultyId);
-    }
-    if (onFocusHandled) onFocusHandled();
-  }, [focusRequestId, loading, allRequests]);
+    if (!focusRequestId) return;
+    let alive = true;
+    load().then(freshRequests => {
+      if (!alive) return;
+      const target = (freshRequests || []).find(r => r.id === focusRequestId);
+      if (target) {
+        setTab('ratings');
+        setRatingFacultyId(target.facultyId);
+      }
+      if (onFocusHandled) onFocusHandled();
+    });
+    return () => { alive = false; };
+  }, [focusRequestId]);
 
   // ── Scope data by viewer role ──────────────────────────────────────────────
   // PC sees only users in their department.
@@ -850,9 +860,9 @@ const AdminContent = ({ viewerRole = 'dean', viewerProgram = null, focusRequestI
               <Download size={14} /> Export CSV
             </button>
           )}
-          <button className="admin-refresh-btn" onClick={load} disabled={loading}>
-            <RefreshCw size={15} className={loading ? 'spin' : ''} />
-            {loading ? 'Loading…' : 'Refresh'}
+          <button className="admin-refresh-btn" onClick={load} disabled={loading || refreshing}>
+            <RefreshCw size={15} className={loading || refreshing ? 'spin' : ''} />
+            {loading ? 'Loading…' : refreshing ? 'Refreshing…' : 'Refresh'}
           </button>
         </div>
       </div>

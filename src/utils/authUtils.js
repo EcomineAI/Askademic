@@ -26,3 +26,11 @@ export const formatNameFromEmail = (email) => {
     .map(word => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase())
     .join(' ');
 };
+
+export const formatPersonName = (profile) => {
+  const name = profile?.full_name?.trim();
+  if (!name) return '';
+  const prefix = profile.name_prefix?.trim();
+  const suffix = profile.name_suffix?.trim();
+  return `${prefix ? `${prefix} ` : ''}${name}${suffix ? `, ${suffix}` : ''}`;
+};

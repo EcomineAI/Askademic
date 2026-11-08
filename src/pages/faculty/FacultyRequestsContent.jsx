@@ -5,7 +5,7 @@ import { useAuth } from '../../hooks/useAuth';
 import { AppointmentDetailsModal } from '../shared';
 import { getFacultyRequests, updateRequestStatus, deleteRequest } from '../../supabase/api';
 import { subscribeToRequests, subscribeToStudentProfiles } from '../../supabase/realtime';
-import { optimistic, withMinDelay, toast } from '../../supabase/ux';
+import { optimistic, toast } from '../../supabase/ux';
 import { calculateStudentSlot, buildGcalUrl, fmt12 } from '../../utils/dateUtils';
 import { getToken, createCalendarEvent } from '../../utils/googleCalendar';
 
@@ -342,7 +342,7 @@ const FacultyRequestsContent = ({ initialFilter = 'All', focusRequestId = null, 
   useEffect(() => {
     if (!user) return;
     const fetch = async () => {
-      const data = await withMinDelay(getFacultyRequests(user.id), 300);
+      const data = await getFacultyRequests(user.id);
       setRequests(data);
       setLoading(false);
     };

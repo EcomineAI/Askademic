@@ -3,9 +3,9 @@ import React, { useState, useEffect } from 'react';
 import { useAutoAnimate } from '@formkit/auto-animate/react';
 import { User, Archive, ClipboardList, Calendar, Clock, MapPin, ChevronRight, Star, ClipboardCheck } from 'lucide-react';
 import { useAuth } from '../../hooks/useAuth';
-import { getStudentRequests, updateRequestDetails, updateRequestStatus, deleteRequest, getSchedulesForFaculty, rescheduleRequest, isDateBlocked, submitRating } from '../../supabase/api';
+import { getStudentRequests, updateRequestDetails, updateRequestStatus, deleteRequest, getSchedulesForFaculty, rescheduleRequest, isDateBlocked, getBlockedDates, submitRating } from '../../supabase/api';
 import { subscribeToRequests } from '../../supabase/realtime';
-import { withMinDelay, optimistic, toast } from '../../supabase/ux';
+import { optimistic, toast } from '../../supabase/ux';
 import { formatTimeRange, todayLocal } from '../../utils/dateUtils';
 
 const CANCEL_REASONS = [
@@ -257,7 +257,7 @@ const AppointmentsContent = ({ initialFilter = 'All', onResetFilter, focusAppoin
   useEffect(() => {
     if (!user) return;
     const load = async () => {
-      const data = await withMinDelay(getStudentRequests(user.id), 300);
+      const data = await getStudentRequests(user.id);
       setRequests(data);
       setLoading(false);
     };
@@ -318,7 +318,7 @@ const AppointmentsContent = ({ initialFilter = 'All', onResetFilter, focusAppoin
     await optimistic(setRequests, requests,
       requests.map(r => r.id === app.id ? { ...r, status: 'Cancelled' } : r),
       () => updateRequestStatus(app.id, 'Cancelled', cancelReason, null, null,
-        { facultyId: app.avatarSeed, studentName: user?.displayName || 'A student', day: app.day, time: app.time }),
+        { facultyId: app.avatarSeed, studentName: user?.displayName || 'A student', day: app.day, time: app.time, date: app.date, startTime: app.startTime, endTime: app.endTime }),
       { success: 'Appointment cancelled', error: 'Failed to cancel' });
     setSelectedId(null);
   };
@@ -328,15 +328,14 @@ const AppointmentsContent = ({ initialFilter = 'All', onResetFilter, focusAppoin
     setReschedDateIdx(0); setReschedSlotIdx(null); setReschedBlockedDates(new Set());
     setReschedLoading(true); setReschedModal({ app });
     const facultyId = app.faculty_id || app.avatarSeed;
-    const [schedules] = await Promise.all([getSchedulesForFaculty(facultyId)]);
+    const [schedules, blocks] = await Promise.all([getSchedulesForFaculty(facultyId), getBlockedDates(facultyId)]);
     setReschedSchedules(schedules);
     const today = new Date(); today.setHours(0,0,0,0);
     const dateStrings = Array.from({ length: 7 }, (_, i) => {
       const d = new Date(today); d.setDate(today.getDate() + i);
       return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
     });
-    const blockChecks = await Promise.all(dateStrings.map(ds => isDateBlocked(facultyId, ds)));
-    const blocked = new Set(dateStrings.filter((_, i) => blockChecks[i]));
+    const blocked = new Set(dateStrings.filter(ds => (blocks || []).some(b => ds >= b.from_date && ds <= b.to_date)));
     setReschedBlockedDates(blocked);
     setReschedLoading(false);
   };
@@ -372,11 +371,8 @@ const AppointmentsContent = ({ initialFilter = 'All', onResetFilter, focusAppoin
     const studentName = user?.user_metadata?.full_name || 'A student';
     const notifCtx = {
       facultyId: app.faculty_id || app.avatarSeed, studentId: user.id, studentName,
-      day: slot.schedule_type === 'one-time'
-        ? new Date(targetDate + 'T00:00').toLocaleDateString('en-US', { weekday: 'long' })
-        : (slot.day || ''),
-      time: slot.start_time && slot.end_time
-        ? `${String(slot.start_time).slice(0,5)} - ${String(slot.end_time).slice(0,5)}` : '',
+      startTime: slot.start_time,
+      endTime: slot.end_time,
     };
     const result = await rescheduleRequest(app.id, slot.id, targetDate, notifCtx);
     if (result?.error === 'SLOT_FULL') { toast.error('Sorry, this slot was just taken by another student. Your original request is unchanged.'); }

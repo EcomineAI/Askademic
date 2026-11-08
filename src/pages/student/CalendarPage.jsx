@@ -5,7 +5,6 @@ import { getInitials, withFollowupEvents } from '../../utils/dateUtils';
 import { useAuth } from '../../hooks/useAuth';
 import { getStudentRequests, getDeanBlockedDates } from '../../supabase/api';
 import { subscribeToRequests } from '../../supabase/realtime';
-import { withMinDelay } from '../../supabase/ux';
 import SharedCalendarGrid, {
   STATUS_STYLES,
   MONTH_NAMES,
@@ -73,10 +72,7 @@ const CalendarPage = ({ onTabChange, focusAppointmentId = null, focusDate = null
   useEffect(() => {
     if (!user) return;
     const fetchData = async () => {
-      const [data, deanBlocks] = await withMinDelay(
-        Promise.all([getStudentRequests(user.id), getDeanBlockedDates()]),
-        300
-      );
+      const [data, deanBlocks] = await Promise.all([getStudentRequests(user.id), getDeanBlockedDates()]);
       setRequests(data);
       setDeanBlockedDatesSet(new Set((deanBlocks || []).map(d => d.date)));
       setDeanBlockedReasons(Object.fromEntries((deanBlocks || []).map(d => [d.date, d.reason])));

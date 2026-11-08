@@ -1,6 +1,7 @@
 import { supabase } from './supabase';
 import { logError } from './ux';
-import { todayLocal, formatDate } from '../utils/dateUtils';
+import { todayLocal, formatDate, formatSlotLabel } from '../utils/dateUtils';
+import { formatPersonName } from '../utils/authUtils';
 
 // Auto-complete Approved and auto-expire Pending requests whose date has passed.
 // Runs silently before any fetch.
@@ -49,6 +50,21 @@ const autoCompleteExpired = async (filterColumn, userId) => {
   }
 };
 
+const getMyId = async () => {
+  const { data: { session } } = await supabase.auth.getSession();
+  return session?.user?.id || null;
+};
+
+const getMyName = async () => {
+  const id = await getMyId();
+  if (!id) return '';
+  const { data } = await supabase.from('profiles').select('full_name, name_prefix, name_suffix').eq('id', id).maybeSingle();
+  return formatPersonName(data);
+};
+
+const slotText = (ctx, date) =>
+  formatSlotLabel(date || ctx?.date, ctx?.startTime, ctx?.endTime) || [ctx?.day, ctx?.time].filter(Boolean).join(' at ');
+
 const insertNotification = async (userId, type, message, requestId = null) => {
   const { error } = await supabase.from('notifications').insert({
     user_id: userId,
@@ -56,6 +72,7 @@ const insertNotification = async (userId, type, message, requestId = null) => {
     message,
     request_id: requestId,
     is_read: false,
+    sender_id: await getMyId(),
   });
   if (error) logError('[notif] insert failed:', error);
 };
@@ -326,7 +343,10 @@ export const updateRequestStatus = async (
 
   // Fire notifications based on new status (4th arg = request_id for deep-link)
   if (notifContext) {
-    const { studentId, facultyId, studentName, facultyName, day, time } = notifContext;
+    const { studentId, facultyId } = notifContext;
+    const myName = await getMyName();
+    const facultyName = notifContext.facultyName ? (myName || notifContext.facultyName) : notifContext.facultyName;
+    const studentName = notifContext.studentName ? (myName || notifContext.studentName) : notifContext.studentName;
     if (newStatus === 'Approved' && studentId) {
       await insertNotification(studentId, 'approved', `Your consultation request with ${facultyName} has been approved!`, requestId);
     } else if (newStatus === 'Declined' && studentId) {
@@ -343,7 +363,7 @@ export const updateRequestStatus = async (
       }
       // Student-initiated cancel → notify faculty
       if (facultyId && studentName) {
-        await insertNotification(facultyId, 'cancelled', `${studentName} cancelled their appointment on ${day} at ${time}.`, requestId);
+        await insertNotification(facultyId, 'cancelled', `${studentName} cancelled their appointment on ${slotText(notifContext)}.`, requestId);
       }
     }
   }
@@ -568,7 +588,8 @@ export const createBlockedDate = async ({ faculty_id, from_date, to_date, reason
  * Set out-of-office for a date range:
  * creates a blocked_date, cancels all Pending+Approved requests in range, notifies students.
  */
-export const setOutOfOffice = async (facultyId, fromDate, toDate, facultyName) => {
+export const setOutOfOffice = async (facultyId, fromDate, toDate, facultyNameFallback) => {
+  const facultyName = (await getMyName()) || facultyNameFallback;
   // 1. Block the date range
   const block = await createBlockedDate({ faculty_id: facultyId, from_date: fromDate, to_date: toDate, reason: 'Out of office' });
 
@@ -591,7 +612,7 @@ export const setOutOfOffice = async (facultyId, fromDate, toDate, facultyName) =
     if (req.student_id) {
       await insertNotification(
         req.student_id, 'cancelled',
-        `${facultyName} is out of office from ${fromDate} to ${toDate}. Your appointment has been cancelled.`,
+        `${facultyName} is out of office from ${formatDate(fromDate)} to ${formatDate(toDate)}. Your appointment has been cancelled.`,
         req.id
       );
     }
@@ -767,14 +788,16 @@ export const submitPCReport = async (requestId, pcRemarks, deanUserId, facultyNa
   return true;
 };
 
-export const submitDeanIntervention = async (requestId, notes, facultyId, facultyName, deanName) => {
+export const submitDeanIntervention = async (requestId, notes, facultyId, facultyName, deanNameFallback) => {
+  const deanName = (await getMyName()) || deanNameFallback;
+  const deanLabel = !deanName || /^dean\b/i.test(deanName) ? 'The Dean' : `The Dean, ${deanName},`;
   const { data: saved, error } = await supabase.rpc('dean_submit_intervention', { p_request_id: requestId, p_notes: notes });
   if (error || !saved) { logError('Error saving dean intervention:', error || new Error('No rows updated')); return false; }
   if (facultyId) {
     await insertNotification(
       facultyId,
       'dean_intervention',
-      `Dean ${deanName} has reviewed a consultation concern and left a remark for you.`,
+      `${deanLabel} has reviewed a consultation concern and left a remark for you.`,
       requestId
     );
     const { data: fac } = await supabase.from('profiles').select('program').eq('id', facultyId).maybeSingle();
@@ -786,7 +809,7 @@ export const submitDeanIntervention = async (requestId, notes, facultyId, facult
     await Promise.all((chairs || []).map(c => insertNotification(
       c.id,
       'dean_intervention',
-      `Dean ${deanName} reviewed the concern you flagged about ${facultyName} and left an intervention note.`,
+      `${deanLabel} reviewed the concern you flagged about ${facultyName} and left an intervention note.`,
       requestId
     )));
   }
@@ -993,11 +1016,12 @@ export const submitRequest = async (requestData, notifContext = null) => {
   const inserted = typeof rpcData === 'string' ? JSON.parse(rpcData) : rpcData;
 
   if (notifContext?.facultyId && notifContext?.studentName && inserted?.id) {
-    const { facultyId, studentName, day, time } = notifContext;
+    const { facultyId } = notifContext;
+    const studentName = (await getMyName()) || notifContext.studentName;
     await insertNotification(
       facultyId,
       'new_request',
-      `${studentName} requested a consultation on ${day} at ${time}.`,
+      `${studentName} requested a consultation on ${slotText(notifContext, requestData.request_date)}.`,
       inserted.id
     );
   }
@@ -1019,8 +1043,9 @@ export const rescheduleRequest = async (oldRequestId, scheduleId, requestDate, n
   }
   const inserted = typeof data === 'string' ? JSON.parse(data) : data;
   if (notifContext?.facultyId && notifContext?.studentName && inserted?.id) {
-    const { facultyId, studentName, day, time } = notifContext;
-    await insertNotification(facultyId, 'new_request', `${studentName} rescheduled their consultation to ${day} at ${time}.`, inserted.id);
+    const { facultyId } = notifContext;
+    const studentName = (await getMyName()) || notifContext.studentName;
+    await insertNotification(facultyId, 'new_request', `${studentName} rescheduled their consultation to ${slotText(notifContext, requestDate)}.`, inserted.id);
   }
   return { data: inserted };
 };

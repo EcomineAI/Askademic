@@ -145,7 +145,6 @@ const LoginPage = () => {
   return (
     <>
       <style>{`
-        @import url('https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;700;800;900&display=swap');
 
         /* ── Shell & blobs ── */
         .lp-shell {

@@ -5,7 +5,7 @@ import { getInitials, todayLocal } from '../../utils/dateUtils';
 import { useAuth } from '../../hooks/useAuth';
 import { getFacultyRequests, getProfile, updateRequestStatus } from '../../supabase/api';
 import { subscribeToRequests, subscribeToStudentProfiles } from '../../supabase/realtime';
-import { toast, withMinDelay, prefetch, optimistic } from '../../supabase/ux';
+import { toast, prefetch, optimistic } from '../../supabase/ux';
 
 const AVATAR_COLORS = ['#2e4a87','#7c3aed','#0891b2','#0d9488','#d97706','#dc2626','#059669','#db2777'];
 const nameToAvatarColor = (name = '') => AVATAR_COLORS[(name.charCodeAt(0) || 0) % AVATAR_COLORS.length];
@@ -289,7 +289,7 @@ const FacultyDashboardContent = ({ onTabChange }) => {
         setDisplayName(name);
         setFirstName(name.split(' ')[0]);
       }
-      const reqs = await withMinDelay(getFacultyRequests(user.id), 300);
+      const reqs = await getFacultyRequests(user.id);
       setRequests(reqs);
       setLoading(false);
       prefetch(`requests-${user.id}`, () => Promise.resolve(reqs));

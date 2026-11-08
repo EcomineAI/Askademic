@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from 'react';
-import { Bell, X, Check, Calendar, AlertTriangle, Clock } from 'lucide-react';
+import { Bell, X, Check, Calendar, AlertTriangle, Clock, Trash2 } from 'lucide-react';
 import { supabase } from '../supabase/supabase';
 import { formatTimeAgo, getInitials } from '../utils/dateUtils';
+import { toast, logError } from '../supabase/ux';
 
 const TYPE_META = {
   approved:    { label: 'Request approved',    icon: <Check  size={14} color="#fff" />, iconBg: '#22c55e' },
@@ -78,6 +79,10 @@ const NotificationCenter = ({ userId, isOpen, onClose, role = 'Student', onNotif
   const [notifications, setNotifications] = useState([]);
   const [loading, setLoading]             = useState(true);
   const [filter, setFilter]               = useState('All');
+  const [confirmClear, setConfirmClear]   = useState(false);
+  const [clearing, setClearing]           = useState(false);
+
+  useEffect(() => { if (!isOpen) setConfirmClear(false); }, [isOpen]);
 
   useEffect(() => {
     if (!userId) return;
@@ -130,6 +135,16 @@ const NotificationCenter = ({ userId, isOpen, onClose, role = 'Student', onNotif
     setNotifications(prev => prev.map(n => ({ ...n, is_read: true })));
   };
 
+  const clearAll = async () => {
+    setClearing(true);
+    await supabase.from('notifications').update({ is_read: true }).eq('user_id', userId).eq('is_read', false);
+    const { error } = await supabase.from('notifications').delete().eq('user_id', userId);
+    setClearing(false);
+    setConfirmClear(false);
+    if (error) { logError('[notif] clear failed:', error); toast.error('Could not clear notifications.'); return; }
+    setNotifications([]);
+  };
+
   if (!isOpen) return null;
 
   const unreadCount = notifications.filter(n => !n.is_read).length;
@@ -161,7 +176,13 @@ const NotificationCenter = ({ userId, isOpen, onClose, role = 'Student', onNotif
         /* Header */
         .nc-header { padding: 0.55rem 0.75rem 0 0.75rem; background: var(--card-bg, #fff); }
         .nc-title { font-size: 0.75rem; font-weight: 800; color: var(--text-primary, #1a2d5a); margin: 0 0 0.3rem 0; }
-        .nc-tabs { display: flex; gap: 0.3rem; padding-bottom: 0.4rem; border-bottom: 1px solid var(--border-color, #e5e8f0); }
+        .nc-title-row { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
+        .nc-icon-btn { display: flex; align-items: center; justify-content: center; padding: 4px; margin: -0.3rem -0.2rem 0 0; border: none; border-radius: 6px; background: none; color: var(--text-muted, #9ca3af); cursor: pointer; transition: color 0.15s, background 0.15s; }
+        .nc-icon-btn:hover { color: #dc2626; background: rgba(220,38,38,0.08); }
+        .nc-confirm-bar { display: flex; align-items: center; flex-wrap: wrap; gap: 0.6rem; padding: 0.35rem 0.55rem; margin-bottom: 0.4rem; border-radius: 8px; background: rgba(220,38,38,0.06); }
+        .nc-tabs { display: flex; align-items: center; gap: 0.3rem; padding-bottom: 0.4rem; border-bottom: 1px solid var(--border-color, #e5e8f0); }
+        .nc-mark-all-top { margin-left: auto; color: #2e4a87; }
+        .dark .nc-mark-all-top { color: #7ba4e0; }
         .nc-tab { padding: 0.12rem 0.55rem; border-radius: 20px; font-size: 0.62rem; font-weight: 700; cursor: pointer; border: 1.5px solid transparent; font-family: inherit; transition: all 0.15s; }
         .nc-tab.active { background: #1a2d5a; color: #fff; border-color: #1a2d5a; }
         .nc-tab.inactive { background: transparent; color: var(--text-primary, #1a2d5a); border-color: var(--border-color, #d1d5db); }
@@ -209,6 +230,9 @@ const NotificationCenter = ({ userId, isOpen, onClose, role = 'Student', onNotif
         .nc-view-all:hover { text-decoration: underline; }
         .nc-mark-all { font-size: 0.6rem; font-weight: 600; color: var(--text-muted, #9ca3af); background: none; border: none; cursor: pointer; font-family: inherit; }
         .nc-mark-all:hover { color: var(--text-primary, #1a2d5a); }
+        .nc-clear-confirm { font-size: 0.6rem; font-weight: 600; color: var(--text-secondary, #6b7280); }
+        .nc-clear-yes { font-size: 0.6rem; font-weight: 700; color: #dc2626; background: none; border: none; cursor: pointer; font-family: inherit; }
+        .nc-clear-yes:disabled { opacity: 0.5; cursor: default; }
         .nc-empty { padding: 1.5rem 1rem; text-align: center; color: var(--text-muted, #9ca3af); font-size: 0.65rem; }
 
         /* ── Desktop overrides ── */
@@ -228,6 +252,7 @@ const NotificationCenter = ({ userId, isOpen, onClose, role = 'Student', onNotif
           .nc-footer { padding: 0.9rem; }
           .nc-view-all { font-size: 0.9rem; }
           .nc-mark-all { font-size: 0.78rem; }
+          .nc-clear-confirm, .nc-clear-yes { font-size: 0.78rem; }
           .nc-empty { padding: 3rem 1rem; font-size: 0.85rem; }
         }
         @media (pointer: fine) and (min-width: 769px) and (max-height: 760px) {
@@ -239,12 +264,27 @@ const NotificationCenter = ({ userId, isOpen, onClose, role = 'Student', onNotif
 
         {/* Header */}
         <div className="nc-header">
-          <p className="nc-title">{role} Notifications</p>
+          <div className="nc-title-row">
+            <p className="nc-title">{role} Notifications</p>
+            {notifications.length > 0 && !confirmClear && (
+              <button className="nc-icon-btn" onClick={() => setConfirmClear(true)} title="Clear all" aria-label="Clear all notifications">
+                <Trash2 size={15} />
+              </button>
+            )}
+          </div>
+          {confirmClear && (
+            <div className="nc-confirm-bar" role="alert">
+              <span className="nc-clear-confirm">Clear all your notifications?</span>
+              <button className="nc-clear-yes" onClick={clearAll} disabled={clearing}>{clearing ? 'Clearing…' : 'Yes, clear'}</button>
+              <button className="nc-mark-all" onClick={() => setConfirmClear(false)} disabled={clearing}>Cancel</button>
+            </div>
+          )}
           <div className="nc-tabs">
             <button className={`nc-tab ${filter === 'All' ? 'active' : 'inactive'}`} onClick={() => setFilter('All')}>All</button>
             <button className={`nc-tab ${filter === 'Unread' ? 'active' : 'inactive'}`} onClick={() => setFilter('Unread')}>
               Unread{unreadCount > 0 ? ` (${unreadCount})` : ''}
             </button>
+            {unreadCount > 0 && <button className="nc-mark-all nc-mark-all-top" onClick={markAllAsRead}>Mark all as read</button>}
           </div>
         </div>
 
@@ -302,12 +342,6 @@ const NotificationCenter = ({ userId, isOpen, onClose, role = 'Student', onNotif
           )}
         </div>
 
-        {/* Footer */}
-        {unreadCount > 0 && (
-          <div className="nc-footer">
-            <button className="nc-mark-all" onClick={markAllAsRead}>Mark all as read</button>
-          </div>
-        )}
 
       </div>
     </div>

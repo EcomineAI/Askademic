@@ -1,15 +1,17 @@
 import React from 'react';
 import { Navigate } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
+import { useNetworkStatus } from '../hooks/useNetworkStatus';
 
 const ProtectedRoute = ({ children, allowedRole }) => {
   const { user, loading } = useAuth();
+  const { isOnline } = useNetworkStatus();
 
   if (loading) {
     return (
       <div style={{
         position: 'fixed', inset: 0,
-        display: 'flex', alignItems: 'center', justifyContent: 'center',
+        display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '1.2rem',
         background: '#f0f2f8',
       }}>
         <style>{`
@@ -23,6 +25,11 @@ const ProtectedRoute = ({ children, allowedRole }) => {
           }
         `}</style>
         <div className="pr-spinner" />
+        {!isOnline && (
+          <p role="status" style={{ margin: 0, fontSize: '0.95rem', fontWeight: 600, color: '#1a2d5a', textAlign: 'center', padding: '0 1rem' }}>
+            No connection. Reconnecting… you'll stay signed in.
+          </p>
+        )}
       </div>
     );
   }

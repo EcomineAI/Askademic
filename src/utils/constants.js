@@ -64,6 +64,8 @@ export const statusLabel = (status) => STATUS_LABELS[status]?.label || status;
 
 export const EVALUABLE_OUTCOMES = ['completed', 'no_show_faculty'];
 
+export const ACTIVE_REQUEST_STATUSES = ['Pending', 'Approved', 'Rescheduling'];
+
 export const canEvaluate = (r) => r?.status === 'Completed' && EVALUABLE_OUTCOMES.includes(r.completionStatus);
 
 // Max active requests per student

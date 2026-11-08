@@ -1,10 +1,10 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { CheckCircle, WifiOff, Search, Users, Clock, XCircle, LayoutList, LayoutGrid, Columns, Check, X } from 'lucide-react';
 import { getInitials, todayLocal } from '../../utils/dateUtils';
 import { useAuth } from '../../hooks/useAuth';
 import { getAllFaculty, getSchedulesForFaculty, submitRequest, checkActiveRequest, checkActiveRequestForSlot, getActiveRequestCount, isDateBlocked, getBlockedDates, computeNextSlot, isDeanBlockedDate } from '../../supabase/api';
 import { subscribeToFacultyStatus, subscribeToAllSchedules, subscribeToFacultyProfiles, subscribeToRejections } from '../../supabase/realtime';
-import { FacultyCardSkeleton, toast, withMinDelay } from '../../supabase/ux';
+import { FacultyCardSkeleton, Bone, toast } from '../../supabase/ux';
 import { formatTimeRange } from '../../utils/dateUtils';
 import { MAX_ACTIVE_REQUESTS } from '../../utils/constants';
 import { useNetworkStatus } from '../../hooks/useNetworkStatus';
@@ -1154,6 +1154,9 @@ const FacultyContent = ({ initialFacultyId = null }) => {
   const [facultyList, setFacultyList] = useState([]);
   const [searchTerm, setSearchTerm] = useState('');
   const [loading, setLoading] = useState(true);
+  const [bookingLoading, setBookingLoading] = useState(false);
+  const bookingCache = useRef({});
+  const bookingRequestRef = useRef(0);
   const [facultyView, setFacultyView] = useState('list');
   const [selectedFaculty, setSelectedFaculty] = useState(null);
   const [facultySchedules, setFacultySchedules] = useState([]);
@@ -1180,22 +1183,14 @@ const FacultyContent = ({ initialFacultyId = null }) => {
 
   useEffect(() => {
     const fetchFaculty = async () => {
-      const data = await withMinDelay(getAllFaculty(), 300);
+      const data = await getAllFaculty();
 
       setFacultyList(data);
       setLoading(false);
       if (initialFacultyId) {
         const target = data.find(f => f.id === initialFacultyId);
         if (target && target.status !== 'Unavailable') {
-          const schedules = await getSchedulesForFaculty(target.id);
-          setSelectedFaculty(target);
-          setFacultySchedules(schedules);
-          setSelectedDateIdx(0);
-          setSelectedSlotIdx(null);
-          setSubject('');
-          setReason('');
-          setTopicOpen(false);
-          setFacultyView('booking');
+          handleRequestAppointment(target);
         }
       }
     };
@@ -1265,16 +1260,27 @@ const FacultyContent = ({ initialFacultyId = null }) => {
     setSubject('');
     setReason('');
     setTopicOpen(false);
-    setFacultyBlockedDates([]);
-    setLoading(true);
-    const [schedules, blocks] = await Promise.all([
-      getSchedulesForFaculty(faculty.id),
-      getBlockedDates(faculty.id),
-    ]);
-    setFacultySchedules(schedules);
-    setFacultyBlockedDates(blocks || []);
-    setLoading(false);
+    const cached = bookingCache.current[faculty.id];
+    setFacultySchedules(cached?.schedules || []);
+    setFacultyBlockedDates(cached?.blocks || []);
+    setBookingLoading(!cached);
     setFacultyView('booking');
+
+    const requestId = ++bookingRequestRef.current;
+    try {
+      const [schedules, blocks] = await Promise.all([
+        getSchedulesForFaculty(faculty.id),
+        getBlockedDates(faculty.id),
+      ]);
+      bookingCache.current[faculty.id] = { schedules, blocks: blocks || [] };
+      if (requestId !== bookingRequestRef.current) return;
+      setFacultySchedules(schedules);
+      setFacultyBlockedDates(blocks || []);
+    } catch {
+      if (requestId === bookingRequestRef.current) toast.error('Could not load time slots. Check your connection and try again.');
+    } finally {
+      if (requestId === bookingRequestRef.current) setBookingLoading(false);
+    }
   };
 
   const handleBookSlot = async (slot, chosenDate = null) => {
@@ -1373,9 +1379,8 @@ const FacultyContent = ({ initialFacultyId = null }) => {
       studentId: user.id,
       studentName: user?.displayName || user?.user_metadata?.full_name || 'A student',
       day: slot.day,
-      time: slot.start_time && slot.end_time
-        ? `${String(slot.start_time).slice(0, 5)} - ${String(slot.end_time).slice(0, 5)}`
-        : '',
+      startTime: slot.start_time,
+      endTime: slot.end_time,
     };
 
     const result = await submitRequest(requestData, notifContext);
@@ -1622,14 +1627,15 @@ const FacultyContent = ({ initialFacultyId = null }) => {
                   {dateCells.map((cell, i) => {
                     const isSelected = i === selectedDateIdx;
                     let sub;
-                    if (cell.isOoo) sub = 'Out of office';
+                    if (bookingLoading) sub = '…';
+                    else if (cell.isOoo) sub = 'Out of office';
                     else if (cell.isBlocked) sub = 'Blocked';
                     else if (!cell.hasSlots) sub = 'No Hours';
                     else sub = cell.totalLeft === 0 ? 'Full' : `${cell.totalLeft} Left`;
                     return (
                       <button
                         key={i}
-                        className={`bk-date-cell${isSelected && !cell.isBlocked ? ' selected' : ''}${cell.isBlocked ? ' blocked no-hours' : !cell.hasSlots ? ' no-hours' : ''}`}
+                        className={`bk-date-cell${isSelected && !cell.isBlocked ? ' selected' : ''}${cell.isBlocked ? ' blocked no-hours' : !cell.hasSlots && !bookingLoading ? ' no-hours' : ''}`}
                         onClick={() => { if (!cell.isBlocked) { setSelectedDateIdx(i); setSelectedSlotIdx(null); } }}
                         disabled={cell.isBlocked}
                         style={cell.isBlocked ? { opacity: 0.45, cursor: 'not-allowed' } : {}}
@@ -1656,8 +1662,10 @@ const FacultyContent = ({ initialFacultyId = null }) => {
                   </div>
                 )}
 
-                {loading ? (
-                  <div className="bk-empty">Loading schedules…</div>
+                {bookingLoading ? (
+                  <div className="bk-time-chips" aria-busy="true" aria-label="Loading time slots">
+                    {[0, 1, 2].map(i => <Bone key={i} height="46px" style={{ borderRadius: 10 }} />)}
+                  </div>
                 ) : selected.isBlocked ? (
                   <div className="bk-empty">
                     {selected.isOoo ? `${selectedFaculty.name} is out of office on this date. Please select another date.` : 'This date is unavailable. Please select another date.'}

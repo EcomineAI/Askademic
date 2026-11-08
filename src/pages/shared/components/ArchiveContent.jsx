@@ -3,7 +3,6 @@ import React, { useState, useEffect } from 'react';
 import { Archive } from 'lucide-react';
 import { useAuth } from '../../../hooks/useAuth';
 import { getArchivedRequests } from '../../../supabase/api';
-import { withMinDelay } from '../../../supabase/ux';
 
 const STATUS_COLOR = {
   Approved:  { bg: '#dcfce7', color: '#166534' },
@@ -59,7 +58,7 @@ const ArchiveContent = ({ role }) => {
 
   useEffect(() => {
     if (!user) return;
-    withMinDelay(getArchivedRequests(user.id, role), 300).then(data => {
+    getArchivedRequests(user.id, role).then(data => {
       setRecords(data);
       setLoading(false);
     });

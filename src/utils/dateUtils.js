@@ -213,3 +213,21 @@ export const todayLocal = () => {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 };
+
+export const formatSlotLabel = (dateStr, startTime, endTime) => {
+  let datePart = '';
+  if (dateStr) {
+    const [y, m, d] = String(dateStr).split('-').map(Number);
+    datePart = new Date(y, m - 1, d).toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' });
+  }
+  let timePart = '';
+  if (startTime && endTime) {
+    const a = fmt12(startTime);
+    const b = fmt12(endTime);
+    timePart = a.slice(-2) === b.slice(-2) ? `${a.slice(0, -3)}–${b}` : `${a}–${b}`;
+  } else if (startTime) {
+    timePart = fmt12(startTime);
+  }
+  if (datePart && timePart) return `${datePart} at ${timePart}`;
+  return datePart || timePart;
+};

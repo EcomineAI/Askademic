@@ -5,7 +5,6 @@ import { canEvaluate } from '../../utils/constants';
 import { useAuth } from '../../hooks/useAuth';
 import { getStudentRequests, getAllFaculty } from '../../supabase/api';
 import { subscribeToRequests, subscribeToFacultyStatus, subscribeToAllSchedules, subscribeToFacultyProfiles } from '../../supabase/realtime';
-import { withMinDelay } from '../../supabase/ux';
 import { formatTimeRange } from '../../utils/dateUtils';
 
 const DAYS_SHORT = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
@@ -64,7 +63,7 @@ const DashboardContent = ({ onTabChange, realName }) => {
     if (!user) return;
     const fetch = async () => {
       const [reqs, faculty] = await Promise.all([
-        withMinDelay(getStudentRequests(user.id), 300),
+        getStudentRequests(user.id),
         getAllFaculty(),
       ]);
       setRequests(reqs);

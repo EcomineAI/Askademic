@@ -11,6 +11,7 @@ import ProgramChairDashboard from './pages/program-chair/ProgramChairDashboard';
 import ProtectedRoute from './components/ProtectedRoute';
 import UpdatePrompt from './components/UpdatePrompt';
 import { ProfileProvider } from './hooks/useProfile';
+import { AuthProvider } from './hooks/useAuth';
 
 const appStyles = `
 /* ── Auth page tokens ── */
@@ -256,6 +257,7 @@ body {
 
 function App() {
   return (
+    <AuthProvider>
     <ProfileProvider>
       <style>{appStyles}</style>
       <UpdatePrompt />
@@ -305,6 +307,7 @@ function App() {
         } />
       </Routes>
     </ProfileProvider>
+    </AuthProvider>
   );
 }
 

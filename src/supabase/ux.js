@@ -196,7 +196,7 @@ const injectSkeletonCSS = (() => {
   };
 })();
 
-const Bone = ({ width = '100%', height = '16px', style = {}, circle = false }) => {
+export const Bone = ({ width = '100%', height = '16px', style = {}, circle = false }) => {
   injectSkeletonCSS();
   return React.createElement('div', {
     className: circle ? 'gcas-skeleton-circle' : 'gcas-skeleton',

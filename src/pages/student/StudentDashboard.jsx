@@ -558,7 +558,9 @@ const StudentDashboard = () => {
     localStorage.removeItem('gcas_faculty_tab');
     localStorage.removeItem('askademic_last_uid');
     if (user?.id) localStorage.removeItem(`askademic_avatar_color_${user.id}`);
-    await supabase.auth.signOut();
+    if (user?.id) localStorage.removeItem(`askademic_profile_${user.id}`);
+    const { error: signOutError } = await supabase.auth.signOut();
+    if (signOutError) await supabase.auth.signOut({ scope: 'local' });
     navigate('/');
   };
 
