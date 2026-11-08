@@ -2,7 +2,7 @@ import { statusLabel } from '../../utils/constants';
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { CalendarDays, Clock, MapPin, Plus, Ban, Activity, Trash2, X, Pencil, Check } from 'lucide-react';
 import { useAuth } from '../../hooks/useAuth';
-import { getFacultyRequests, getFacultySchedules, createSchedule, updateSchedule, deleteSchedule, getBlockedDates, createBlockedDate, deleteBlockedDate, setOutOfOffice, getProfile, getDeanBlockedDates, addDeanBlockedDate, removeDeanBlockedDate, notifyAllUsers } from '../../supabase/api';
+import { getFacultyRequests, getFacultySchedules, createSchedule, updateSchedule, deleteSchedule, getBlockedDates, createBlockedDate, deleteBlockedDate, setOutOfOffice, getProfile, getDeanBlockedDates, removeDeanBlockedDate, notifyAllUsers, deanCountBookingsOnDate, deanCloseDate } from '../../supabase/api';
 import { subscribeToRequests, subscribeToSchedules, subscribeToSlotFills, subscribeToStudentProfiles } from '../../supabase/realtime';
 import { withMinDelay, toast, optimistic } from '../../supabase/ux';
 import SharedCalendarGrid, { STATUS_STYLES, WEEKDAYS, MONTH_NAMES, fmt12, calendarSharedStyles } from '../../components/SharedCalendarGrid';
@@ -418,6 +418,8 @@ const FacultyCalendarPage = ({ onTabChange, role }) => {
   const [newBlockReason, setNewBlockReason] = useState('');
   const [submittingBlock, setSubmittingBlock] = useState(false);
   const [confirmBlock, setConfirmBlock] = useState(false);
+  const [closeBookingCount, setCloseBookingCount] = useState(null);
+  const closeCountDateRef = useRef(null);
   const [popover, setPopover] = useState(null);
   const [modal, setModal] = useState(null);
   const [facultyDisplayName, setFacultyDisplayName] = useState('');
@@ -669,20 +671,28 @@ const FacultyCalendarPage = ({ onTabChange, role }) => {
     if (!newBlockDate) { toast.error('Please select a date.'); return; }
     if (newBlockDate < todayStr) { toast.error('Cannot block a date in the past.'); return; }
     if (!newBlockReason.trim()) { toast.error('Please enter a reason.'); return; }
+    const date = newBlockDate;
+    closeCountDateRef.current = date;
+    setCloseBookingCount(null);
     setConfirmBlock(true);
+    deanCountBookingsOnDate(date).then(n => {
+      if (closeCountDateRef.current === date) setCloseBookingCount(n === null ? 'error' : n);
+    });
   };
 
   const confirmAddDeanBlock = async () => {
     setSubmittingBlock(true);
-    const createdBy = user?.id === 'admin-bypass' ? null : user?.id;
-    const result = await addDeanBlockedDate(newBlockDate, newBlockReason.trim(), createdBy);
+    const createdBy = user?.id;
+    const result = await deanCloseDate(newBlockDate, newBlockReason.trim());
     setSubmittingBlock(false);
     setConfirmBlock(false);
     if (result) {
-      setDeanBlockedList(prev => [...prev, result].sort((a, b) => a.date.localeCompare(b.date)));
+      setDeanBlockedList(prev => [...prev, { id: result.id, date: result.date, reason: result.reason }].sort((a, b) => a.date.localeCompare(b.date)));
       setNewBlockDate('');
       setNewBlockReason('');
-      toast.success('Date blocked successfully.');
+      toast.success(result.cancelled > 0
+        ? `Date closed. ${result.cancelled} booking${result.cancelled === 1 ? ' was' : 's were'} cancelled and the affected students and faculty were notified.`
+        : 'Date closed.');
       notifyAllUsers(
         'institution_closed',
         `The Dean has closed ${formatDate(result.date)} for the whole institution${result.reason ? ` (${result.reason})` : ''}. Consultations cannot be booked on this date.`,
@@ -943,8 +953,8 @@ const FacultyCalendarPage = ({ onTabChange, role }) => {
                               <div className="fcp-slot-info">
                                 <div className="fcp-slot-time-label">{fmt12(group.schedule.start_time)} to {fmt12(group.schedule.end_time)}</div>
                                 <div className="fcp-slot-meta-row">
-                                  {group.schedule.filled != null && group.schedule.max_slots != null && (
-                                    <span>{group.schedule.filled ?? 0} of {group.schedule.max_slots}</span>
+                                  {group.schedule.max_slots != null && (
+                                    <span>{group.requests.filter(r => ['Pending','Approved','Completed'].includes(r.status)).length} of {group.schedule.max_slots}</span>
                                   )}
                                   {group.schedule.room && <><span>·</span><MapPin size={9} /><span>{group.schedule.room}</span></>}
                                 </div>
@@ -1180,13 +1190,22 @@ const FacultyCalendarPage = ({ onTabChange, role }) => {
               <strong>{formatDate(newBlockDate)}</strong> will be closed for the whole institution{newBlockReason.trim() && <> ({newBlockReason.trim()})</>}.
             </p>
             <p style={{ margin: 0, fontSize: '0.85rem', color: 'var(--text-secondary)', lineHeight: 1.5 }}>
-              Students will not be able to book this date, and faculty slots and pending student requests on this date will be affected. Are you sure?
+              Students will not be able to book this date. Are you sure?
+            </p>
+            <p aria-live="polite" style={{ margin: '0.75rem 0 0', padding: '0.55rem 0.75rem', borderLeft: `3px solid ${typeof closeBookingCount === 'number' && closeBookingCount > 0 ? '#dc2626' : 'var(--border-color)'}`, fontSize: '0.84rem', color: 'var(--text-secondary)', lineHeight: 1.5 }}>
+              {closeBookingCount === null
+                ? 'Checking existing bookings…'
+                : closeBookingCount === 'error'
+                  ? "Couldn't check existing bookings. Any bookings on this date will still be cancelled if you continue."
+                  : closeBookingCount > 0
+                    ? <><strong>{closeBookingCount} existing booking{closeBookingCount === 1 ? '' : 's'}</strong> on this date will be cancelled, and the affected students and faculty will be notified. Reopening the date later does not restore them.</>
+                    : 'There are no bookings on this date.'}
             </p>
           </div>
           <div className="fcp-modal-footer">
             <button className="fcp-modal-btn-cancel" onClick={() => setConfirmBlock(false)} disabled={submittingBlock}>Cancel</button>
-            <button className="fcp-modal-btn-primary" style={{ background: '#dc2626', borderColor: '#dc2626' }} onClick={confirmAddDeanBlock} disabled={submittingBlock}>
-              {submittingBlock ? 'Closing…' : 'Yes, close date'}
+            <button className="fcp-modal-btn-primary" style={{ background: '#dc2626', borderColor: '#dc2626' }} onClick={confirmAddDeanBlock} disabled={submittingBlock || closeBookingCount === null}>
+              {submittingBlock ? 'Closing…' : closeBookingCount === null ? 'Checking…' : 'Yes, close date'}
             </button>
           </div>
         </div>

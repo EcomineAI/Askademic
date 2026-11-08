@@ -145,25 +145,29 @@ export const getFacultySchedules = async (facultyId) => {
   const scheduleIds = schedules.map(s => s.id);
   const { data: requestCounts, error: countError } = await supabase
     .from('requests')
-    .select('schedule_id')
+    .select('schedule_id, request_date')
     .in('schedule_id', scheduleIds)
-    .in('status', ['Approved', 'Pending']);
+    .in('status', ['Approved', 'Pending'])
+    .gte('request_date', todayLocal());
 
   if (countError) {
     logError('Error counting requests:', countError);
     // Return schedules without filled count
-    return schedules.map(s => ({ ...s, filled: 0 }));
+    return schedules.map(s => ({ ...s, filled: 0, filledByDate: {} }));
   }
 
-  // Build count map
   const countMap = {};
+  const dateMap = {};
   (requestCounts || []).forEach(r => {
     countMap[r.schedule_id] = (countMap[r.schedule_id] || 0) + 1;
+    const byDate = dateMap[r.schedule_id] || (dateMap[r.schedule_id] = {});
+    byDate[r.request_date] = (byDate[r.request_date] || 0) + 1;
   });
 
   return schedules.map(s => ({
     ...s,
-    filled: countMap[s.id] || 0
+    filled: countMap[s.id] || 0,
+    filledByDate: dateMap[s.id] || {},
   }));
 };
 
@@ -641,6 +645,18 @@ export const addDeanBlockedDate = async (date, reason, createdBy) => {
   return data;
 };
 
+export const deanCountBookingsOnDate = async (date) => {
+  const { data, error } = await supabase.rpc('dean_count_bookings_on_date', { p_date: date });
+  if (error) { logError('deanCountBookingsOnDate', error); return null; }
+  return data ?? 0;
+};
+
+export const deanCloseDate = async (date, reason) => {
+  const { data, error } = await supabase.rpc('dean_close_date', { p_date: date, p_reason: reason });
+  if (error) { logError('deanCloseDate', error); return null; }
+  return typeof data === 'string' ? JSON.parse(data) : data;
+};
+
 export const removeDeanBlockedDate = async (id) => {
   const { error } = await supabase
     .from('dean_blocked_dates')
@@ -790,10 +806,10 @@ export const computeNextSlot = (schedules) => {
   let best = null;
   let bestDate = null; // actual Date object for the best candidate
 
+  const dateKey = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const isFullOn = (s, d) => (s.filledByDate ? (s.filledByDate[dateKey(d)] || 0) : (s.filled ?? 0)) >= (s.max_slots ?? 1);
+
   for (const s of (schedules || [])) {
-    const filled = s.filled ?? 0;
-    const max    = s.max_slots ?? 1;
-    if (filled >= max) continue; // skip fully-booked
 
     if (s.schedule_type === 'one-time') {
       if (!s.specific_date) continue;
@@ -813,6 +829,7 @@ export const computeNextSlot = (schedules) => {
         }
       }
 
+      if (isFullOn(s, slotDate)) continue;
       const diffDays = (slotDate - todayOnly) / 86400000;
       if (diffDays < bestDiff) { bestDiff = diffDays; best = s; bestDate = slotDate; }
 
@@ -833,12 +850,13 @@ export const computeNextSlot = (schedules) => {
         }
       }
 
+      const candidate = new Date(now);
+      candidate.setDate(now.getDate() + diff);
+      if (isFullOn(s, candidate)) continue;
       if (diff < bestDiff) {
         bestDiff = diff;
         best = s;
-        const d = new Date(now);
-        d.setDate(now.getDate() + diff);
-        bestDate = d;
+        bestDate = candidate;
       }
     }
   }
@@ -880,16 +898,20 @@ export const getAllFaculty = async () => {
   const allScheduleIds = (data || []).flatMap(f => (f.schedules || []).map(s => s.id));
 
   let fillMap = {};
+  const dateFillMap = {};
   if (allScheduleIds.length > 0) {
     const { data: activeCounts, error: countError } = await supabase
       .from('requests')
-      .select('schedule_id')
+      .select('schedule_id, request_date')
       .in('schedule_id', allScheduleIds)
-      .in('status', ['Pending', 'Approved']);
+      .in('status', ['Pending', 'Approved'])
+      .gte('request_date', todayLocal());
 
     if (!countError) {
       (activeCounts || []).forEach(r => {
         fillMap[r.schedule_id] = (fillMap[r.schedule_id] || 0) + 1;
+        const byDate = dateFillMap[r.schedule_id] || (dateFillMap[r.schedule_id] = {});
+        byDate[r.request_date] = (byDate[r.request_date] || 0) + 1;
       });
     }
   }
@@ -904,6 +926,7 @@ export const getAllFaculty = async () => {
     const schedulesWithFill = (f.schedules || []).map(s => ({
       ...s,
       filled: fillMap[s.id] || 0,
+      filledByDate: dateFillMap[s.id] || {},
     }));
 
     const { nextSlot, hasBookableSlot } = computeNextSlot(schedulesWithFill);
@@ -961,6 +984,7 @@ export const submitRequest = async (requestData, notifContext = null) => {
                        error.details?.includes('SLOT_FULL') ||
                        error.hint?.includes('SLOT_FULL');
     if (isSlotFull) return { error: 'SLOT_FULL' };
+    if (error.message?.includes('DATE_CLOSED')) return { error: 'DATE_CLOSED' };
     logError('Error submitting request:', error);
     return { error: 'OTHER' };
   }
@@ -978,6 +1002,26 @@ export const submitRequest = async (requestData, notifContext = null) => {
     );
   }
 
+  return { data: inserted };
+};
+
+export const rescheduleRequest = async (oldRequestId, scheduleId, requestDate, notifContext = null) => {
+  const { data, error } = await supabase.rpc('student_reschedule_request', {
+    p_old_request_id: oldRequestId,
+    p_schedule_id: scheduleId,
+    p_request_date: requestDate,
+  });
+  if (error) {
+    if (error.message?.includes('SLOT_FULL')) return { error: 'SLOT_FULL' };
+    if (error.message?.includes('DATE_CLOSED')) return { error: 'DATE_CLOSED' };
+    logError('Error rescheduling request:', error);
+    return { error: 'OTHER' };
+  }
+  const inserted = typeof data === 'string' ? JSON.parse(data) : data;
+  if (notifContext?.facultyId && notifContext?.studentName && inserted?.id) {
+    const { facultyId, studentName, day, time } = notifContext;
+    await insertNotification(facultyId, 'new_request', `${studentName} rescheduled their consultation to ${day} at ${time}.`, inserted.id);
+  }
   return { data: inserted };
 };
 
@@ -1071,10 +1115,7 @@ export const uploadAvatar = async (userId, file) => {
 };
 
 export const toggleUserActive = async (userId, isActive) => {
-  const { error } = await supabase
-    .from('profiles')
-    .update({ is_active: isActive, updated_at: new Date().toISOString() })
-    .eq('id', userId);
-  if (error) { logError('Error toggling user active status:', error); return false; }
+  const { data, error } = await supabase.rpc('admin_set_user_active', { p_user_id: userId, p_active: isActive });
+  if (error || !data) { logError('Error toggling user active:', error || new Error('No rows updated')); return false; }
   return true;
 };

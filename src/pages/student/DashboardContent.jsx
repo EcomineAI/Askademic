@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { CheckCircle2, Clock, History, ArrowRight, MapPin, ClipboardCheck } from 'lucide-react';
 import { getInitials } from '../../utils/dateUtils';
+import { canEvaluate } from '../../utils/constants';
 import { useAuth } from '../../hooks/useAuth';
 import { getStudentRequests, getAllFaculty } from '../../supabase/api';
 import { subscribeToRequests, subscribeToFacultyStatus, subscribeToAllSchedules, subscribeToFacultyProfiles } from '../../supabase/realtime';
@@ -116,7 +117,7 @@ const DashboardContent = ({ onTabChange, realName }) => {
     History:  requests.filter(r => ['Completed', 'Cancelled', 'Declined', 'Expired'].includes(r.status)).length,
   };
 
-  const unratedCompleted = requests.filter(r => r.status === 'Completed' && !r.satisfactionRating && r.completionStatus !== 'no_show_student');
+  const unratedCompleted = requests.filter(r => canEvaluate(r) && !r.satisfactionRating);
 
   const todayStr = todayDateStr();
   const upcomingApproved = requests

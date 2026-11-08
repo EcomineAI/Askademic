@@ -1185,7 +1185,7 @@ const FacultyContent = ({ initialFacultyId = null }) => {
       setFacultyList(data);
       setLoading(false);
       if (initialFacultyId) {
-        const target = mapped.find(f => f.id === initialFacultyId);
+        const target = data.find(f => f.id === initialFacultyId);
         if (target && target.status !== 'Unavailable') {
           const schedules = await getSchedulesForFaculty(target.id);
           setSelectedFaculty(target);
@@ -1326,7 +1326,7 @@ const FacultyContent = ({ initialFacultyId = null }) => {
       return;
     }
 
-    if (slot.filled >= slot.max_slots) {
+    if ((slot.filledByDate?.[targetDateForDeanCheck] || 0) >= slot.max_slots) {
       setSubmitState(null);
       toast.error('This consultation slot is already fully booked.');
       return;
@@ -1389,7 +1389,7 @@ const FacultyContent = ({ initialFacultyId = null }) => {
       setTimeout(() => setSubmitState(null), 2500);
     } else if (result?.error) {
       setSubmitState('error');
-      setSubmitMessage('Failed to submit request. Please try again.');
+      setSubmitMessage(result.error === 'DATE_CLOSED' ? 'This date is closed by the Dean.' : 'Failed to submit request. Please try again.');
       setSubmitPhase('zooming');
       setTimeout(() => setSubmitPhase('stamped'), 700);
       setTimeout(() => setSubmitState(null), 2500);
@@ -1587,7 +1587,7 @@ const FacultyContent = ({ initialFacultyId = null }) => {
           const daySlots = facultySchedules.filter(s => s.schedule_type !== 'one-time' && s.day === dayName);
           const oneTimeSlots = facultySchedules.filter(s => s.schedule_type === 'one-time' && s.specific_date === dateStr);
           const allSlots = [...daySlots, ...oneTimeSlots];
-          const totalLeft = allSlots.reduce((sum, s) => sum + Math.max(0, s.max_slots - (s.filled || 0)), 0);
+          const totalLeft = allSlots.reduce((sum, s) => sum + Math.max(0, s.max_slots - (s.filledByDate?.[dateStr] || 0)), 0);
           const block = findBlock(facultyBlockedDates, dateStr);
           const isBlocked = !!block;
           const isOoo = block?.reason === 'Out of office';
@@ -1596,7 +1596,7 @@ const FacultyContent = ({ initialFacultyId = null }) => {
 
         const selected = dateCells[selectedDateIdx];
         const selectedLabel = selected.d.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric', year: 'numeric' });
-        const availableSlots = selected.allSlots.filter(s => (s.filled || 0) < s.max_slots);
+        const availableSlots = selected.allSlots.filter(s => (s.filledByDate?.[selected.dateStr] || 0) < s.max_slots);
         const chosenSlot = selectedSlotIdx !== null ? selected.allSlots[selectedSlotIdx] : null;
 
         const handleInlineSubmit = async (e) => {
@@ -1670,7 +1670,7 @@ const FacultyContent = ({ initialFacultyId = null }) => {
                     <div className="bk-section-label">SELECT TIME SLOT</div>
                     <div className="bk-time-chips">
                       {selected.allSlots.map((slot, i) => {
-                        const isFull = (slot.filled || 0) >= slot.max_slots;
+                        const isFull = (slot.filledByDate?.[selected.dateStr] || 0) >= slot.max_slots;
                         const isChosen = selectedSlotIdx === i;
                         return (
                           <button
@@ -1679,9 +1679,10 @@ const FacultyContent = ({ initialFacultyId = null }) => {
                             className={`bk-time-chip${isChosen ? ' selected' : ''}${isFull ? ' full' : ''}`}
                             onClick={() => !isFull && setSelectedSlotIdx(i)}
                             disabled={isFull}
+                            title={isFull ? 'Fully booked' : undefined}
                           >
                             <span className="bk-chip-time">{formatTimeRange(slot.start_time, slot.end_time)}</span>
-                            {slot.room && <span className="bk-chip-room">Rm. {slot.room}</span>}
+                            {isFull ? <span className="bk-chip-room">Full</span> : slot.room && <span className="bk-chip-room">Rm. {slot.room}</span>}
                           </button>
                         );
                       })}
