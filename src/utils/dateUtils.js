@@ -198,3 +198,13 @@ export const calculateStudentSlot = (startTime, endTime, maxSlots, studentIndex)
   }
 };
 
+
+export const withFollowupEvents = (requests) => {
+  const extra = [];
+  for (const r of requests) {
+    if (r.status === 'Completed' && r.completionStatus === 'rescheduled' && r.followupDate) {
+      extra.push({ ...r, id: `fu-${r.id}`, sourceId: r.id, date: r.followupDate, status: 'Follow-up', startTime: null, endTime: null, time: 'Follow-up', day: 'Follow-up', isFollowup: true });
+    }
+  }
+  return extra.length ? [...requests, ...extra] : requests;
+};

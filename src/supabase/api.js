@@ -267,7 +267,9 @@ export const getFacultyRequests = async (facultyId) => {
       messages: req.messages || [],
       facultyNote: req.faculty_note || null,
       max_slots: req.schedule?.max_slots || 1,
-      room: req.room || req.schedule?.room || null
+      room: req.room || req.schedule?.room || null,
+      completionStatus: req.completion_status || null,
+      followupDate: req.followup_date || null,
     };
   });
 };
@@ -421,6 +423,7 @@ export const getStudentRequests = async (studentId) => {
     satisfactionRating: req.student_satisfaction_rating || null,
     feedbackNotes: req.student_feedback_notes || null,
     completionStatus: req.completion_status || null,
+    followupDate: req.followup_date || null,
     };
   });
 };

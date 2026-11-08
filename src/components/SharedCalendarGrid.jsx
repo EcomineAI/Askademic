@@ -10,6 +10,7 @@ export const STATUS_STYLES = {
   Declined:  { bg: '#fee2e2', color: '#b91c1c', border: '#f87171' },
   Cancelled: { bg: '#f3f4f6', color: '#374151', border: '#9ca3af' },
   Completed: { bg: '#e0f2fe', color: '#0369a1', border: '#38bdf8' },
+  'Follow-up': { bg: '#ede9fe', color: '#5b21b6', border: '#8b5cf6' },
 };
 
 export const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];

@@ -1,12 +1,12 @@
 import { statusLabel } from '../../utils/constants';
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { CalendarDays, Clock, MapPin, Plus, Ban, Activity, Trash2, X, Pencil, Check } from 'lucide-react';
 import { useAuth } from '../../hooks/useAuth';
 import { getFacultyRequests, getFacultySchedules, createSchedule, updateSchedule, deleteSchedule, getBlockedDates, createBlockedDate, deleteBlockedDate, setOutOfOffice, getProfile, getDeanBlockedDates, addDeanBlockedDate, removeDeanBlockedDate, notifyAllUsers } from '../../supabase/api';
 import { subscribeToRequests, subscribeToSchedules, subscribeToSlotFills, subscribeToStudentProfiles } from '../../supabase/realtime';
 import { withMinDelay, toast, optimistic } from '../../supabase/ux';
 import SharedCalendarGrid, { STATUS_STYLES, WEEKDAYS, MONTH_NAMES, fmt12, calendarSharedStyles } from '../../components/SharedCalendarGrid';
-import { getInitials, formatDate } from '../../utils/dateUtils';
+import { getInitials, formatDate, withFollowupEvents } from '../../utils/dateUtils';
 
 /* ── Faculty-specific styles (shared grid styles come from calendarSharedStyles) ── */
 const facultyCalStyles = `
@@ -403,7 +403,8 @@ const FacultyCalendarPage = ({ onTabChange, role }) => {
   const userRole = role ?? user?.role;
   const isDean = userRole === 'dean';
   const isPC = userRole === 'program_chair';
-  const [requests, setRequests] = useState([]);
+  const [rawRequests, setRequests] = useState([]);
+  const requests = useMemo(() => withFollowupEvents(rawRequests), [rawRequests]);
   const [schedules, setSchedules] = useState([]);
   const [loading, setLoading] = useState(true);
   const [currentDate, setCurrentDate] = useState(new Date());
@@ -758,6 +759,9 @@ const FacultyCalendarPage = ({ onTabChange, role }) => {
                   ? `${dayRequests.length} req`
                   : `${daySchedules.length} slot${daySchedules.length !== 1 ? 's' : ''}`}
           </span>
+        )}
+        {dayRequests.some(r => r.isFollowup) && (
+          <span className="fcp-slot-badge" style={{ background: '#ede9fe', color: '#5b21b6', borderColor: '#8b5cf6' }} title="Follow-up consultation">Follow-up</span>
         )}
       </div>
     );

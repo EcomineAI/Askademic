@@ -1,7 +1,7 @@
 import { statusLabel } from '../../utils/constants';
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { CalendarDays } from 'lucide-react';
-import { getInitials } from '../../utils/dateUtils';
+import { getInitials, withFollowupEvents } from '../../utils/dateUtils';
 import { useAuth } from '../../hooks/useAuth';
 import { getStudentRequests, getDeanBlockedDates } from '../../supabase/api';
 import { subscribeToRequests } from '../../supabase/realtime';
@@ -15,7 +15,8 @@ import SharedCalendarGrid, {
 
 const CalendarPage = ({ onTabChange, focusAppointmentId = null, focusDate = null, onFocusHandled }) => {
   const { user } = useAuth();
-  const [requests, setRequests] = useState([]);
+  const [rawRequests, setRequests] = useState([]);
+  const requests = useMemo(() => withFollowupEvents(rawRequests), [rawRequests]);
   const [loading, setLoading] = useState(true);
   const [deanBlockedDatesSet, setDeanBlockedDatesSet] = useState(new Set());
   const [deanBlockedReasons, setDeanBlockedReasons] = useState({});
@@ -216,7 +217,7 @@ const CalendarPage = ({ onTabChange, focusAppointmentId = null, focusDate = null
           );
         })()}
         {dayReqs.length >= 2 && (() => {
-          const statusColors = { Approved: '#00c853', Pending: '#ffab00', Declined: '#ff1744', Cancelled: '#78909c', Completed: '#38bdf8' };
+          const statusColors = { Approved: '#00c853', Pending: '#ffab00', Declined: '#ff1744', Cancelled: '#78909c', Completed: '#38bdf8', 'Follow-up': '#8b5cf6' };
           const uniqueStatuses = [...new Set(dayReqs.map(r => r.status))];
           return (
             <div className="sc-multi-badge" onClick={(e) => { e.stopPropagation(); handleDayClick(dateStr); }}>
@@ -247,6 +248,7 @@ const CalendarPage = ({ onTabChange, focusAppointmentId = null, focusDate = null
     { color: '#ffab00', label: 'Pending' },
     { color: '#ff1744', label: 'Declined' },
     { color: '#38bdf8', label: 'Closed' },
+    { color: '#8b5cf6', label: 'Follow-up' },
     { color: '#78909c', label: 'Cancelled' },
     { color: '#dc2626', label: 'Institution Closed' },
   ];
