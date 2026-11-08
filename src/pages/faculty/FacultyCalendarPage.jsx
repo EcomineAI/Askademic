@@ -1,3 +1,4 @@
+import { statusLabel } from '../../utils/constants';
 import React, { useState, useEffect, useRef } from 'react';
 import { CalendarDays, Clock, MapPin, Plus, Ban, Activity, Trash2, X, Pencil, Check } from 'lucide-react';
 import { useAuth } from '../../hooks/useAuth';
@@ -856,7 +857,7 @@ const FacultyCalendarPage = ({ onTabChange, role }) => {
                   <button className="sc-popover-close" onClick={closePopover}>×</button>
                 </div>
                 <div className="sc-popover-row">
-                  <span className="sc-popover-badge" style={{ background: st.bg, color: st.color, borderColor: st.border }}>{r.status}</span>
+                  <span className="sc-popover-badge" style={{ background: st.bg, color: st.color, borderColor: st.border }}>{statusLabel(r.status)}</span>
                 </div>
                 <div className="sc-popover-row">{timeLabel}</div>
                 {r.subject && <div className="sc-popover-row" style={{ fontStyle: 'italic', color: 'var(--text-muted)' }}>{r.subject}</div>}
@@ -991,7 +992,7 @@ const FacultyCalendarPage = ({ onTabChange, role }) => {
                                   <span style={{ fontSize: '0.72rem', fontWeight: 700 }}>{getInitials(r.name || r.studentName)}</span>
                                 </div>
                                 <span className="fcp-student-name">{r.name || r.studentName || '—'}</span>
-                                <span className="fcp-appt-badge" style={{ background: st.bg, color: st.color, borderColor: st.border }}>{r.status}</span>
+                                <span className="fcp-appt-badge" style={{ background: st.bg, color: st.color, borderColor: st.border }}>{statusLabel(r.status)}</span>
                                 {r.status !== 'Cancelled' && r.status !== 'Declined' && (
                                   <button className="fcp-cancel-btn" onClick={e => { e.stopPropagation(); onTabChange('Requests', getReqFilter(r.status)); }}>View</button>
                                 )}
@@ -1008,7 +1009,7 @@ const FacultyCalendarPage = ({ onTabChange, role }) => {
                               <span style={{ fontSize: '0.72rem', fontWeight: 700 }}>{getInitials(r.name || r.studentName)}</span>
                             </div>
                             <span className="fcp-student-name">{r.name || r.studentName || '—'}</span>
-                            <span className="fcp-appt-badge" style={{ background: st.bg, color: st.color, borderColor: st.border }}>{r.status}</span>
+                            <span className="fcp-appt-badge" style={{ background: st.bg, color: st.color, borderColor: st.border }}>{statusLabel(r.status)}</span>
                             {r.status !== 'Cancelled' && r.status !== 'Declined' && (
                               <button className="fcp-cancel-btn" onClick={e => { e.stopPropagation(); onTabChange('Requests', getReqFilter(r.status)); }}>Cancel</button>
                             )}

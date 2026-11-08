@@ -1,3 +1,4 @@
+import { statusLabel } from '../../utils/constants';
 import React, { useState, useEffect, useRef } from 'react';
 import { CalendarDays } from 'lucide-react';
 import { getInitials } from '../../utils/dateUtils';
@@ -208,7 +209,7 @@ const CalendarPage = ({ onTabChange, focusAppointmentId = null, focusDate = null
               className="sc-pill"
               style={{ background: st.bg, color: st.color, borderColor: st.border, '--pill-dot': st.border }}
               onClick={(e) => openPopover(e, r)}
-              title={`${r.name} · ${r.status}`}
+              title={`${r.name} · ${statusLabel(r.status)}`}
             >
               <span className="sc-pill-name">{r.name}</span>
             </div>
@@ -237,7 +238,7 @@ const CalendarPage = ({ onTabChange, focusAppointmentId = null, focusDate = null
     { label: 'Approved',  key: 'Approved',  dotColor: '#00c853', badgeBg: '#dcfce7', badgeColor: '#14532d', filter: 'Approved' },
     { label: 'Pending',   key: 'Pending',   dotColor: '#d97706', badgeBg: '#fef3c7', badgeColor: '#7c5200', filter: 'Pending' },
     { label: 'Declined',  key: 'Declined',  dotColor: '#f87171', badgeBg: '#fee2e2', badgeColor: '#b91c1c', filter: 'History' },
-    { label: 'Completed', key: 'Completed', dotColor: '#38bdf8', badgeBg: '#e0f2fe', badgeColor: '#0369a1', filter: 'History' },
+    { label: 'Closed', key: 'Completed', dotColor: '#38bdf8', badgeBg: '#e0f2fe', badgeColor: '#0369a1', filter: 'History' },
     { label: 'Cancelled', key: 'Cancelled', dotColor: '#9ca3af', badgeBg: '#f3f4f6', badgeColor: '#374151', filter: 'History' },
   ];
 
@@ -245,7 +246,7 @@ const CalendarPage = ({ onTabChange, focusAppointmentId = null, focusDate = null
     { color: '#00c853', label: 'Approved' },
     { color: '#ffab00', label: 'Pending' },
     { color: '#ff1744', label: 'Declined' },
-    { color: '#38bdf8', label: 'Completed' },
+    { color: '#38bdf8', label: 'Closed' },
     { color: '#78909c', label: 'Cancelled' },
     { color: '#dc2626', label: 'Institution Closed' },
   ];
@@ -307,7 +308,7 @@ const CalendarPage = ({ onTabChange, focusAppointmentId = null, focusDate = null
                 </div>
                 <div className="sc-popover-row">
                   <span className="sc-popover-badge" style={{ background: st.bg, color: st.color, borderColor: st.border }}>
-                    {r.status}
+                    {statusLabel(r.status)}
                   </span>
                 </div>
                 <div className="sc-popover-row">{timeLabel}</div>
@@ -402,7 +403,7 @@ const CalendarPage = ({ onTabChange, focusAppointmentId = null, focusDate = null
                           className="sc-appt-badge"
                           style={{ background: st.bg, color: st.color, borderColor: st.border }}
                         >
-                          {r.status}
+                          {statusLabel(r.status)}
                         </span>
                       </div>
                       {r.subject && (

@@ -1,3 +1,4 @@
+import { statusLabel } from '../../../utils/constants';
 import React from 'react';
 import { Calendar, Clock, MapPin } from 'lucide-react';
 import { formatDate } from '../../../utils/dateUtils';
@@ -87,7 +88,7 @@ const AppointmentDetailsModal = ({ app, refId, role = 'student', timeStr, onClos
                 )}
               </div>
             </div>
-            <span style={{ ...badge(app.status), flexShrink: 0, marginTop: 2 }}>{app.status}</span>
+            <span style={{ ...badge(app.status), flexShrink: 0, marginTop: 2 }}>{statusLabel(app.status)}</span>
           </div>
 
           <div style={{

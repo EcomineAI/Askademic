@@ -326,7 +326,7 @@ export const updateRequestStatus = async (
       const reason = declineReason ? ` Reason: ${declineReason}` : '';
       await insertNotification(studentId, 'declined', `Your request with ${facultyName} was declined.${reason}`, requestId);
     } else if (newStatus === 'Completed' && studentId) {
-      await insertNotification(studentId, 'completed', `Your consultation with ${facultyName} has been marked complete.`, requestId);
+      await insertNotification(studentId, 'completed', `Your consultation with ${facultyName} has been closed.`, requestId);
     } else if (newStatus === 'Cancelled') {
       // Faculty-initiated cancel → notify student
       if (studentId && facultyName) {
@@ -730,12 +730,8 @@ export const submitRating = async (requestId, rating, notes = null) => {
 };
 
 export const submitPCReport = async (requestId, pcRemarks, deanUserId, facultyName, facultyId) => {
-  const now = new Date().toISOString();
-  const { error } = await supabase
-    .from('requests')
-    .update({ pc_remarks: pcRemarks, pc_reviewed_at: now, updated_at: now })
-    .eq('id', requestId);
-  if (error) { logError('Error submitting PC report:', error); return false; }
+  const { data: saved, error } = await supabase.rpc('pc_submit_report', { p_request_id: requestId, p_remarks: pcRemarks });
+  if (error || !saved) { logError('Error submitting PC report:', error || new Error('No rows updated')); return false; }
   if (deanUserId) {
     await insertNotification(
       deanUserId,
@@ -748,12 +744,8 @@ export const submitPCReport = async (requestId, pcRemarks, deanUserId, facultyNa
 };
 
 export const submitDeanIntervention = async (requestId, notes, facultyId, facultyName, deanName) => {
-  const now = new Date().toISOString();
-  const { error } = await supabase
-    .from('requests')
-    .update({ dean_intervention_notes: notes, dean_reviewed_at: now, updated_at: now })
-    .eq('id', requestId);
-  if (error) { logError('Error saving dean intervention:', error); return false; }
+  const { data: saved, error } = await supabase.rpc('dean_submit_intervention', { p_request_id: requestId, p_notes: notes });
+  if (error || !saved) { logError('Error saving dean intervention:', error || new Error('No rows updated')); return false; }
   if (facultyId) {
     await insertNotification(
       facultyId,
@@ -761,6 +753,18 @@ export const submitDeanIntervention = async (requestId, notes, facultyId, facult
       `Dean ${deanName} has reviewed a consultation concern and left a remark for you.`,
       requestId
     );
+    const { data: fac } = await supabase.from('profiles').select('program').eq('id', facultyId).maybeSingle();
+    const { data: chairs } = await supabase
+      .from('profiles')
+      .select('id')
+      .eq('role', 'program_chair')
+      .eq('program', fac?.program || 'CCS');
+    await Promise.all((chairs || []).map(c => insertNotification(
+      c.id,
+      'dean_intervention',
+      `Dean ${deanName} reviewed the concern you flagged about ${facultyName} and left an intervention note.`,
+      requestId
+    )));
   }
   return true;
 };

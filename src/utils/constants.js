@@ -54,11 +54,13 @@ export const STATUS_LABELS = {
   Pending:     { label: 'Pending',      icon: '⏳', color: '#ca8a04', bg: '#fef9c3' },
   Approved:    { label: 'Approved',     icon: '✅', color: '#16a34a', bg: '#dcfce7' },
   Declined:    { label: 'Declined',     icon: '❌', color: '#dc2626', bg: '#fee2e2' },
-  Completed:   { label: 'Completed',    icon: '🎓', color: '#ea580c', bg: '#fff7ed' },
+  Completed:   { label: 'Closed',       icon: '🎓', color: '#ea580c', bg: '#fff7ed' },
   Cancelled:   { label: 'Cancelled',    icon: '🚫', color: '#64748b', bg: '#f1f5f9' },
   Expired:     { label: 'Expired',      icon: '⌛', color: '#9ca3af', bg: '#f3f4f6' },
   Rescheduling:{ label: 'Rescheduling', icon: '📅', color: '#7c3aed', bg: '#ede9fe' },
 };
+
+export const statusLabel = (status) => STATUS_LABELS[status]?.label || status;
 
 // Max active requests per student
 export const MAX_ACTIVE_REQUESTS = 2;
@@ -70,7 +72,7 @@ export const DEPARTMENTS = ['CCS', 'IT', 'EMC'];
 
 // Completion outcome statuses (written to requests.completion_status)
 export const COMPLETION_STATUSES = {
-  completed:        { label: 'Completed',        color: '#16a34a', bg: '#dcfce7', border: '#86efac' },
+  completed:        { label: 'Held',             color: '#16a34a', bg: '#dcfce7', border: '#86efac' },
   no_show_student:  { label: 'Student No-Show',  color: '#b45309', bg: '#fef3c7', border: '#fcd34d' },
   no_show_faculty:  { label: 'Faculty No-Show',  color: '#b91c1c', bg: '#fee2e2', border: '#fca5a5' },
   rescheduled:      { label: 'Needs Follow-up',  color: '#6d28d9', bg: '#ede9fe', border: '#c4b5fd' },

@@ -4,7 +4,7 @@ import { getAllProfiles, getAllRequestsAdmin, submitPCReport, submitDeanInterven
 import { toast } from '../../supabase/ux';
 import { useAuth } from '../../hooks/useAuth';
 import { getInitials, fmt12 } from '../../utils/dateUtils';
-import { ALL_ROLES } from '../../utils/constants';
+import { ALL_ROLES, statusLabel } from '../../utils/constants';
 
 const REQ_STATUS_STYLE = {
   Pending:   { bg: '#fef3c7', color: '#7c5200',  border: '#d97706' },
@@ -579,7 +579,7 @@ const AdminContent = ({ viewerRole = 'dean', viewerProgram = null }) => {
     { label: 'Pending',        value: counts.Pending,    icon: Clock,         color: '#eab308', filter: 'Pending' },
     { label: 'Approved',       value: counts.Approved,   icon: CheckCircle,   color: '#3b82f6', filter: 'Approved' },
     { label: 'Declined',       value: counts.Declined,   icon: XCircle,       color: '#ef4444', filter: 'Declined' },
-    { label: 'Completed',      value: counts.Completed,  icon: CheckCircle,   color: '#22c55e', filter: 'Completed' },
+    { label: 'Closed',         value: counts.Completed,  icon: CheckCircle,   color: '#22c55e', filter: 'Completed' },
     { label: 'Cancelled',      value: counts.Cancelled,  icon: XCircle,       color: '#9ca3af', filter: 'Cancelled' },
   ];
 
@@ -999,7 +999,7 @@ const AdminContent = ({ viewerRole = 'dean', viewerProgram = null }) => {
                     {[
                       { val: userStats.total,     lbl: 'Total',     color: 'var(--text-primary)' },
                       { val: userStats.pending,   lbl: 'Pending',   color: '#d97706' },
-                      { val: userStats.completed, lbl: 'Completed', color: '#16a34a' },
+                      { val: userStats.completed, lbl: 'Closed', color: '#16a34a' },
                       { val: userStats.declined,  lbl: 'Declined',  color: '#dc2626' },
                     ].map(s => (
                       <div className="admin-detail-stat" key={s.lbl}>
@@ -1062,7 +1062,7 @@ const AdminContent = ({ viewerRole = 'dean', viewerProgram = null }) => {
                         <div key={r.id} className="admin-req-card">
                           <div className="admin-req-card-top">
                             <span className="admin-req-card-name">{otherParty}</span>
-                            <span className="admin-req-status" style={{ background: st.bg, color: st.color, borderColor: st.border }}>{r.status}</span>
+                            <span className="admin-req-status" style={{ background: st.bg, color: st.color, borderColor: st.border }}>{statusLabel(r.status)}</span>
                           </div>
                           <div className="admin-req-card-meta">{fmtDate(r.date)}{timeLabel ? ` · ${timeLabel}` : ''}</div>
                           {r.subject && <div className="admin-req-card-subject">{r.subject}</div>}
@@ -1176,7 +1176,7 @@ const AdminContent = ({ viewerRole = 'dean', viewerProgram = null }) => {
                         </td>
                         <td>
                           <span className="appt-status" style={{ background: st.bg, color: st.color, borderColor: st.border }}>
-                            {r.status}
+                            {statusLabel(r.status)}
                           </span>
                           {(r.declineReason || r.cancelReason) && (
                             <div style={{ fontSize: '0.65rem', color: 'var(--text-muted)', marginTop: 3, maxWidth: 140, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
@@ -1264,7 +1264,7 @@ const AdminContent = ({ viewerRole = 'dean', viewerProgram = null }) => {
                       <th style={{ textAlign: 'center' }}>Total</th>
                       <th style={{ textAlign: 'center' }}>Approved</th>
                       <th style={{ textAlign: 'center' }}>Declined</th>
-                      <th style={{ textAlign: 'center' }}>Completed</th>
+                      <th style={{ textAlign: 'center' }}>Closed</th>
                       <th style={{ textAlign: 'center' }}>Pending</th>
                       <th>Response Rate</th>
                     </tr>
@@ -1319,7 +1319,7 @@ const AdminContent = ({ viewerRole = 'dean', viewerProgram = null }) => {
           <div className="admin-section" style={{ marginBottom: '1.4rem' }}>
             <p className="admin-section-title">Faculty Evaluation Summary</p>
             {facultyRatings.length === 0 ? (
-              <div className="admin-empty">No completed sessions with ratings yet.</div>
+              <div className="admin-empty">No closed sessions with ratings yet.</div>
             ) : (
               <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
                 {facultyRatings.map(f => {

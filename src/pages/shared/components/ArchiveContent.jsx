@@ -1,3 +1,4 @@
+import { statusLabel } from '../../../utils/constants';
 import React, { useState, useEffect } from 'react';
 import { Archive } from 'lucide-react';
 import { useAuth } from '../../../hooks/useAuth';
@@ -106,7 +107,7 @@ const ArchiveContent = ({ role }) => {
                   <div className="arch-subject">{r.subject}</div>
                   <div className="arch-meta">{r.otherParty} · {formatDate(r.date)}</div>
                 </div>
-                <span className="arch-badge" style={{ background: sc.bg, color: sc.color }}>{r.status}</span>
+                <span className="arch-badge" style={{ background: sc.bg, color: sc.color }}>{statusLabel(r.status)}</span>
               </div>
             );
           })}

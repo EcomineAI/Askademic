@@ -629,7 +629,7 @@ const FacultyDashboardContent = ({ onTabChange }) => {
         const subtitle = [req?.name, req?.studentNo ? `#${req.studentNo}` : null, req?.date ? fmtWithDay(req.date) : null, timeLabel].filter(Boolean).join(' · ');
         const closeModal = () => setCloseSessionModal({ open: false, req: null, outcome: 'completed', followupDate: '', note: '' });
         const outcomes = [
-          { key: 'completed',       label: 'Completed',        color: '#16a34a', bg: '#dcfce7', border: '#86efac' },
+          { key: 'completed',       label: 'Held',             color: '#16a34a', bg: '#dcfce7', border: '#86efac' },
           { key: 'no_show_student', label: 'Student No-Show',  color: '#b45309', bg: '#fef3c7', border: '#fcd34d' },
           { key: 'no_show_faculty', label: 'Faculty No-Show',  color: '#b91c1c', bg: '#fee2e2', border: '#fca5a5' },
           { key: 'rescheduled',     label: 'Needs Follow-up',  color: '#6d28d9', bg: '#ede9fe', border: '#c4b5fd' },
