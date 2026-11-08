@@ -66,6 +66,14 @@ const indexStyles = `
 
 :root::-webkit-scrollbar { display: none; }
 
+/* Laptops with Windows display scaling (1080p at 125% / 150%) get a smaller base size; touch devices keep 16px */
+@media (pointer: fine) and (max-width: 1536px), (pointer: fine) and (max-height: 760px) {
+  :root { font-size: 15px; }
+}
+@media (pointer: fine) and (max-width: 1280px), (pointer: fine) and (max-height: 640px) {
+  :root { font-size: 14px; }
+}
+
 /* ── Global dark mode ── */
 .dark, [data-theme="dark"] {
   --bg:           var(--dark-bg);
@@ -106,8 +114,12 @@ p { margin: 0; }
 }
 
 input, textarea, select {
-  font-size: 16px !important;
+  font-size: 1rem !important;
   font-family: var(--font-body);
+}
+/* iOS zooms into fields smaller than 16px, so touch devices keep it fixed */
+@media (pointer: coarse) {
+  input, textarea, select { font-size: 16px !important; }
 }
 
 /* ── Reduced motion ── */
