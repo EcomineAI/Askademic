@@ -60,19 +60,20 @@ const facultyCalStyles = `
   white-space: nowrap;
 }
 .fcp-slot-badge.has-pending { background: #fef3c7; color: #7c5200; border-color: rgba(217,119,6,0.3); }
-.fcp-slot-badge.blocked { background: #fee2e2; color: #991b1b; border-color: rgba(220,38,38,0.3); font-weight: 800; }
+.fcp-slot-badge.blocked { background: #f3f4f6; color: #374151; border-color: #9ca3af; font-weight: 800; }
 .fcp-slot-badge.ooo { background: #f3f4f6; color: #374151; border-color: #9ca3af; font-weight: 800; white-space: normal; text-align: center; line-height: 1.2; }
 
 /* Blocked day cell */
 .fcp-day-blocked {
   background: repeating-linear-gradient(
     45deg,
-    rgba(239,68,68,0.06) 0, rgba(239,68,68,0.06) 6px,
-    rgba(239,68,68,0.12) 6px, rgba(239,68,68,0.12) 12px
+    rgba(107,114,128,0.06) 0, rgba(107,114,128,0.06) 6px,
+    rgba(107,114,128,0.14) 6px, rgba(107,114,128,0.14) 12px
   );
-  border-color: rgba(239,68,68,0.3) !important;
+  border-color: rgba(107,114,128,0.35) !important;
 }
-.fcp-day-blocked:hover { background: rgba(239,68,68,0.1); }
+.fcp-day-blocked:hover { background: rgba(107,114,128,0.12); }
+.fcp-day-blocked.sc-day-dean-blocked { border-color: rgba(220,38,38,0.25) !important; }
 
 /* Past day cell */
 .fcp-day-past {
@@ -132,8 +133,8 @@ const facultyCalStyles = `
   border-bottom: 1px solid var(--card-border, #e5e8f0);
   display: flex; flex-direction: column; gap: 0.55rem;
 }
-.fcp-slot-edit-row { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; }
-.fcp-slot-edit-field { display: flex; flex-direction: column; gap: 3px; }
+.fcp-slot-edit-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0.5rem; }
+.fcp-slot-edit-field { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
 .fcp-slot-edit-field label {
   font-size: 0.68rem; font-weight: 700; color: var(--text-muted);
   text-transform: uppercase; letter-spacing: 0.04em;
@@ -738,14 +739,17 @@ const FacultyCalendarPage = ({ onTabChange, role }) => {
     const { daySchedules, dayRequests } = getEventsForDate(dateStr);
     const block = findBlock(blockedDates, dateStr);
     const totalSlots  = daySchedules.reduce((sum,s) => sum + (s.max_slots||0), 0);
-    const filledSlots = dayRequests.filter(r => r.status === 'Approved').length;
+    const filledSlots = dayRequests.filter(r => r.status === 'Approved' || r.status === 'Completed').length;
+    const hasBooked   = dayRequests.some(r => ['Pending','Approved','Completed'].includes(r.status));
     const hasPending  = dayRequests.some(r => r.status === 'Pending');
 
     // When a filter is active, only show badge if filtered requests exist for this day
     const isFiltered   = statusFilter !== 'All';
     const showBadge    = isFiltered
       ? dayRequests.length > 0
-      : daySchedules.length > 0 || dayRequests.length > 0;
+      : isPast
+        ? hasBooked
+        : daySchedules.length > 0 || dayRequests.length > 0;
 
     cells.push(
       <div
