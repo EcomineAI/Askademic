@@ -25,6 +25,9 @@ cloudflared.exe
 *.sln
 *.sw?
 
+# Local docs (not tracked)
+UPDATES.md
+
 # Agentic and Local Metadata
 .agents/
 .gemini/
