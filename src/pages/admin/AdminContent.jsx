@@ -480,7 +480,7 @@ const adminStyles = `
 .fb-no-evals { font-size: 0.82rem; color: var(--text-muted); padding: 0.6rem 0.2rem; }
 `;
 
-const AdminContent = ({ viewerRole = 'dean', viewerProgram = null }) => {
+const AdminContent = ({ viewerRole = 'dean', viewerProgram = null, focusRequestId = null, onFocusHandled = null }) => {
   const isPC = viewerRole === 'program_chair';
   const isDean = !isPC;
   const { user } = useAuth();
@@ -535,6 +535,18 @@ const AdminContent = ({ viewerRole = 'dean', viewerProgram = null }) => {
   }, [isPC]);
 
   useEffect(() => { load(); }, [load]);
+
+  useEffect(() => { if (focusRequestId) load(); }, [focusRequestId]);
+
+  useEffect(() => {
+    if (!focusRequestId || loading) return;
+    const target = allRequests.find(r => r.id === focusRequestId);
+    if (target) {
+      setTab('ratings');
+      setRatingFacultyId(target.facultyId);
+    }
+    if (onFocusHandled) onFocusHandled();
+  }, [focusRequestId, loading, allRequests]);
 
   // ── Scope data by viewer role ──────────────────────────────────────────────
   // PC sees only users in their department.

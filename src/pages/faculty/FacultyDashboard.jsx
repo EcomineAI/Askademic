@@ -939,7 +939,7 @@ const FacultyDashboard = () => {
       if (activeTab !== 'Settings') {
         const rawProg = profileData?.program || profileData?.department || null;
         const pcProgram = rawProg ? ((rawProg.match(/\(([^)]+)\)/) || [])[1] || rawProg) : null;
-        return <AdminContent viewerRole={user?.role || 'dean'} viewerProgram={pcProgram} />;
+        return <AdminContent viewerRole={user?.role || 'dean'} viewerProgram={pcProgram} focusRequestId={focusRequestId} onFocusHandled={() => setFocusRequestId(null)} />;
       }
     }
 
