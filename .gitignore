@@ -27,6 +27,7 @@ cloudflared.exe
 
 # Local docs (not tracked)
 UPDATES.md
+bugs.md
 
 # Agentic and Local Metadata
 .agents/

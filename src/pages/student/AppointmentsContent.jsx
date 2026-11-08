@@ -6,7 +6,7 @@ import { useAuth } from '../../hooks/useAuth';
 import { getStudentRequests, updateRequestDetails, updateRequestStatus, deleteRequest, getSchedulesForFaculty, submitRequest, isDateBlocked, checkActiveRequestForSlot, submitRating } from '../../supabase/api';
 import { subscribeToRequests } from '../../supabase/realtime';
 import { withMinDelay, optimistic, toast } from '../../supabase/ux';
-import { formatTimeRange } from '../../utils/dateUtils';
+import { formatTimeRange, todayLocal } from '../../utils/dateUtils';
 
 const CANCEL_REASONS = [
   'Schedule conflict',
@@ -222,7 +222,7 @@ const STYLES = `
 .rs-chip[disabled] { opacity: 0.4; cursor: not-allowed; }
 `;
 
-const AppointmentsContent = ({ initialFilter = 'All', onResetFilter, focusAppointmentId = null, onFocusHandled }) => {
+const AppointmentsContent = ({ initialFilter = 'All', onResetFilter, focusAppointmentId = null, onFocusHandled, autoOpenRating = false }) => {
   const { user } = useAuth();
   const [listParent] = useAutoAnimate();
   const [activeFilter, setActiveFilter] = useState(initialFilter);
@@ -265,7 +265,7 @@ const AppointmentsContent = ({ initialFilter = 'All', onResetFilter, focusAppoin
     if (target) {
       setActiveFilter(target.status === 'Completed' ? 'History' : 'All');
       setSelectedId(target.id);
-      if (target.status === 'Completed' && !target.satisfactionRating && target.completionStatus !== 'no_show_student') {
+      if (autoOpenRating && target.status === 'Completed' && !target.satisfactionRating && target.completionStatus !== 'no_show_student' && target.completionStatus !== 'rescheduled') {
         openRating(target);
       }
       if (onFocusHandled) onFocusHandled();
@@ -284,7 +284,7 @@ const AppointmentsContent = ({ initialFilter = 'All', onResetFilter, focusAppoin
     return new Date(y, m - 1, d).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
   };
 
-  const HISTORY_STATUSES = ['Completed','Declined','Cancelled'];
+  const HISTORY_STATUSES = ['Completed','Declined','Cancelled','Expired'];
   const filteredData = requests.filter(app => {
     if (activeFilter === 'All') return true;
     if (activeFilter === 'History') return HISTORY_STATUSES.includes(app.status);
@@ -292,7 +292,7 @@ const AppointmentsContent = ({ initialFilter = 'All', onResetFilter, focusAppoin
   });
 
   // Group by date proximity
-  const todayStr = new Date().toISOString().split('T')[0];
+  const todayStr = todayLocal();
 
   const groups = activeFilter === 'History'
     ? [{ key: 'history', label: 'History', items: filteredData }].filter(g => g.items.length > 0)
@@ -443,7 +443,7 @@ const AppointmentsContent = ({ initialFilter = 'All', onResetFilter, focusAppoin
   const renderDetailPanel = (app) => {
     const idx = requests.findIndex(r => r.id === app.id);
     const ref = idx >= 0 ? `REF${String(idx + 1).padStart(4, '0')}` : '';
-    const canCancel = ['Pending','Approved'].includes(app.status);
+    const canCancel = ['Pending','Approved'].includes(app.status) && (!app.date || app.date >= todayStr);
     const canResched = app.status === 'Pending';
     const isCompleted = app.status === 'Completed';
     const isNoShowStudent = app.completionStatus === 'no_show_student';
@@ -501,7 +501,7 @@ const AppointmentsContent = ({ initialFilter = 'All', onResetFilter, focusAppoin
             </div>
           );
         })()}
-        <p className="ac-detail-hint">{canResched ? 'You can reschedule or cancel pending requests. Approved appointments can only be cancelled.' : isCompleted && isNoShowStudent ? 'You were marked as a no-show for this session. Evaluation is not available.' : isCompleted ? 'Session closed. Submit your faculty evaluation below.' : 'You can cancel this appointment at any time before it starts.'}</p>
+        <p className="ac-detail-hint">{canResched && canCancel ? 'You can reschedule or cancel pending requests. Approved appointments can only be cancelled.' : isCompleted && isNoShowStudent ? 'You were marked as a no-show for this session. Evaluation is not available.' : isCompleted ? 'Session closed. Submit your faculty evaluation below.' : canCancel ? 'You can cancel this appointment at any time before it starts.' : ['Pending','Approved'].includes(app.status) ? 'This appointment date has passed, so it can no longer be cancelled.' : ''}</p>
         <div className="ac-detail-actions">
           {canCancel && <button className="ac-action-btn" onClick={() => openCancel(app)} style={{ border: '1.5px solid #fca5a5', background: '#fff5f5', color: '#ef4444' }}>Cancel Request</button>}
           {canResched && <button className="ac-action-btn" onClick={() => openResched(app)} style={{ border: 'none', background: '#1a2d5a', color: '#fff' }}>Reschedule</button>}
@@ -510,7 +510,7 @@ const AppointmentsContent = ({ initialFilter = 'All', onResetFilter, focusAppoin
               <ClipboardCheck size={14} /> {hasRated ? 'View Evaluation' : 'Evaluate Faculty'}
             </button>
           )}
-          {['Completed','Cancelled','Declined'].includes(app.status) && (
+          {['Completed','Cancelled','Declined','Expired'].includes(app.status) && (
             <button className="ac-action-btn" onClick={() => setDeleteModal(app)} style={{ border: '1.5px solid #e5e8f0', background: '#fff', color: '#9ca3af', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.4rem' }}>
               <Archive size={14} /> Archive Record
             </button>

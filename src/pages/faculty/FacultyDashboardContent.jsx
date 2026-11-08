@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Inbox, Calendar, Clock, CheckCircle2, CalendarDays, ClipboardCheck } from 'lucide-react';
 import { COMPLETION_STATUSES } from '../../utils/constants';
-import { getInitials } from '../../utils/dateUtils';
+import { getInitials, todayLocal } from '../../utils/dateUtils';
 import { useAuth } from '../../hooks/useAuth';
 import { getFacultyRequests, getProfile, updateRequestStatus } from '../../supabase/api';
 import { subscribeToRequests, subscribeToStudentProfiles } from '../../supabase/realtime';
@@ -382,7 +382,7 @@ const FacultyDashboardContent = ({ onTabChange }) => {
     );
   };
 
-  const todayStr = new Date().toISOString().split('T')[0];
+  const todayStr = todayLocal();
 
   const pendingList   = requests.filter(r => r.status === 'Pending').slice(0, 3);
   const upcomingList  = requests.filter(r => r.status === 'Approved' && r.date >= todayStr)
@@ -667,7 +667,7 @@ const FacultyDashboardContent = ({ onTabChange }) => {
 
               {closeSessionModal.outcome === 'rescheduled' && (
                 <div style={{ marginBottom: '1rem' }}>
-                  <p className="fdc-modal-label">Follow-up date (optional)</p>
+                  <p className="fdc-modal-label">Follow-up date (required)</p>
                   <input
                     type="date"
                     value={closeSessionModal.followupDate}
@@ -688,7 +688,7 @@ const FacultyDashboardContent = ({ onTabChange }) => {
 
               <div className="fdc-modal-footer">
                 <button className="fdc-modal-keep" onClick={closeModal}>Go back</button>
-                <button className="fdc-modal-confirm" onClick={handleDashboardCloseSession}>Confirm &amp; Close</button>
+                <button className="fdc-modal-confirm" onClick={handleDashboardCloseSession} disabled={closeSessionModal.outcome === 'rescheduled' && !closeSessionModal.followupDate}>Confirm &amp; Close</button>
               </div>
             </div>
           </div>

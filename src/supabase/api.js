@@ -1,10 +1,11 @@
 import { supabase } from './supabase';
 import { logError } from './ux';
+import { todayLocal, formatDate } from '../utils/dateUtils';
 
 // Auto-complete Approved and auto-expire Pending requests whose date has passed.
 // Runs silently before any fetch.
 const autoCompleteExpired = async (filterColumn, userId) => {
-  const today = new Date().toISOString().slice(0, 10);
+  const today = todayLocal();
   const now   = new Date().toISOString();
 
   // 1. Approved → Completed (silent, no notification needed — faculty already confirmed)
@@ -327,6 +328,8 @@ export const updateRequestStatus = async (
     } else if (newStatus === 'Declined' && studentId) {
       const reason = declineReason ? ` Reason: ${declineReason}` : '';
       await insertNotification(studentId, 'declined', `Your request with ${facultyName} was declined.${reason}`, requestId);
+    } else if (newStatus === 'Completed' && studentId && completionStatus === 'rescheduled' && followupDate) {
+      await insertNotification(studentId, 'follow_up', `${facultyName} scheduled a follow-up consultation on ${formatDate(followupDate)}.`, requestId);
     } else if (newStatus === 'Completed' && studentId) {
       await insertNotification(studentId, 'completed', `Your consultation with ${facultyName} has been closed.`, requestId);
     } else if (newStatus === 'Cancelled') {

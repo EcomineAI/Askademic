@@ -111,6 +111,7 @@ const CalendarPage = ({ onTabChange, focusAppointmentId = null, focusDate = null
     Declined:  requests.filter(r => r.status === 'Declined').length,
     Cancelled: requests.filter(r => r.status === 'Cancelled').length,
     Completed: requests.filter(r => r.status === 'Completed').length,
+    'Follow-up': requests.filter(r => r.status === 'Follow-up').length,
   };
 
   const filteredRequests = statusFilter === 'All'
@@ -150,6 +151,7 @@ const CalendarPage = ({ onTabChange, focusAppointmentId = null, focusDate = null
   const getApptFilter = (status) => {
     if (status === 'Pending') return 'Pending';
     if (status === 'Approved') return 'Approved';
+    if (status === 'Follow-up') return 'History';
     return 'History';
   };
 
@@ -217,7 +219,7 @@ const CalendarPage = ({ onTabChange, focusAppointmentId = null, focusDate = null
           );
         })()}
         {dayReqs.length >= 2 && (() => {
-          const statusColors = { Approved: '#00c853', Pending: '#ffab00', Declined: '#ff1744', Cancelled: '#78909c', Completed: '#38bdf8', 'Follow-up': '#8b5cf6' };
+          const statusColors = { Approved: '#00c853', Pending: '#ffab00', Declined: '#ff1744', Cancelled: '#78909c', Completed: '#38bdf8', 'Follow-up': STATUS_STYLES['Follow-up'].border };
           const uniqueStatuses = [...new Set(dayReqs.map(r => r.status))];
           return (
             <div className="sc-multi-badge" onClick={(e) => { e.stopPropagation(); handleDayClick(dateStr); }}>
@@ -241,6 +243,7 @@ const CalendarPage = ({ onTabChange, focusAppointmentId = null, focusDate = null
     { label: 'Declined',  key: 'Declined',  dotColor: '#f87171', badgeBg: '#fee2e2', badgeColor: '#b91c1c', filter: 'History' },
     { label: 'Closed', key: 'Completed', dotColor: '#38bdf8', badgeBg: '#e0f2fe', badgeColor: '#0369a1', filter: 'History' },
     { label: 'Cancelled', key: 'Cancelled', dotColor: '#9ca3af', badgeBg: '#f3f4f6', badgeColor: '#374151', filter: 'History' },
+    { label: 'Follow-up', key: 'Follow-up', dotColor: '#8b5cf6', badgeBg: '#ede9fe', badgeColor: '#5b21b6', filter: 'History' },
   ];
 
   const legendItems = [
@@ -317,7 +320,7 @@ const CalendarPage = ({ onTabChange, focusAppointmentId = null, focusDate = null
                 {r.subject && <div className="sc-popover-row" style={{ color: 'var(--text-muted)', fontStyle: 'italic' }}>{r.subject}</div>}
                 <button
                   className="sc-popover-action"
-                  onClick={() => { closePopover(); onTabChange('Appointments', getApptFilter(r.status)); }}
+                  onClick={() => { closePopover(); onTabChange('Appointments', getApptFilter(r.status), r.sourceId || r.id); }}
                 >
                   View Details
                 </button>
@@ -413,7 +416,7 @@ const CalendarPage = ({ onTabChange, focusAppointmentId = null, focusDate = null
                       )}
                       <button
                         className="sc-appt-action"
-                        onClick={() => onTabChange('Appointments', getApptFilter(r.status))}
+                        onClick={() => onTabChange('Appointments', getApptFilter(r.status), r.sourceId || r.id)}
                       >
                         View Details
                       </button>

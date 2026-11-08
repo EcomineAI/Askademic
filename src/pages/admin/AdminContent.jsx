@@ -12,6 +12,7 @@ const REQ_STATUS_STYLE = {
   Declined:  { bg: '#fee2e2', color: '#b91c1c',  border: '#f87171' },
   Completed: { bg: '#dcfce7', color: '#14532d',  border: '#22c55e' },
   Cancelled: { bg: '#f3f4f6', color: '#374151',  border: '#9ca3af' },
+  Expired:   { bg: '#f3f4f6', color: '#4b5563',  border: '#9ca3af' },
 };
 
 const STATUS_COLORS = {
@@ -20,6 +21,7 @@ const STATUS_COLORS = {
   Declined:  '#ef4444',
   Completed: '#22c55e',
   Cancelled: '#9ca3af',
+  Expired:   '#d1d5db',
 };
 
 const STATUS_DOT_COLOR = {
@@ -41,7 +43,7 @@ const roleBadge = (role) => ROLE_BADGE[role] || { cls: 'no-role', label: 'No Rol
 const REASSIGNABLE_ROLES = ['student', 'faculty', 'program_chair'];
 const fmtDate = (d) => d ? new Date(d).toLocaleDateString('en-PH', { month: 'short', day: 'numeric', year: 'numeric' }) : '—';
 
-const ALL_STATUSES = ['Pending','Approved','Declined','Completed','Cancelled'];
+const ALL_STATUSES = ['Pending','Approved','Declined','Completed','Cancelled','Expired'];
 
 // ── Search highlight helper ───────────────────────────────────────────────────
 const Hl = ({ text, query }) => {
@@ -109,7 +111,7 @@ const BarChart = ({ weeks }) => {
 };
 
 // ── Date range helpers ────────────────────────────────────────────────────────
-const isoDate = (d) => d.toISOString().split('T')[0];
+const isoDate = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
 const getRangeStart = (range, customFrom) => {
   const now = new Date();
@@ -668,7 +670,7 @@ const AdminContent = ({ viewerRole = 'dean', viewerProgram = null, focusRequestI
   });
 
   const donutData = ALL_STATUSES.map(s => ({
-    label: s, value: filteredRequests.filter(r => r.status === s).length, color: STATUS_COLORS[s],
+    label: statusLabel(s), value: filteredRequests.filter(r => r.status === s).length, color: STATUS_COLORS[s],
   })).filter(d => d.value > 0);
 
   const weekBuckets = buildWeekBuckets(filteredRequests, fromDate, toDate);
@@ -1119,7 +1121,7 @@ const AdminContent = ({ viewerRole = 'dean', viewerProgram = null, focusRequestI
             </div>
             <div className="appt-filter-row">
               {['All', ...ALL_STATUSES].map(s => (
-                <button key={s} className={`appt-chip${apptStatus === s ? ' active' : ''}`} onClick={() => setApptStatus(s)}>{s}</button>
+                <button key={s} className={`appt-chip${apptStatus === s ? ' active' : ''}`} onClick={() => setApptStatus(s)}>{s === 'All' ? s : statusLabel(s)}</button>
               ))}
             </div>
           </div>
@@ -1389,7 +1391,7 @@ const AdminContent = ({ viewerRole = 'dean', viewerProgram = null, focusRequestI
                                     <div style={{ fontWeight: 600, fontSize: '0.83rem', color: 'var(--text-primary)' }}>{req.studentName}</div>
                                     <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)', marginTop: 2 }}>
                                       {fmtDate(req.date)} · {req.subject || '—'}
-                                      {req.completionStatus && <span style={{ marginLeft: 6, fontWeight: 700, color: req.completionStatus === 'no_show_faculty' ? '#dc2626' : req.completionStatus === 'no_show_student' ? '#b45309' : req.completionStatus === 'rescheduled' ? '#6d28d9' : '#16a34a' }}>· {req.completionStatus === 'no_show_faculty' ? 'Faculty No-Show' : req.completionStatus === 'no_show_student' ? 'Student No-Show' : req.completionStatus === 'rescheduled' ? 'Needs Follow-up' : 'Completed'}</span>}
+                                      {req.completionStatus && <span style={{ marginLeft: 6, fontWeight: 700, color: req.completionStatus === 'no_show_faculty' ? '#dc2626' : req.completionStatus === 'no_show_student' ? '#b45309' : req.completionStatus === 'rescheduled' ? '#6d28d9' : '#16a34a' }}>· {req.completionStatus === 'no_show_faculty' ? 'Faculty No-Show' : req.completionStatus === 'no_show_student' ? 'Student No-Show' : req.completionStatus === 'rescheduled' ? 'Needs Follow-up' : 'Held'}</span>}
                                     </div>
                                     {req.satisfactionRating && (
                                       <div style={{ display: 'flex', alignItems: 'center', gap: 3, marginTop: 4 }}>

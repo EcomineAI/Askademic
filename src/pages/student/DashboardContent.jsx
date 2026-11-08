@@ -113,7 +113,7 @@ const DashboardContent = ({ onTabChange, realName }) => {
   const counts = {
     Approved: requests.filter(r => r.status === 'Approved').length,
     Pending:  requests.filter(r => r.status === 'Pending').length,
-    History:  requests.filter(r => ['Completed', 'Cancelled', 'Declined'].includes(r.status)).length,
+    History:  requests.filter(r => ['Completed', 'Cancelled', 'Declined', 'Expired'].includes(r.status)).length,
   };
 
   const unratedCompleted = requests.filter(r => r.status === 'Completed' && !r.satisfactionRating && r.completionStatus !== 'no_show_student');

@@ -9,6 +9,7 @@ const TYPE_META = {
   cancelled:   { label: 'Appointment cancelled', icon: <X   size={14} color="#fff" />, iconBg: '#ef4444' },
   new_request: { label: 'New consultation request', icon: <Calendar size={14} color="#fff" />, iconBg: '#2e4a87' },
   completed:   { label: 'Consultation closed',   icon: <Check    size={14} color="#fff" />, iconBg: '#22c55e' },
+  follow_up:   { label: 'Follow-up scheduled', icon: <Calendar size={14} color="#fff" />, iconBg: '#8b5cf6' },
   expired:     { label: 'Request expired',     icon: <Clock  size={14} color="#fff" />, iconBg: '#9ca3af' },
   pc_report:   { label: 'Concern flagged',     icon: <AlertTriangle size={14} color="#fff" />, iconBg: '#d97706' },
   dean_intervention: { label: 'Dean intervention note', icon: <Check size={14} color="#fff" />, iconBg: '#2e4a87' },

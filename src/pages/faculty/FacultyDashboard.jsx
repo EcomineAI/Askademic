@@ -921,9 +921,10 @@ const FacultyDashboard = () => {
     navigate('/');
   };
 
-  const handleTabChange = (tab, filter = null) => {
+  const handleTabChange = (tab, filter = null, focusId = null) => {
     setActiveTab(tab);
     if (filter) setRequestFilter(filter);
+    if (focusId) setFocusRequestId(focusId);
   };
 
   const renderContent = () => {

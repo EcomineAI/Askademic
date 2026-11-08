@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { CheckCircle, WifiOff, Search, Users, Clock, XCircle, LayoutList, LayoutGrid, Columns, Check, X } from 'lucide-react';
-import { getInitials } from '../../utils/dateUtils';
+import { getInitials, todayLocal } from '../../utils/dateUtils';
 import { useAuth } from '../../hooks/useAuth';
 import { getAllFaculty, getSchedulesForFaculty, submitRequest, checkActiveRequest, checkActiveRequestForSlot, getActiveRequestCount, isDateBlocked, getBlockedDates, computeNextSlot, isDeanBlockedDate } from '../../supabase/api';
 import { subscribeToFacultyStatus, subscribeToAllSchedules, subscribeToFacultyProfiles, subscribeToRejections } from '../../supabase/realtime';
@@ -1297,7 +1297,7 @@ const FacultyContent = ({ initialFacultyId = null }) => {
     const targetDateForDeanCheck =
       chosenDate ||
       (slot.schedule_type === 'one-time' && slot.specific_date) ||
-      new Date().toISOString().split('T')[0];
+      todayLocal();
     const deanBlocked = await isDeanBlockedDate(targetDateForDeanCheck);
     if (deanBlocked) {
       setSubmitState(null);
@@ -1343,10 +1343,8 @@ const FacultyContent = ({ initialFacultyId = null }) => {
     const targetDate =
       chosenDate ||
       (slot.schedule_type === 'one-time' && slot.specific_date) ||
-      new Date().toISOString().split('T')[0];
-    console.log('[booking] checking block for date:', targetDate, 'faculty:', selectedFaculty.id);
+      todayLocal();
     const block = await isDateBlocked(selectedFaculty.id, targetDate);
-    console.log('[booking] block result:', block);
     if (block) {
       setSubmitState(null);
       const facultyDisplayName = selectedFaculty?.name || 'The faculty';

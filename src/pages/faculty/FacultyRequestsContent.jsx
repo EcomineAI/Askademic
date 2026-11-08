@@ -861,7 +861,7 @@ const FacultyRequestsContent = ({ initialFilter = 'All', focusRequestId = null, 
 
               {closeSessionModal.outcome === 'rescheduled' && (
                 <div style={{ marginBottom: '1rem' }}>
-                  <label className="frc-modal-label" style={{ marginBottom: '0.4rem', display: 'block' }}>Follow-up date (optional)</label>
+                  <label className="frc-modal-label" style={{ marginBottom: '0.4rem', display: 'block' }}>Follow-up date (required)</label>
                   <input
                     type="date"
                     value={closeSessionModal.followupDate}
@@ -884,7 +884,7 @@ const FacultyRequestsContent = ({ initialFilter = 'All', focusRequestId = null, 
 
               <div className="frc-modal-footer">
                 <button className="frc-modal-cancel" onClick={closeModal}>Go back</button>
-                <button className="frc-modal-confirm" onClick={handleCloseSession}>Confirm &amp; Close</button>
+                <button className="frc-modal-confirm" onClick={handleCloseSession} disabled={closeSessionModal.outcome === 'rescheduled' && !closeSessionModal.followupDate}>Confirm &amp; Close</button>
               </div>
             </div>
           </div>

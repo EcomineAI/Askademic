@@ -443,6 +443,7 @@ const StudentDashboard = () => {
   const [isNotifOpen, setIsNotifOpen] = useState(false);
   const [unreadCount, setUnreadCount] = useState(0);
   const [focusAppointmentId, setFocusAppointmentId] = useState(null);
+  const [focusAutoRate, setFocusAutoRate] = useState(false);
   const [focusCalendarDate, setFocusCalendarDate] = useState(null);
   const [showTerms, setShowTerms] = useState(false);
   const [termsReadOnly, setTermsReadOnly] = useState(false);
@@ -517,6 +518,7 @@ const StudentDashboard = () => {
     if (tab === 'Calendar' && facultyIdOrDate) setFocusCalendarDate(facultyIdOrDate);
     if (tab === 'Appointments' && facultyIdOrDate && typeof facultyIdOrDate === 'string' && facultyIdOrDate.includes('-') && facultyIdOrDate.length > 10) {
       setFocusAppointmentId(facultyIdOrDate);
+      setFocusAutoRate(false);
     }
     setInitialFilter(filter); setActiveTab(tab);
     localStorage.setItem('gcas_student_tab', tab);
@@ -720,6 +722,7 @@ const StudentDashboard = () => {
                   initialFilter={initialFilter}
                   onResetFilter={() => setInitialFilter('All')}
                   focusAppointmentId={focusAppointmentId}
+                  autoOpenRating={focusAutoRate}
                   onFocusHandled={() => setFocusAppointmentId(null)}
                 />
               )}
@@ -826,6 +829,7 @@ const StudentDashboard = () => {
           onNotificationClick={(notif) => {
             if (!notif.request_id) return;
             setFocusAppointmentId(notif.request_id);
+            setFocusAutoRate(notif.type === 'completed');
             // Approved → jump to Calendar (student can see the day it's scheduled)
             // Everything else (declined, cancelled, etc.) → Appointments details
             if (notif.type === 'approved') {

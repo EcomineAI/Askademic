@@ -496,7 +496,9 @@ const FacultyCalendarPage = ({ onTabChange, role }) => {
     Approved:  requests.filter(r => r.status === 'Approved').length,
     Pending:   requests.filter(r => r.status === 'Pending').length,
     Declined:  requests.filter(r => r.status === 'Declined').length,
-    Cancelled: requests.filter(r => ['Cancelled','Completed'].includes(r.status)).length,
+    Cancelled: requests.filter(r => r.status === 'Cancelled').length,
+    Completed: requests.filter(r => r.status === 'Completed').length,
+    'Follow-up': requests.filter(r => r.status === 'Follow-up').length,
   };
 
   const filteredRequests = statusFilter === 'All' ? requests : requests.filter(r => r.status === statusFilter);
@@ -542,6 +544,7 @@ const FacultyCalendarPage = ({ onTabChange, role }) => {
   const getReqFilter = (status) => {
     if (status === 'Pending') return 'Pending';
     if (status === 'Approved') return 'Approved';
+    if (status === 'Follow-up') return 'History';
     return 'History';
   };
 
@@ -761,7 +764,7 @@ const FacultyCalendarPage = ({ onTabChange, role }) => {
           </span>
         )}
         {dayRequests.some(r => r.isFollowup) && (
-          <span className="fcp-slot-badge" style={{ background: '#ede9fe', color: '#5b21b6', borderColor: '#8b5cf6' }} title="Follow-up consultation">Follow-up</span>
+          <span className="fcp-slot-badge" style={{ background: STATUS_STYLES['Follow-up'].bg, color: STATUS_STYLES['Follow-up'].color, borderColor: STATUS_STYLES['Follow-up'].border }} title="Follow-up consultation">Follow-up</span>
         )}
       </div>
     );
@@ -771,7 +774,9 @@ const FacultyCalendarPage = ({ onTabChange, role }) => {
     { label: 'Approved',  key: 'Approved',  dotColor: '#00c853', badgeBg: '#dcfce7', badgeColor: '#14532d', filter: 'Approved' },
     { label: 'Pending',   key: 'Pending',   dotColor: '#d97706', badgeBg: '#fef3c7', badgeColor: '#7c5200', filter: 'Pending' },
     { label: 'Declined',  key: 'Declined',  dotColor: '#f87171', badgeBg: '#fee2e2', badgeColor: '#b91c1c', filter: 'History' },
+    { label: 'Closed',    key: 'Completed', dotColor: '#38bdf8', badgeBg: '#e0f2fe', badgeColor: '#0369a1', filter: 'History' },
     { label: 'Cancelled', key: 'Cancelled', dotColor: '#9ca3af', badgeBg: '#f3f4f6', badgeColor: '#374151', filter: 'History' },
+    { label: 'Follow-up', key: 'Follow-up', dotColor: '#8b5cf6', badgeBg: '#ede9fe', badgeColor: '#5b21b6', filter: 'History' },
   ];
 
   const detailData = selectedDate ? getDetailForDate(selectedDate) : null;
@@ -865,7 +870,7 @@ const FacultyCalendarPage = ({ onTabChange, role }) => {
                 </div>
                 <div className="sc-popover-row">{timeLabel}</div>
                 {r.subject && <div className="sc-popover-row" style={{ fontStyle: 'italic', color: 'var(--text-muted)' }}>{r.subject}</div>}
-                <button className="sc-popover-action" onClick={() => { closePopover(); onTabChange('Requests', getReqFilter(r.status)); }}>
+                <button className="sc-popover-action" onClick={() => { closePopover(); onTabChange('Requests', getReqFilter(r.status), r.sourceId || r.id); }}>
                   View Details
                 </button>
               </div>
@@ -998,7 +1003,7 @@ const FacultyCalendarPage = ({ onTabChange, role }) => {
                                 <span className="fcp-student-name">{r.name || r.studentName || '—'}</span>
                                 <span className="fcp-appt-badge" style={{ background: st.bg, color: st.color, borderColor: st.border }}>{statusLabel(r.status)}</span>
                                 {r.status !== 'Cancelled' && r.status !== 'Declined' && (
-                                  <button className="fcp-cancel-btn" onClick={e => { e.stopPropagation(); onTabChange('Requests', getReqFilter(r.status)); }}>View</button>
+                                  <button className="fcp-cancel-btn" onClick={e => { e.stopPropagation(); onTabChange('Requests', getReqFilter(r.status), r.sourceId || r.id); }}>View</button>
                                 )}
                               </div>
                             );
@@ -1015,7 +1020,7 @@ const FacultyCalendarPage = ({ onTabChange, role }) => {
                             <span className="fcp-student-name">{r.name || r.studentName || '—'}</span>
                             <span className="fcp-appt-badge" style={{ background: st.bg, color: st.color, borderColor: st.border }}>{statusLabel(r.status)}</span>
                             {r.status !== 'Cancelled' && r.status !== 'Declined' && (
-                              <button className="fcp-cancel-btn" onClick={e => { e.stopPropagation(); onTabChange('Requests', getReqFilter(r.status)); }}>Cancel</button>
+                              <button className="fcp-cancel-btn" onClick={e => { e.stopPropagation(); onTabChange('Requests', getReqFilter(r.status), r.sourceId || r.id); }}>Cancel</button>
                             )}
                           </div>
                         );
