@@ -151,14 +151,14 @@ const LoginPage = () => {
         .lp-shell {
           position: fixed; inset: 0;
           background: #dfe5f0;
-          display: flex; align-items: center; justify-content: center;
+          display: flex; align-items: flex-start; justify-content: center;
           padding: 1rem;
           font-family: 'Outfit', sans-serif;
-          overflow: hidden;
+          overflow-x: hidden; overflow-y: auto;
         }
 
         .lp-blob {
-          position: absolute;
+          position: fixed;
           border-radius: 50%;
           pointer-events: none;
         }
@@ -206,6 +206,7 @@ const LoginPage = () => {
           border-radius: 26px;
           box-shadow: 0 8px 40px rgba(46,74,135,0.12), 0 2px 8px rgba(46,74,135,0.07), inset 0 1px 0 rgba(255,255,255,1);
           width: 100%; max-width: 525px;
+          margin: auto 0;
           padding: 2.75rem 2.5rem 2.5rem;
           display: flex; flex-direction: column; align-items: stretch;
           animation: lpFade 0.4s cubic-bezier(0.22,1,0.36,1);
@@ -419,10 +420,43 @@ const LoginPage = () => {
           letter-spacing: 0.04em;
         }
 
+        /* ── Short desktop screens (laptops at 125%/150% scaling) ── */
+        @media (min-width: 601px) and (max-height: 820px) {
+          .lp-card { padding: 2rem 2.25rem 1.9rem; }
+          .lp-brand { margin-bottom: 1.4rem; }
+          .lp-logo-wrap { width: 72px; height: 72px; margin-bottom: 0.8rem; }
+          .lp-logo-wrap img { width: 72px; height: 72px; }
+          .lp-logo-glint { width: 72px; height: 72px; -webkit-mask-size: 72px 72px; mask-size: 72px 72px; }
+          .lp-title { font-size: 2.1rem; }
+          .lp-role-hint { margin-bottom: 1rem; }
+          .lp-field { margin-bottom: 0.95rem; }
+          .lp-input { padding: 0.75rem 1rem 0.75rem 2.9rem; }
+          .lp-btn { padding: 0.9rem; font-size: 1.05rem; margin-top: 0.35rem; }
+          .lp-terms-btn { margin-top: 0.85rem; }
+          .lp-footer { margin-top: 0.5rem; }
+        }
+        @media (min-width: 601px) and (max-height: 660px) {
+          .lp-card { padding: 1.5rem 2rem 1.4rem; }
+          .lp-brand { margin-bottom: 1rem; }
+          .lp-logo-wrap { width: 56px; height: 56px; margin-bottom: 0.5rem; }
+          .lp-logo-wrap img { width: 56px; height: 56px; }
+          .lp-logo-glint { width: 56px; height: 56px; -webkit-mask-size: 56px 56px; mask-size: 56px 56px; }
+          .lp-title { font-size: 1.75rem; margin-bottom: 0.15rem; }
+          .lp-sub { font-size: 0.78rem; }
+          .lp-role-hint { font-size: 0.7rem; padding: 3px 12px; margin-bottom: 0.7rem; }
+          .lp-label { font-size: 0.82rem; margin-bottom: 0.3rem; }
+          .lp-input { padding: 0.62rem 1rem 0.62rem 2.8rem; }
+          .lp-field { margin-bottom: 0.75rem; }
+          .lp-btn { padding: 0.72rem; font-size: 0.98rem; margin-top: 0.3rem; }
+          .lp-terms-btn { font-size: 0.78rem; margin-top: 0.6rem; }
+          .lp-footer { font-size: 0.68rem; margin-top: 0.35rem; }
+          .lp-error { padding: 0.55rem 0.8rem; font-size: 0.82rem; margin-bottom: 0.75rem; }
+        }
+
         /* ── Mobile compact ── */
         @media (max-width: 600px) {
           .lp-shell { align-items: flex-start; padding: 0.75rem; padding-top: 8vh; }
-          .lp-card { padding: 1.6rem 1.4rem 1.4rem; border-radius: 20px; max-width: 340px; }
+          .lp-card { margin: 0; padding: 1.6rem 1.4rem 1.4rem; border-radius: 20px; max-width: 340px; }
           .lp-logo-wrap { width: 56px; height: 56px; margin-bottom: 0.6rem; }
           .lp-logo-wrap img { width: 56px; height: 56px; }
           .lp-logo-glint { width: 56px; height: 56px; -webkit-mask-size: 56px 56px; mask-size: 56px 56px; }
