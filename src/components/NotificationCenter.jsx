@@ -230,6 +230,9 @@ const NotificationCenter = ({ userId, isOpen, onClose, role = 'Student', onNotif
           .nc-mark-all { font-size: 0.78rem; }
           .nc-empty { padding: 3rem 1rem; font-size: 0.85rem; }
         }
+        @media (pointer: fine) and (min-width: 769px) and (max-height: 760px) {
+          .nc-panel { top: 64px; max-height: min(560px, calc(100vh - 80px)); }
+        }
       `}</style>
 
       <div className="nc-panel" onClick={e => e.stopPropagation()}>

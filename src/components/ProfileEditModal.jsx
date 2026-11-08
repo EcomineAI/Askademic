@@ -505,6 +505,10 @@ const pemStyles = `
   .pem-mobile-save .cancel-btn { background: var(--bg-primary, #f0f2f8); border: 1px solid var(--border-color) !important; color: var(--text-secondary); }
 }
 .pem-mobile-save { display: none; }
+@media (pointer: fine) and (min-width: 769px) and (max-height: 760px) {
+  .pem-card { min-height: 0; max-height: calc(100vh - 1.5rem); }
+  .pem-header { padding-top: 0.7rem; padding-bottom: 0.7rem; }
+}
 `;
 
 function getInitials(name) {

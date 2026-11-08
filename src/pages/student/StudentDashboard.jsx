@@ -424,6 +424,22 @@ const dashStyles = `
   width: 95%; max-width: 440px; max-height: 90vh; overflow-y: auto;
   box-shadow: 0 20px 40px rgba(0,0,0,0.2);
 }
+/* Small laptop screens (1080p at 125% / 150% Windows scaling) */
+@media (pointer: fine) and (min-width: 769px) and (max-width: 1536px), (pointer: fine) and (min-width: 769px) and (max-height: 760px) {
+  .sd-content { zoom: 1.08; }
+  .sd-topbar { padding-top: 0.7rem; padding-bottom: 0.7rem; }
+  .sd-icon-btn { width: 40px; height: 40px; }
+}
+@media (pointer: fine) and (min-width: 769px) and (max-width: 1280px), (pointer: fine) and (min-width: 769px) and (max-height: 640px) {
+  .sd-content { zoom: 1; }
+}
+@media (pointer: fine) and (min-width: 769px) and (max-height: 760px) {
+  .sd-sidebar .sd-nav-item { padding-top: 0.5rem; padding-bottom: 0.5rem; margin-top: 0.05rem; margin-bottom: 0.05rem; }
+  .sd-sidebar .sd-brand, .sd-sidebar:hover .sd-brand { padding-top: 0.8rem; padding-bottom: 0.7rem; margin-bottom: 0.35rem; }
+  .sd-sidebar:hover .sd-nav-item { margin-top: 0.05rem; margin-bottom: 0.05rem; }
+  .sd-section-label { padding-top: 0.4rem; }
+  .sd-user-chip { padding-top: 0.45rem; padding-bottom: 0.45rem; }
+}
 `;
 
 

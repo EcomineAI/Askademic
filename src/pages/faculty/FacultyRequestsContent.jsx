@@ -269,6 +269,13 @@ const requestStyles = `
   .frc-chip { padding: 0.28rem 0.75rem; font-size: 0.75rem; }
   .frc-page-title { font-size: 1.25rem; }
 }
+/* Short laptop screens: keep dialogs inside the window (zoom of the content area is 1.08, then 1) */
+@media (pointer: fine) and (min-width: 769px) and (max-width: 1536px), (pointer: fine) and (min-width: 769px) and (max-height: 760px) {
+  .frc-modal { max-height: calc((100vh - 2rem) / 1.08); overflow-y: auto; }
+}
+@media (pointer: fine) and (min-width: 769px) and (max-width: 1280px), (pointer: fine) and (min-width: 769px) and (max-height: 640px) {
+  .frc-modal { max-height: calc(100vh - 2rem); }
+}
 `;
 
 const STATUS_COLORS = {

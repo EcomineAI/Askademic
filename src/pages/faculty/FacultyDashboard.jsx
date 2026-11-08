@@ -779,6 +779,22 @@ const facultyDashStyles = `
 @media (min-width: 1440px) {
   .faculty-main-content { padding: 2rem 2.5rem; }
 }
+/* Small laptop screens (1080p at 125% / 150% Windows scaling) */
+@media (pointer: fine) and (min-width: 769px) and (max-width: 1536px), (pointer: fine) and (min-width: 769px) and (max-height: 760px) {
+  .faculty-main-content { zoom: 1.08; }
+  .fac-topbar { padding-top: 0.7rem; padding-bottom: 0.7rem; }
+  .fac-topbar-icon-btn { width: 40px; height: 40px; }
+}
+@media (pointer: fine) and (min-width: 769px) and (max-width: 1280px), (pointer: fine) and (min-width: 769px) and (max-height: 640px) {
+  .faculty-main-content { zoom: 1; }
+}
+@media (pointer: fine) and (min-width: 769px) and (max-height: 760px) {
+  .fac-sidebar .fac-nav-item { padding-top: 0.5rem; padding-bottom: 0.5rem; margin-top: 0.05rem; margin-bottom: 0.05rem; }
+  .fac-sidebar .fac-sidebar-brand, .fac-sidebar:hover .fac-sidebar-brand { padding-top: 0.8rem; padding-bottom: 0.7rem; margin-bottom: 0.35rem; }
+  .fac-sidebar:hover .fac-nav-item { margin-top: 0.05rem; margin-bottom: 0.05rem; }
+  .fac-section-label { padding-top: 0.4rem; }
+  .fac-user-chip { padding-top: 0.45rem; padding-bottom: 0.45rem; }
+}
 `;
 
 const FacultyDashboard = () => {

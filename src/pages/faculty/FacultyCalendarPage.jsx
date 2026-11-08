@@ -346,6 +346,13 @@ const facultyCalStyles = `
 .fcp-al-item:last-child { border-bottom: none; }
 .fcp-al-desc { font-size: 0.86rem; font-weight: 600; color: var(--text-primary); margin: 0 0 0.2rem; }
 .fcp-al-time { font-size: 0.74rem; color: var(--text-muted); margin: 0; }
+/* Short or small laptop screens */
+@media (pointer: fine) and (min-width: 1201px) and (max-height: 760px) {
+  .fcp-layout-wide .sc-day, .fcp-layout-wide .sc-day-empty { min-height: clamp(52px, 8.5vh, 64px); }
+}
+@media (pointer: fine) and (min-width: 1201px) and (max-width: 1536px) {
+  .fcp-layout-wide .sc-left { min-width: clamp(560px, 50vw, 760px); }
+}
 `;
 
 // ─── Blocked dates helpers ───────────────────────────────────────────────────

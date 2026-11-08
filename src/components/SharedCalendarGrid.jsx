@@ -975,6 +975,12 @@ export const calendarSharedStyles = `
   .sc-layout { flex-direction: column; }
   .sc-right { flex: none; width: 100%; }
 }
+/* Short laptop screens */
+@media (pointer: fine) and (min-width: 1025px) and (max-height: 760px) {
+  .sc-day, .sc-day-empty { min-height: clamp(48px, 8vh, 64px); }
+  .sc-cal-header { padding-top: 0.55rem; padding-bottom: 0.55rem; }
+  .sc-legend, .sc-filter-bar { padding-top: 0.35rem; padding-bottom: 0.35rem; }
+}
 `;
 
 /**
