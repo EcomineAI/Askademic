@@ -146,26 +146,6 @@ export const nextDateForDay = (dayName) => {
 };
 
 /**
- * Builds a Google Calendar "Add Event" URL.
- * startTime / endTime are "HH:MM" or "HH:MM:SS" strings.
- * date is "YYYY-MM-DD".
- */
-export const buildGcalUrl = ({ title, date, startTime, endTime, details = '', location = '' }) => {
-  const fmt = (d, t) => {
-    const [h, m] = t.split(':');
-    return `${d.replace(/-/g, '')}T${h.padStart(2, '0')}${m.padStart(2, '0')}00`;
-  };
-  const params = new URLSearchParams({
-    action: 'TEMPLATE',
-    text: title,
-    dates: `${fmt(date, startTime)}/${fmt(date, endTime)}`,
-    details,
-    location,
-  });
-  return `https://calendar.google.com/calendar/render?${params.toString()}`;
-};
-
-/**
  * Calculates a specific student's time window within a larger slot.
  * Example: 07:30 - 08:30 with 4 slots. Student index 1 (2nd) gets 07:45 - 08:00.
  */

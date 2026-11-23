@@ -1,9 +1,9 @@
 import { statusLabel } from '../../utils/constants';
 import React, { useState, useEffect, useRef, useMemo } from 'react';
-import { CalendarDays } from 'lucide-react';
-import { getInitials, withFollowupEvents } from '../../utils/dateUtils';
+import { CalendarDays, Clock } from 'lucide-react';
+import { getInitials, withFollowupEvents, formatTimeRange } from '../../utils/dateUtils';
 import { useAuth } from '../../hooks/useAuth';
-import { getStudentRequests, getDeanBlockedDates } from '../../supabase/api';
+import { getStudentRequests, getDeanBlockedDates, getAllFaculty } from '../../supabase/api';
 import { subscribeToRequests } from '../../supabase/realtime';
 import SharedCalendarGrid, {
   STATUS_STYLES,
@@ -16,6 +16,7 @@ const CalendarPage = ({ onTabChange, focusAppointmentId = null, focusDate = null
   const { user } = useAuth();
   const [rawRequests, setRequests] = useState([]);
   const requests = useMemo(() => withFollowupEvents(rawRequests), [rawRequests]);
+  const [facultyList, setFacultyList] = useState([]);
   const [loading, setLoading] = useState(true);
   const [deanBlockedDatesSet, setDeanBlockedDatesSet] = useState(new Set());
   const [deanBlockedReasons, setDeanBlockedReasons] = useState({});
@@ -72,8 +73,13 @@ const CalendarPage = ({ onTabChange, focusAppointmentId = null, focusDate = null
   useEffect(() => {
     if (!user) return;
     const fetchData = async () => {
-      const [data, deanBlocks] = await Promise.all([getStudentRequests(user.id), getDeanBlockedDates()]);
+      const [data, deanBlocks, facData] = await Promise.all([
+        getStudentRequests(user.id),
+        getDeanBlockedDates(),
+        getAllFaculty(),
+      ]);
       setRequests(data);
+      setFacultyList(facData || []);
       setDeanBlockedDatesSet(new Set((deanBlocks || []).map(d => d.date)));
       setDeanBlockedReasons(Object.fromEntries((deanBlocks || []).map(d => [d.date, d.reason])));
       setLoading(false);
@@ -200,33 +206,36 @@ const CalendarPage = ({ onTabChange, focusAppointmentId = null, focusDate = null
         aria-label={`${MONTH_NAMES[month]} ${d}${dayReqs.length > 0 ? `, ${dayReqs.length} appointment${dayReqs.length > 1 ? 's' : ''}` : ''}`}
       >
         <span className="sc-day-num">{d}</span>
-        {dayReqs.length === 1 && (() => {
-          const r = dayReqs[0];
-          const st = STATUS_STYLES[r.status] || STATUS_STYLES.Cancelled;
-          return (
-            <div
-              className="sc-pill"
-              style={{ background: st.bg, color: st.color, borderColor: st.border, '--pill-dot': st.border }}
-              onClick={(e) => openPopover(e, r)}
-              title={`${r.name} · ${statusLabel(r.status)}`}
-            >
-              <span className="sc-pill-name">{r.name}</span>
-            </div>
-          );
-        })()}
-        {dayReqs.length >= 2 && (() => {
+        {dayReqs.length > 0 && (() => {
           const statusColors = { Approved: '#00c853', Pending: '#ffab00', Declined: '#ff1744', Cancelled: '#78909c', Completed: '#38bdf8', 'Follow-up': STATUS_STYLES['Follow-up'].border };
-          const uniqueStatuses = [...new Set(dayReqs.map(r => r.status))];
+          const visible = dayReqs.slice(0, 2);
+          const extra = dayReqs.length - visible.length;
           return (
-            <div className="sc-multi-badge" onClick={(e) => { e.stopPropagation(); handleDayClick(dateStr); }}>
-              <span className="sc-multi-count">{dayReqs.length}</span>
-              <span className="sc-multi-label">appts</span>
-              <div className="sc-multi-dots">
-                {uniqueStatuses.map(s => (
-                  <div key={s} className="sc-multi-dot" style={{ background: statusColors[s] || '#9ca3af' }} title={s} />
-                ))}
+            <>
+              <div className="sc-pill-list">
+                {visible.map((r, idx) => {
+                  const st = STATUS_STYLES[r.status] || STATUS_STYLES.Cancelled;
+                  return (
+                    <div
+                      key={r.id || idx}
+                      className="sc-pill"
+                      style={{ background: st.bg, color: st.color, borderColor: st.border, '--pill-dot': st.border }}
+                      onClick={(e) => openPopover(e, r)}
+                      title={`${r.name} · ${statusLabel(r.status)}`}
+                    >
+                      <span className="sc-pill-name">{r.name}</span>
+                    </div>
+                  );
+                })}
+                {extra > 0 && <div className="sc-pill-more">+{extra} more</div>}
               </div>
-            </div>
+              <div className="sc-mobile-dots">
+                {[...new Set(dayReqs.map(r => r.status))].slice(0, 3).map(s => (
+                  <span key={s} className="sc-mobile-dot" style={{ background: statusColors[s] || '#9ca3af' }} />
+                ))}
+                {dayReqs.length > 1 && <span className="sc-mobile-count">{dayReqs.length}</span>}
+              </div>
+            </>
           );
         })()}
       </div>
@@ -420,6 +429,60 @@ const CalendarPage = ({ onTabChange, focusAppointmentId = null, focusDate = null
                   );
                 })
               )}
+
+              {/* Daily Instructor Availability */}
+              {!deanBlockedDatesSet.has(selectedDate) && (() => {
+                const [sy, sm, sd] = selectedDate.split('-').map(Number);
+                const dayName = new Date(sy, sm - 1, sd).toLocaleDateString('en-US', { weekday: 'long' });
+                const availableProfs = facultyList
+                  .map(f => {
+                    const slots = (f.schedules || []).filter(s =>
+                      s.schedule_type === 'one_time' ? s.specific_date === selectedDate : s.day === dayName
+                    );
+                    return { ...f, daySlots: slots };
+                  })
+                  .filter(f => f.daySlots.length > 0 && f.status !== 'Out of office' && f.status !== 'Unavailable');
+
+                return (
+                  <div style={{ marginTop: '0.9rem', paddingTop: '0.8rem', borderTop: '1px solid var(--border-color)' }}>
+                    <div style={{ fontSize: '0.72rem', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.07em', color: 'var(--text-muted)', marginBottom: '0.5rem' }}>
+                      Instructors Available ({availableProfs.length})
+                    </div>
+                    {availableProfs.length === 0 ? (
+                      <p style={{ margin: 0, fontSize: '0.78rem', color: 'var(--text-muted)' }}>No instructor hours scheduled for {dayName}.</p>
+                    ) : (
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
+                        {availableProfs.map(f => {
+                          const dotColor = f.status === 'Busy' ? '#ff1744' : f.status === 'In a meeting' ? '#ff9800' : '#00c853';
+                          return (
+                            <div key={f.id} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem', padding: '0.5rem 0.65rem', borderRadius: 8, background: 'var(--bg-primary, #f0f2f8)', border: '1px solid var(--border-color)' }}>
+                              <div style={{ minWidth: 0, flex: 1 }}>
+                                <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: '0.82rem', fontWeight: 700, color: 'var(--text-primary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                                  <span style={{ width: 8, height: 8, borderRadius: '50%', background: dotColor, flexShrink: 0 }} />
+                                  <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{f.name}</span>
+                                </div>
+                                <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: 4, marginTop: 2 }}>
+                                  <Clock size={11} />
+                                  <span>{f.daySlots.map(s => formatTimeRange(s.start_time, s.end_time)).join(', ')}</span>
+                                </div>
+                              </div>
+                              {selectedDate >= todayStr && (
+                                <button
+                                  type="button"
+                                  onClick={() => onTabChange('Faculty')}
+                                  style={{ padding: '0.28rem 0.65rem', borderRadius: 7, border: '1.5px solid var(--accent, #2e4a87)', background: 'transparent', color: 'var(--accent, #2e4a87)', fontSize: '0.72rem', fontWeight: 700, cursor: 'pointer', flexShrink: 0, fontFamily: 'inherit' }}
+                                >
+                                  Book
+                                </button>
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                );
+              })()}
             </div>
           )}
         </div>

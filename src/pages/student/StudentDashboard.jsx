@@ -309,13 +309,22 @@ const dashStyles = `
 
 /* ── Content ── */
 .sd-content {
+  position: relative; isolation: isolate;
   flex: 1; min-height: 0; overflow-y: auto; padding: 1.6rem 2rem;
   scrollbar-width: none; -ms-overflow-style: none;
+  zoom: 1.18;
+}
+.sd-content::before {
+  content: '';
+  position: fixed;
+  inset: 0;
   background-image: linear-gradient(rgba(255,255,255,0.72), rgba(255,255,255,0.72)), url('/BG.jpg');
   background-size: cover;
   background-position: center;
-  background-attachment: fixed;
-  zoom: 1.18;
+  filter: blur(8px);
+  transform: scale(1.04);
+  z-index: -1;
+  pointer-events: none;
 }
 .sd-content::-webkit-scrollbar { display: none; }
 
@@ -445,7 +454,7 @@ const dashStyles = `
 
 const StudentDashboard = () => {
   const { user } = useAuth();
-  const { profileData, setProfileData, displayName: profileDisplayName, namePrefix: profilePrefix, nameSuffix: profileSuffix, avatarUrl: realAvatar, avatarColor: resolvedAvatarColor } = useProfile();
+  const { profileData, setProfileData, displayName: profileDisplayName, namePrefix: profilePrefix, nameSuffix: profileSuffix, avatarColor: resolvedAvatarColor } = useProfile();
   const navigate = useNavigate();
 
   const [activeTab, setActiveTab] = useState(() => localStorage.getItem('gcas_student_tab') || 'Welcome');
@@ -734,7 +743,7 @@ const StudentDashboard = () => {
                   onFocusHandled={() => { setFocusAppointmentId(null); setFocusCalendarDate(null); }}
                 />
               )}
-              {activeTab === 'Faculty'      && <FacultyContent key={facultyMountKey} initialFacultyId={initialFacultyId} />}
+              {activeTab === 'Faculty'      && <FacultyContent key={facultyMountKey} initialFacultyId={initialFacultyId} onTabChange={handleTabChange} />}
               {activeTab === 'Appointments' && (
                 <AppointmentsContent
                   initialFilter={initialFilter}

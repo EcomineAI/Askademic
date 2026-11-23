@@ -213,7 +213,7 @@ export const subscribeToRejections = (fetchFn, callback, userId = 'anon') => {
     .channel(`request-rejections-student-${userId}`)
     .on(
       'postgres_changes',
-      { event: 'UPDATE', schema: 'public', table: 'requests', filter: 'status=eq.rejected' },
+      { event: 'UPDATE', schema: 'public', table: 'requests', filter: 'status=eq.Declined' },
       async () => {
         const data = await fetchFn();
         callback(data);

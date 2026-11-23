@@ -3,11 +3,10 @@ import { Check, X, Search, Archive, Eye, Clock, Inbox, Ban, CheckCircle2, Chevro
 import { COMPLETION_STATUSES, statusLabel } from '../../utils/constants';
 import { useAuth } from '../../hooks/useAuth';
 import { AppointmentDetailsModal } from '../shared';
-import { getFacultyRequests, updateRequestStatus, deleteRequest } from '../../supabase/api';
+import { getFacultyRequests, updateRequestStatus, deleteRequest, markRequestSeen } from '../../supabase/api';
 import { subscribeToRequests, subscribeToStudentProfiles } from '../../supabase/realtime';
 import { optimistic, toast } from '../../supabase/ux';
-import { calculateStudentSlot, buildGcalUrl, fmt12 } from '../../utils/dateUtils';
-import { getToken, createCalendarEvent } from '../../utils/googleCalendar';
+import { fmt12 } from '../../utils/dateUtils';
 
 const requestStyles = `
 .frc-wrap { animation: fadeIn 0.3s ease; max-width: 1120px; margin: 0 auto; }
@@ -185,10 +184,10 @@ const requestStyles = `
 }
 .frc-btn-complete:hover { background: #1a2d5a; color: #fff; }
 .frc-btn-archive {
-  background: transparent; color: var(--text-muted);
-  border: 1.5px solid var(--border-color, #d1d5db); font-size: 0.75rem;
+  background: #eef2f7; color: #1e3a5f;
+  border: 1.5px solid #cbd5e1; font-size: 0.76rem; font-weight: 700;
 }
-.frc-btn-archive:hover { border-color: #1a2d5a; color: #1a2d5a; }
+.frc-btn-archive:hover { background: #1a2d5a; border-color: #1a2d5a; color: #fff; }
 
 /* Empty state */
 .frc-empty {
@@ -313,7 +312,19 @@ const FacultyRequestsContent = ({ initialFilter = 'All', focusRequestId = null, 
   const [loading, setLoading] = useState(true);
   const [highlightedId, setHighlightedId] = useState(null);
   const [expandedNotes, setExpandedNotes] = useState(new Set());
-  const toggleNote = (id) => setExpandedNotes(prev => { const n = new Set(prev); n.has(id) ? n.delete(id) : n.add(id); return n; });
+  const toggleNote = (id) => {
+    setExpandedNotes(prev => {
+      const n = new Set(prev);
+      const willOpen = !n.has(id);
+      willOpen ? n.add(id) : n.delete(id);
+      return n;
+    });
+    const req = requests.find(r => r.id === id);
+    if (req && req.status === 'Pending' && !req.facultySeen) {
+      markRequestSeen(req.id);
+      setRequests(prev => prev.map(r => r.id === req.id ? { ...r, facultySeen: new Date().toISOString() } : r));
+    }
+  };
   const [detailModal, setDetailModal] = useState(null);
 
   const [declineModal, setDeclineModal] = useState({ open: false, req: null, reason: '', note: '' });
@@ -321,8 +332,12 @@ const FacultyRequestsContent = ({ initialFilter = 'All', focusRequestId = null, 
   const [cancelModal,  setCancelModal]  = useState({ open: false, req: null, reason: '', note: '' });
   const [closeSessionModal, setCloseSessionModal] = useState({ open: false, req: null, outcome: 'completed', followupDate: '', note: '' });
   const [deleteModal, setDeleteModal]   = useState({ open: false, reqId: null });
+  const [historyRange, setHistoryRange] = useState('30d');
+  const [page, setPage] = useState(1);
+  const PAGE_SIZE = 15;
 
   useEffect(() => { setFilter(initialFilter); }, [initialFilter]);
+  useEffect(() => { setPage(1); }, [filter, searchTerm, historyRange]);
 
   // Deep-link from a notification click → open the details modal
   useEffect(() => {
@@ -334,6 +349,10 @@ const FacultyRequestsContent = ({ initialFilter = 'All', focusRequestId = null, 
     setFilter('All');
     setDetailModal({ app: target, refId });
     setHighlightedId(target.id);
+    if (target.status === 'Pending' && !target.facultySeen) {
+      markRequestSeen(target.id);
+      setRequests(prev => prev.map(r => r.id === target.id ? { ...r, facultySeen: new Date().toISOString() } : r));
+    }
     if (onFocusHandled) onFocusHandled();
     const t = setTimeout(() => setHighlightedId(null), 3000);
     return () => clearTimeout(t);
@@ -364,20 +383,27 @@ const FacultyRequestsContent = ({ initialFilter = 'All', focusRequestId = null, 
     return requests.filter(r => r.status === f).length;
   };
 
+  const cutoff30d = (() => {
+    const d = new Date();
+    d.setDate(d.getDate() - 30);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  })();
+
   const filtered = requests.filter(r => {
     const matchFilter = filter === 'All' ? true
       : filter === 'History' ? ['Completed','Cancelled','Declined','Expired'].includes(r.status)
       : r.status === filter;
+    const matchRange = (filter === 'History' && historyRange === '30d')
+      ? ((r.date || r.created_at?.slice(0, 10) || '') >= cutoff30d)
+      : true;
     const q = searchTerm.toLowerCase();
     const matchSearch = !q || (r.name || '').toLowerCase().includes(q) || (r.subject || '').toLowerCase().includes(q) || (r.details || '').toLowerCase().includes(q);
-    return matchFilter && matchSearch;
+    return matchFilter && matchRange && matchSearch;
   });
+  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  const paginated = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
 
-  const getStudentSection = (req) => {
-    const email = req.avatarSeed || '';
-    const studentNum = typeof email === 'string' && email.includes('@') ? email.split('@')[0] : '';
-    return studentNum || '';
-  };
+  const getStudentSection = (req) => req.section || '';
 
   const getTimeLabel = (req) => {
     if (req.startTime && req.endTime) return `${fmt12(req.startTime)} to ${fmt12(req.endTime)}`;
@@ -388,9 +414,7 @@ const FacultyRequestsContent = ({ initialFilter = 'All', focusRequestId = null, 
   const getSlotLabel = (req) => {
     if (!req.max_slots) return '';
     const slotReqs = requests
-      .filter(r => r.schedule_id === req.schedule_id && r.date === req.date && r.status === 'Approved')
-      .sort((a, b) => new Date(a.created_at || 0) - new Date(b.created_at || 0));
-    const idx = slotReqs.findIndex(r => r.id === req.id);
+      .filter(r => r.schedule_id === req.schedule_id && r.date === req.date && r.status === 'Approved');
     const filled = slotReqs.length;
     return `${filled} of ${req.max_slots} slots held`;
   };
@@ -408,23 +432,6 @@ const FacultyRequestsContent = ({ initialFilter = 'All', focusRequestId = null, 
       () => updateRequestStatus(reqId, 'Approved', null, null, note, req ? { studentId: req.avatarSeed, facultyName: user?.user_metadata?.full_name || 'Faculty' } : null, resolvedRoom || null),
       { success: 'Request approved!', error: 'Failed to approve' }
     );
-    if (req) {
-      const token = getToken();
-      if (token) {
-        try {
-          await createCalendarEvent(token, {
-            title: `Consultation with ${req.name}${req.subject ? ' – ' + req.subject : ''}`,
-            date: req.date, startTime: req.startTime || '08:00', endTime: req.endTime || '09:00',
-            details: [req.consultationType && `Type: ${req.consultationType}`, req.subject && `Subject: ${req.subject}`].filter(Boolean).join('\n'),
-            location: req.room || '',
-          });
-          toast.success('Added to your Google Calendar!');
-        } catch {
-          const url = buildGcalUrl({ title: `Consultation with ${req.name}`, date: req.date, startTime: req.startTime || '08:00', endTime: req.endTime || '09:00', details: '', location: '' });
-          window.open(url, '_blank');
-        }
-      }
-    }
   };
 
   const executeDecline = async () => {
@@ -460,6 +467,10 @@ const FacultyRequestsContent = ({ initialFilter = 'All', focusRequestId = null, 
   const handleCloseSession = async () => {
     const { req, outcome, followupDate, note } = closeSessionModal;
     if (!req) return;
+    if (outcome === 'no_show_faculty' && !note.trim()) {
+      toast.error('Please provide a reason for Faculty No-Show.');
+      return;
+    }
     setCloseSessionModal({ open: false, req: null, outcome: 'completed', followupDate: '', note: '' });
     const notifCtx = { studentId: req.avatarSeed, facultyName: user?.user_metadata?.full_name || 'Faculty' };
     await optimistic(
@@ -504,6 +515,21 @@ const FacultyRequestsContent = ({ initialFilter = 'All', focusRequestId = null, 
             </button>
           ))}
         </div>
+        {filter === 'History' && (
+          <div style={{ display: 'flex', gap: '0.35rem', alignItems: 'center' }}>
+            {[['30d', 'Last 30 days'], ['all', 'All time']].map(([val, lbl]) => (
+              <button
+                key={val}
+                type="button"
+                className={`frc-chip${historyRange === val ? ' active' : ''}`}
+                onClick={() => setHistoryRange(val)}
+                style={{ fontSize: '0.74rem', padding: '0.28rem 0.7rem' }}
+              >
+                {lbl}
+              </button>
+            ))}
+          </div>
+        )}
         <div className="frc-search">
           <Search size={15} className="frc-search-icon" />
           <input
@@ -547,7 +573,7 @@ const FacultyRequestsContent = ({ initialFilter = 'All', focusRequestId = null, 
         </div>
       ) : (
         <div className="frc-list-card">
-          {filtered.map(req => {
+          {paginated.map(req => {
             const sc = STATUS_COLORS[req.status] || STATUS_COLORS.Cancelled;
             const section = getStudentSection(req);
             const timeLabel = getTimeLabel(req);
@@ -662,6 +688,23 @@ const FacultyRequestsContent = ({ initialFilter = 'All', focusRequestId = null, 
               </div>
             );
           })}
+          {filtered.length > PAGE_SIZE && (
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0.85rem 1.15rem', borderTop: '1px solid var(--border-color, #e5e8f0)' }}>
+              <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)', fontWeight: 600 }}>
+                Page {page} of {totalPages} ({filtered.length} records)
+              </span>
+              <div style={{ display: 'flex', gap: '0.4rem' }}>
+                <button type="button" disabled={page <= 1} onClick={() => setPage(p => Math.max(1, p - 1))}
+                  style={{ padding: '0.35rem 0.75rem', borderRadius: 7, border: '1.5px solid var(--border-color, #e5e8f0)', background: 'var(--bg-card, #fff)', color: 'var(--text-primary)', fontSize: '0.76rem', fontWeight: 700, cursor: page <= 1 ? 'not-allowed' : 'pointer', opacity: page <= 1 ? 0.45 : 1, fontFamily: 'inherit' }}>
+                  Previous
+                </button>
+                <button type="button" disabled={page >= totalPages} onClick={() => setPage(p => Math.min(totalPages, p + 1))}
+                  style={{ padding: '0.35rem 0.75rem', borderRadius: 7, border: '1.5px solid var(--border-color, #e5e8f0)', background: 'var(--bg-card, #fff)', color: 'var(--text-primary)', fontSize: '0.76rem', fontWeight: 700, cursor: page >= totalPages ? 'not-allowed' : 'pointer', opacity: page >= totalPages ? 0.45 : 1, fontFamily: 'inherit' }}>
+                  Next
+                </button>
+              </div>
+            </div>
+          )}
         </div>
       )}
 
@@ -866,6 +909,13 @@ const FacultyRequestsContent = ({ initialFilter = 'All', focusRequestId = null, 
                 })}
               </div>
 
+              <p style={{ fontSize: '0.76rem', color: 'var(--text-muted)', margin: '-0.55rem 0 1rem', lineHeight: 1.45, padding: '0.5rem 0.65rem', borderRadius: 8, background: 'var(--bg-primary, #f4f6fb)' }}>
+                {closeSessionModal.outcome === 'completed' && 'Consultation took place as scheduled. Student can submit an evaluation.'}
+                {closeSessionModal.outcome === 'no_show_student' && 'Student did not attend the approved slot. Evaluation is disabled.'}
+                {closeSessionModal.outcome === 'no_show_faculty' && 'Instructor could not attend. A reason is required; Program Chair & Dean will be notified, and the student may still evaluate.'}
+                {closeSessionModal.outcome === 'rescheduled' && 'Session requires a follow-up meeting. Select a follow-up date.'}
+              </p>
+
               {closeSessionModal.outcome === 'rescheduled' && (
                 <div style={{ marginBottom: '1rem' }}>
                   <label className="frc-modal-label" style={{ marginBottom: '0.4rem', display: 'block' }}>Follow-up date (required)</label>
@@ -879,11 +929,13 @@ const FacultyRequestsContent = ({ initialFilter = 'All', focusRequestId = null, 
               )}
 
               <div style={{ marginBottom: '1.2rem' }}>
-                <label className="frc-modal-label" style={{ marginBottom: '0.4rem', display: 'block' }}>Notes (optional)</label>
+                <label className="frc-modal-label" style={{ marginBottom: '0.4rem', display: 'block' }}>
+                  {closeSessionModal.outcome === 'no_show_faculty' ? 'Reason for Faculty No-Show (required)' : 'Notes (optional)'}
+                </label>
                 <textarea
                   className="frc-modal-textarea"
                   rows={3}
-                  placeholder="Add a note for your records…"
+                  placeholder={closeSessionModal.outcome === 'no_show_faculty' ? 'Explain why you were unable to attend (sent to Program Chair & Dean)…' : 'Add a note for your records…'}
                   value={closeSessionModal.note}
                   onChange={e => setCloseSessionModal(m => ({ ...m, note: e.target.value }))}
                 />
@@ -891,7 +943,13 @@ const FacultyRequestsContent = ({ initialFilter = 'All', focusRequestId = null, 
 
               <div className="frc-modal-footer">
                 <button className="frc-modal-cancel" onClick={closeModal}>Go back</button>
-                <button className="frc-modal-confirm" onClick={handleCloseSession} disabled={closeSessionModal.outcome === 'rescheduled' && !closeSessionModal.followupDate}>Confirm &amp; Close</button>
+                <button
+                  className="frc-modal-confirm"
+                  onClick={handleCloseSession}
+                  disabled={(closeSessionModal.outcome === 'rescheduled' && !closeSessionModal.followupDate) || (closeSessionModal.outcome === 'no_show_faculty' && !closeSessionModal.note.trim())}
+                >
+                  Confirm &amp; Close
+                </button>
               </div>
             </div>
           </div>

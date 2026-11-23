@@ -528,11 +528,14 @@ const AdminContent = ({ viewerRole = 'dean', viewerProgram = null, focusRequestI
   const [roleModal,  setRoleModal]  = useState(null);
   const [roleSaving, setRoleSaving] = useState(false);
 
-  // Reports filters
+  // Reports filters & pagination
   const [rangePreset, setRangePreset] = useState('month');
   const today = isoDate(new Date());
   const [customFrom, setCustomFrom] = useState('');
   const [customTo,   setCustomTo]   = useState(today);
+  const [reportMonth, setReportMonth] = useState(() => isoDate(new Date()).slice(0, 7));
+  const [apptPage, setApptPage] = useState(1);
+  const APPT_PAGE_SIZE = 20;
 
   const load = useCallback(async () => {
     if (hasLoadedRef.current) setRefreshing(true);
@@ -542,7 +545,7 @@ const AdminContent = ({ viewerRole = 'dean', viewerProgram = null, focusRequestI
       setAllProfiles(results[0]);
       setAllRequests(results[1]);
       return results[1];
-    } catch (err) {
+    } catch {
       toast.error('Failed to load dashboard data. Please refresh.');
       return null;
     } finally {
@@ -694,7 +697,7 @@ const AdminContent = ({ viewerRole = 'dean', viewerProgram = null, focusRequestI
     const pending  = reqs.filter(r => r.status === 'Pending').length;
     const completed = reqs.filter(r => r.status === 'Completed').length;
     const responseRate = total > 0 ? Math.round(((approved + declined + completed) / total) * 100) : 0;
-    return { id: f.id, name: f.full_name || '—', dept: 'CCS', total, approved, declined, pending, completed, responseRate };
+    return { id: f.id, name: f.full_name || '—', dept: f.program || f.department || 'CCS', total, approved, declined, pending, completed, responseRate };
   }).filter(f => f.total > 0).sort((a, b) => b.total - a.total);
 
   // ── Derived: appointments tab ──────────────────────────────────────────────
@@ -757,6 +760,49 @@ const AdminContent = ({ viewerRole = 'dean', viewerProgram = null, focusRequestI
     const a = document.createElement('a'); a.href = url;
     a.download = `appointments_${today}_${activeFilters}.csv`; a.click();
     URL.revokeObjectURL(url);
+  };
+
+  useEffect(() => { setApptPage(1); }, [apptSearch, apptStatus, apptDatePreset, apptCustomFrom, apptCustomTo, programFilter]);
+
+  const exportMonthlyCSV = () => {
+    const monthReqs = requests.filter(r => {
+      const d = r.date || r.createdAt?.split('T')[0] || '';
+      return d.startsWith(reportMonth);
+    });
+    const total = monthReqs.length;
+    const approved = monthReqs.filter(r => r.status === 'Approved').length;
+    const declined = monthReqs.filter(r => r.status === 'Declined').length;
+    const pending = monthReqs.filter(r => r.status === 'Pending').length;
+    const completed = monthReqs.filter(r => r.status === 'Completed').length;
+    const facNoShow = monthReqs.filter(r => r.completionStatus === 'no_show_faculty').length;
+    const stuNoShow = monthReqs.filter(r => r.completionStatus === 'no_show_student').length;
+    const rows = [
+      ['Monthly Consultation Report', reportMonth],
+      ['Total', total, 'Approved', approved, 'Declined', declined, 'Pending', pending, 'Completed', completed, 'Faculty No-Show', facNoShow, 'Student No-Show', stuNoShow],
+      [],
+      ['ID', 'Status', 'Completion Outcome', 'Date', 'Student', 'Student ID', 'Faculty', 'Department', 'Subject', 'Created At'],
+      ...monthReqs.map(r => [
+        r.id,
+        r.status,
+        r.completionStatus || '—',
+        r.date || '—',
+        r.studentName || '—',
+        r.studentNo || '—',
+        r.facultyName || '—',
+        r.facultyDept || 'CCS',
+        r.subject || '—',
+        r.createdAt?.split('T')[0] || '—',
+      ]),
+    ];
+    const csv = rows.map(row => row.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
+    const blob = new Blob([csv], { type: 'text/csv' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `monthly_report_${reportMonth}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+    toast.success(`Exported ${reportMonth} report (${total} records).`);
   };
 
   // ── Derived: ratings tab ──────────────────────────────────────────────────
@@ -851,9 +897,21 @@ const AdminContent = ({ viewerRole = 'dean', viewerProgram = null, focusRequestI
             </div>
           )}
           {tab === 'reports' && (
-            <button className="admin-export-btn" onClick={() => exportCSV(filteredRequests, profiles)}>
-              <Download size={14} /> Export CSV
-            </button>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap' }}>
+              <input
+                type="month"
+                value={reportMonth}
+                onChange={e => setReportMonth(e.target.value)}
+                aria-label="Report month"
+                style={{ padding: '0.36rem 0.6rem', borderRadius: 8, border: '1.5px solid #d1d5db', fontFamily: 'inherit', fontSize: '0.78rem', fontWeight: 600, color: '#1f2937', background: '#fff' }}
+              />
+              <button className="admin-export-btn" onClick={exportMonthlyCSV}>
+                <Download size={14} /> Monthly CSV
+              </button>
+              <button className="admin-export-btn" onClick={() => exportCSV(filteredRequests, profiles)}>
+                <Download size={14} /> Export CSV
+              </button>
+            </div>
           )}
           {tab === 'appointments' && (
             <button className="admin-export-btn" onClick={exportApptsCSV}>
@@ -1174,7 +1232,7 @@ const AdminContent = ({ viewerRole = 'dean', viewerProgram = null, focusRequestI
                   </tr>
                 </thead>
                 <tbody>
-                  {filteredAppts.map(r => {
+                  {filteredAppts.slice((apptPage - 1) * APPT_PAGE_SIZE, apptPage * APPT_PAGE_SIZE).map(r => {
                     const st = REQ_STATUS_STYLE[r.status] || REQ_STATUS_STYLE.Cancelled;
                     const progRaw   = r.studentProgram || '';
                     const progAbbr  = progRaw ? ((progRaw.match(/\(([^)]+)\)/) || [])[1] || progRaw) : null;
@@ -1224,6 +1282,34 @@ const AdminContent = ({ viewerRole = 'dean', viewerProgram = null, focusRequestI
                   })}
                 </tbody>
               </table>
+              {filteredAppts.length > APPT_PAGE_SIZE && (() => {
+                const totalPages = Math.ceil(filteredAppts.length / APPT_PAGE_SIZE);
+                return (
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0.8rem 0.2rem 0.2rem', borderTop: '1px solid var(--border-color)', marginTop: '0.6rem' }}>
+                    <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)', fontWeight: 600 }}>
+                      Page {apptPage} of {totalPages} ({filteredAppts.length} total)
+                    </span>
+                    <div style={{ display: 'flex', gap: '0.4rem' }}>
+                      <button
+                        type="button"
+                        disabled={apptPage <= 1}
+                        onClick={() => setApptPage(p => Math.max(1, p - 1))}
+                        style={{ padding: '0.35rem 0.75rem', borderRadius: 7, border: '1.5px solid var(--border-color)', background: 'var(--bg-card)', color: 'var(--text-primary)', fontSize: '0.76rem', fontWeight: 700, cursor: apptPage <= 1 ? 'not-allowed' : 'pointer', opacity: apptPage <= 1 ? 0.45 : 1, fontFamily: 'inherit' }}
+                      >
+                        Previous
+                      </button>
+                      <button
+                        type="button"
+                        disabled={apptPage >= totalPages}
+                        onClick={() => setApptPage(p => Math.min(totalPages, p + 1))}
+                        style={{ padding: '0.35rem 0.75rem', borderRadius: 7, border: '1.5px solid var(--border-color)', background: 'var(--bg-card)', color: 'var(--text-primary)', fontSize: '0.76rem', fontWeight: 700, cursor: apptPage >= totalPages ? 'not-allowed' : 'pointer', opacity: apptPage >= totalPages ? 0.45 : 1, fontFamily: 'inherit' }}
+                      >
+                        Next
+                      </button>
+                    </div>
+                  </div>
+                );
+              })()}
             </div>
           )}
         </div>
@@ -1637,34 +1723,47 @@ const AdminContent = ({ viewerRole = 'dean', viewerProgram = null, focusRequestI
         </div>
       )}
 
-      {/* ── Dean Change Role Modal ── */}
+      {/* ── Dean Change Role Modal (2-step confirmation) ── */}
       {roleModal && (
         <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.45)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 2000, backdropFilter: 'blur(3px)', padding: '1rem' }} onClick={() => !roleSaving && setRoleModal(null)}>
           <div style={{ background: '#fff', borderRadius: 16, width: '93%', maxWidth: 420, boxShadow: '0 24px 60px rgba(0,0,0,0.22)', padding: '1.6rem 1.8rem', animation: 'fadeIn 0.17s ease' }} onClick={e => e.stopPropagation()}>
-            <h2 style={{ fontSize: '1.15rem', fontWeight: 800, color: '#1f2937', margin: '0 0 0.3rem' }}>Change Role</h2>
-            <p style={{ fontSize: '0.84rem', color: '#6b7280', marginBottom: '1.2rem', lineHeight: 1.5 }}>
-              Current role for <strong style={{ color: '#1a2d5a' }}>{roleModal.user.full_name || '—'}</strong>: {roleBadge(roleModal.user.role).label}.
-            </p>
-            <div style={{ fontSize: '0.68rem', fontWeight: 800, letterSpacing: '0.08em', textTransform: 'uppercase', color: '#9ca3af', marginBottom: '0.4rem' }}>New role</div>
-            <select
-              value={roleModal.newRole}
-              onChange={e => setRoleModal(m => ({ ...m, newRole: e.target.value }))}
-              disabled={roleSaving}
-              style={{ width: '100%', padding: '0.65rem 0.8rem', borderRadius: 9, border: '1.5px solid #e5e8f0', fontFamily: 'inherit', fontSize: '0.84rem', boxSizing: 'border-box', marginBottom: '1rem', color: '#1f2937', background: '#fff' }}
-            >
-              {REASSIGNABLE_ROLES.map(r => <option key={r} value={r}>{roleBadge(r).label}</option>)}
-            </select>
-            {roleModal.newRole !== roleModal.user.role && (
-              <p style={{ fontSize: '0.84rem', color: '#1f2937', fontWeight: 600, marginBottom: '1.2rem', lineHeight: 1.5 }}>
-                Change {roleModal.user.full_name || 'this user'} from {roleBadge(roleModal.user.role).label} to {roleBadge(roleModal.newRole).label}?
-              </p>
+            <h2 style={{ fontSize: '1.15rem', fontWeight: 800, color: '#1f2937', margin: '0 0 0.3rem' }}>
+              {roleModal.confirming ? 'Confirm Role Change' : 'Change Role'}
+            </h2>
+            {!roleModal.confirming ? (
+              <>
+                <p style={{ fontSize: '0.84rem', color: '#6b7280', marginBottom: '1.2rem', lineHeight: 1.5 }}>
+                  Current role for <strong style={{ color: '#1a2d5a' }}>{roleModal.user.full_name || '—'}</strong>: {roleBadge(roleModal.user.role).label}.
+                </p>
+                <div style={{ fontSize: '0.68rem', fontWeight: 800, letterSpacing: '0.08em', textTransform: 'uppercase', color: '#9ca3af', marginBottom: '0.4rem' }}>New role</div>
+                <select
+                  value={roleModal.newRole}
+                  onChange={e => setRoleModal(m => ({ ...m, newRole: e.target.value }))}
+                  disabled={roleSaving}
+                  style={{ width: '100%', padding: '0.65rem 0.8rem', borderRadius: 9, border: '1.5px solid #e5e8f0', fontFamily: 'inherit', fontSize: '0.84rem', boxSizing: 'border-box', marginBottom: '1.2rem', color: '#1f2937', background: '#fff' }}
+                >
+                  {REASSIGNABLE_ROLES.map(r => <option key={r} value={r}>{roleBadge(r).label}</option>)}
+                </select>
+                <div style={{ display: 'flex', gap: '0.7rem' }}>
+                  <button onClick={() => setRoleModal(null)} style={{ flex: 1, padding: '0.72rem', borderRadius: 9, border: '1.5px solid #e5e8f0', background: '#fff', color: '#1f2937', fontWeight: 700, fontSize: '0.85rem', cursor: 'pointer', fontFamily: 'inherit' }}>Cancel</button>
+                  <button onClick={() => setRoleModal(m => ({ ...m, confirming: true }))} disabled={roleModal.newRole === roleModal.user.role} style={{ flex: 1, padding: '0.72rem', borderRadius: 9, border: 'none', background: '#1a2d5a', color: '#fff', fontWeight: 700, fontSize: '0.85rem', cursor: roleModal.newRole === roleModal.user.role ? 'not-allowed' : 'pointer', fontFamily: 'inherit', opacity: roleModal.newRole === roleModal.user.role ? 0.6 : 1 }}>
+                    Continue
+                  </button>
+                </div>
+              </>
+            ) : (
+              <>
+                <div style={{ background: '#fef3c7', border: '1px solid #fcd34d', borderLeft: '4px solid #d97706', borderRadius: 9, padding: '0.85rem 1rem', margin: '0.75rem 0 1.2rem', fontSize: '0.84rem', color: '#78350f', lineHeight: 1.5 }}>
+                  Are you sure you want to change <strong>{roleModal.user.full_name || 'this user'}</strong> from <strong>{roleBadge(roleModal.user.role).label}</strong> to <strong>{roleBadge(roleModal.newRole).label}</strong>? Their dashboard access and permissions will update immediately.
+                </div>
+                <div style={{ display: 'flex', gap: '0.7rem' }}>
+                  <button onClick={() => setRoleModal(m => ({ ...m, confirming: false }))} disabled={roleSaving} style={{ flex: 1, padding: '0.72rem', borderRadius: 9, border: '1.5px solid #e5e8f0', background: '#fff', color: '#1f2937', fontWeight: 700, fontSize: '0.85rem', cursor: 'pointer', fontFamily: 'inherit' }}>Back</button>
+                  <button onClick={handleConfirmRoleChange} disabled={roleSaving} style={{ flex: 1, padding: '0.72rem', borderRadius: 9, border: 'none', background: '#1a2d5a', color: '#fff', fontWeight: 700, fontSize: '0.85rem', cursor: 'pointer', fontFamily: 'inherit', opacity: roleSaving ? 0.6 : 1 }}>
+                    {roleSaving ? 'Saving…' : 'Yes, Change Role'}
+                  </button>
+                </div>
+              </>
             )}
-            <div style={{ display: 'flex', gap: '0.7rem' }}>
-              <button onClick={() => setRoleModal(null)} disabled={roleSaving} style={{ flex: 1, padding: '0.72rem', borderRadius: 9, border: '1.5px solid #e5e8f0', background: '#fff', color: '#1f2937', fontWeight: 700, fontSize: '0.85rem', cursor: 'pointer', fontFamily: 'inherit' }}>Cancel</button>
-              <button onClick={handleConfirmRoleChange} disabled={roleSaving || roleModal.newRole === roleModal.user.role} style={{ flex: 1, padding: '0.72rem', borderRadius: 9, border: 'none', background: '#1a2d5a', color: '#fff', fontWeight: 700, fontSize: '0.85rem', cursor: 'pointer', fontFamily: 'inherit', opacity: (roleSaving || roleModal.newRole === roleModal.user.role) ? 0.6 : 1 }}>
-                {roleSaving ? 'Saving…' : 'Confirm'}
-              </button>
-            </div>
           </div>
         </div>
       )}

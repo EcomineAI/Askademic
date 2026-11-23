@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { supabase, ensureProfile } from '../../supabase/supabase';
 import { updateProfile, updateFacultyStatus, setOutOfOffice } from '../../supabase/api';
-import { debouncedSave, toast } from '../../supabase/ux';
+import { toast } from '../../supabase/ux';
 import { Layout, Calendar, CalendarDays, Clock, Bell, User, ChevronDown, CheckCircle, AlertCircle, XCircle, Settings, Menu, X as CloseIcon, Info, LogOut, FileText, ShieldCheck } from 'lucide-react';
 import { getInitials } from '../../utils/dateUtils';
 import FacultyDashboardContent from './FacultyDashboardContent';
@@ -364,16 +364,63 @@ const facultyDashStyles = `
 .fac-profile-role { font-size: 0.82rem; color: var(--text-muted); margin: 0; }
 
 .faculty-main-content {
+  position: relative;
+  isolation: isolate;
   flex: 1;
   min-height: 0;
   overflow-y: auto;
   padding: 1.6rem 2rem;
   scrollbar-width: none;
   -ms-overflow-style: none;
+}
+.faculty-main-content::before {
+  content: '';
+  position: fixed;
+  inset: 0;
   background-image: linear-gradient(rgba(255,255,255,0.72), rgba(255,255,255,0.72)), url('/BG.jpg');
   background-size: cover;
   background-position: center;
-  background-attachment: fixed;
+  filter: blur(8px);
+  transform: scale(1.04);
+  z-index: -1;
+  pointer-events: none;
+}
+
+.fac-mode-switch {
+  display: flex;
+  gap: 4px;
+  margin: 0.25rem 0.6rem 0.45rem;
+  padding: 3px;
+  border-radius: 10px;
+  background: rgba(255,255,255,0.08);
+  border: 1px solid rgba(255,255,255,0.12);
+  opacity: 0;
+  max-height: 0;
+  overflow: hidden;
+  transition: opacity 0.18s ease, max-height 0.18s ease;
+}
+.fac-sidebar:hover .fac-mode-switch {
+  opacity: 1;
+  max-height: 44px;
+}
+.fac-mode-btn {
+  flex: 1;
+  border: none;
+  border-radius: 7px;
+  padding: 0.36rem 0.5rem;
+  font-family: 'Outfit', sans-serif;
+  font-size: 0.74rem;
+  font-weight: 700;
+  cursor: pointer;
+  background: transparent;
+  color: rgba(255,255,255,0.65);
+  transition: all 0.15s;
+  white-space: nowrap;
+}
+.fac-mode-btn.active {
+  background: #ffffff;
+  color: #00004e;
+  box-shadow: 0 2px 6px rgba(0,0,0,0.18);
 }
 @media (min-width: 769px) {
   .faculty-main-content { zoom: 1.18; }
@@ -797,16 +844,37 @@ const facultyDashStyles = `
 }
 `;
 
+const computeResetDeadline = (label) => {
+  const now = new Date();
+  if (label === '30 min') return now.getTime() + 30 * 60 * 1000;
+  if (label === '1 hour') return now.getTime() + 60 * 60 * 1000;
+  if (label === '2 hours') return now.getTime() + 2 * 60 * 60 * 1000;
+  if (label === 'End of day') {
+    const eod = new Date(now);
+    eod.setHours(23, 59, 59, 999);
+    return eod.getTime();
+  }
+  return null;
+};
+
 const FacultyDashboard = () => {
+  const [portalMode, setPortalMode] = useState(() => sessionStorage.getItem('askademic_portal_mode') || 'portal');
   const [activeTab, setActiveTab] = useState(() => {
     const role = sessionStorage.getItem('askademic_role') || '';
-    if (role === 'dean' || role === 'program_chair') return 'Overview';
+    const savedMode = sessionStorage.getItem('askademic_portal_mode') || 'portal';
+    if ((role === 'dean' || role === 'program_chair') && savedMode === 'portal') return 'Overview';
     return localStorage.getItem('gcas_faculty_tab') || 'Dashboard';
   });
 
   const handleActiveTabSet = (tab) => {
     setActiveTab(tab);
     localStorage.setItem('gcas_faculty_tab', tab);
+  };
+
+  const switchPortalMode = (mode) => {
+    setPortalMode(mode);
+    sessionStorage.setItem('askademic_portal_mode', mode);
+    handleActiveTabSet(mode === 'portal' ? 'Overview' : 'Dashboard');
   };
   const [textSize, setTextSize] = useState(() => localStorage.getItem('gcas_faculty_text_size') || 'medium');
   const [accessibilityPrefs, setAccessibilityPrefs] = useState({ reducedMotion: false, dyslexicFont: false });
@@ -815,13 +883,57 @@ const FacultyDashboard = () => {
   const { profileData, setProfileData, displayName: profileName, namePrefix: profilePrefix, nameSuffix: profileSuffix, avatarColor: facAvatarColor } = useProfile();
   const navigate = useNavigate();
 
-  const profileAvatar = profileData?.avatar_url || null;
   const profileDept   = profileData?.department  || 'General';
   const [profileStatus, setProfileStatus] = useState('Available');
   const [isStatusOpen, setIsStatusOpen] = useState(false);
   const [resetTimer, setResetTimer] = useState(null);
   const [oooDate, setOooDate] = useState('');
   const saveStatus = (uid, s) => updateFacultyStatus(uid, s);
+
+  const resetKey = user?.id ? `askademic_status_reset_${user.id}` : null;
+
+  const clearResetTimer = () => {
+    setResetTimer(null);
+    if (resetKey) localStorage.removeItem(resetKey);
+  };
+
+  const handleSelectResetTimer = (label) => {
+    if (!user?.id || !resetKey) return;
+    if (resetTimer === label) {
+      clearResetTimer();
+      toast.success('Auto-reset cancelled');
+      return;
+    }
+    const resetAt = computeResetDeadline(label);
+    if (!resetAt) return;
+    localStorage.setItem(resetKey, JSON.stringify({ label, resetAt }));
+    setResetTimer(label);
+    toast.success(`Status will reset to Available (${label.toLowerCase()})`);
+  };
+
+  useEffect(() => {
+    if (!user?.id || !resetKey) return;
+    let stored = null;
+    try {
+      const raw = localStorage.getItem(resetKey);
+      stored = raw ? JSON.parse(raw) : null;
+    } catch {
+      stored = null;
+    }
+    if (!stored?.resetAt || !stored?.label) return;
+    if (resetTimer !== stored.label) {
+      setResetTimer(stored.label);
+    }
+    const delay = Math.max(0, stored.resetAt - Date.now());
+    const timerId = setTimeout(async () => {
+      localStorage.removeItem(resetKey);
+      setResetTimer(null);
+      setProfileStatus('Available');
+      await saveStatus(user.id, 'Available');
+      toast.success('Status automatically reset to Available');
+    }, delay);
+    return () => clearTimeout(timerId);
+  }, [user?.id, resetKey, resetTimer]);
   const [showProfileModal, setShowProfileModal] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isDrawerClosing, setIsDrawerClosing] = useState(false);
@@ -932,7 +1044,9 @@ const FacultyDashboard = () => {
     localStorage.removeItem('gcas_student_tab');
     localStorage.removeItem('askademic_last_uid');
     if (user?.id) localStorage.removeItem(`askademic_avatar_color_${user.id}`);
+    if (user?.id) localStorage.removeItem(`askademic_status_reset_${user.id}`);
     sessionStorage.removeItem('askademic_role');
+    sessionStorage.removeItem('askademic_portal_mode');
     if (user?.id) localStorage.removeItem(`askademic_profile_${user.id}`);
     const { error: signOutError } = await supabase.auth.signOut();
     if (signOutError) await supabase.auth.signOut({ scope: 'local' });
@@ -948,13 +1062,14 @@ const FacultyDashboard = () => {
   const renderContent = () => {
     const isDeanRole = user?.role === 'dean' || user?.id === 'admin-bypass';
     const isPCRole = user?.role === 'program_chair';
+    const inPortal = (isDeanRole || isPCRole) && portalMode === 'portal';
 
     // While auth is still resolving, show nothing to avoid flashing wrong skeleton
     if (!user) return null;
 
-    // Elevated roles stay on AdminContent except for their Calendar and Settings tabs
-    if (isDeanRole || isPCRole) {
-      if (activeTab === 'Calendar') return <FacultyCalendarPage onTabChange={handleTabChange} role={user?.role} />;
+    // Elevated roles in Portal mode stay on AdminContent except for Institution Calendar and Settings
+    if (inPortal) {
+      if (activeTab === 'Calendar') return <FacultyCalendarPage onTabChange={handleTabChange} role={user?.role} mode="institution" />;
       if (activeTab !== 'Settings') {
         const rawProg = profileData?.program || profileData?.department || null;
         const pcProgram = rawProg ? ((rawProg.match(/\(([^)]+)\)/) || [])[1] || rawProg) : null;
@@ -971,9 +1086,9 @@ const FacultyDashboard = () => {
       case 'Dashboard':
         return <FacultyDashboardContent onTabChange={handleTabChange} />;
       case 'Calendar':
-        return <FacultyCalendarPage onTabChange={handleTabChange} role={user?.role} />;
+        return <FacultyCalendarPage onTabChange={handleTabChange} role={user?.role} mode={inPortal ? 'institution' : 'personal'} />;
       case 'Schedule':
-        return <FacultyCalendarPage onTabChange={handleTabChange} role={user?.role} />;
+        return <FacultyCalendarPage onTabChange={handleTabChange} role={user?.role} mode={inPortal ? 'institution' : 'personal'} />;
       case 'Requests':
         return <FacultyRequestsContent
           initialFilter={requestFilter}
@@ -1006,8 +1121,9 @@ const FacultyDashboard = () => {
 
   const isDeanRole = user?.role === 'dean' || user?.id === 'admin-bypass';
   const isPCRole = user?.role === 'program_chair';
+  const inPortalMode = (isDeanRole || isPCRole) && portalMode === 'portal';
 
-  const navItems = (isDeanRole || isPCRole)
+  const navItems = inPortalMode
     ? [{ id: 'Overview', icon: ShieldCheck }, { id: 'Calendar', icon: Calendar }]
     : [
         { id: 'Dashboard', icon: Layout },
@@ -1015,10 +1131,6 @@ const FacultyDashboard = () => {
         { id: 'Requests', icon: Clock },
         { id: 'About', icon: Info },
       ];
-
-  const bottomNavItems = [
-    { id: 'Settings', icon: Settings },
-  ];
 
   return (
     <div className={`faculty-dashboard-wrapper text-${textSize} ${accessibilityPrefs.reducedMotion ? 'reduced-motion' : ''} ${accessibilityPrefs.dyslexicFont ? 'dyslexic-font' : ''}`}>
@@ -1034,8 +1146,27 @@ const FacultyDashboard = () => {
           </div>
         </div>
 
+        {(isDeanRole || isPCRole) && (
+          <div className="fac-mode-switch" role="tablist" aria-label="Workspace mode">
+            <button
+              type="button"
+              className={`fac-mode-btn ${portalMode === 'portal' ? 'active' : ''}`}
+              onClick={() => switchPortalMode('portal')}
+            >
+              Portal
+            </button>
+            <button
+              type="button"
+              className={`fac-mode-btn ${portalMode === 'teaching' ? 'active' : ''}`}
+              onClick={() => switchPortalMode('teaching')}
+            >
+              Teaching
+            </button>
+          </div>
+        )}
+
         <div className="fac-section-label">
-          {isDeanRole ? 'Dean Portal' : isPCRole ? 'Program Chair' : 'Faculty Workplace'}
+          {inPortalMode ? (isDeanRole ? 'Dean Portal' : 'Program Chair') : 'Faculty Workplace'}
         </div>
 
         {navItems.map(({ id, icon: Icon }) => (
@@ -1089,7 +1220,7 @@ const FacultyDashboard = () => {
                 <span style={{ position: 'absolute', top: 2, right: 2, background: '#ef4444', color: 'white', fontSize: '0.55rem', padding: '1px 4px', borderRadius: '50%', fontWeight: 700 }}>{unreadCount}</span>
               )}
             </button>
-            {!isDeanRole && !isPCRole && <div style={{ position: 'relative' }}>
+            {!inPortalMode && <div style={{ position: 'relative' }}>
               <button
                 onClick={() => setIsStatusOpen(v => !v)}
                 style={{ display: 'flex', alignItems: 'center', gap: '0.55rem', padding: '0.55rem 1.1rem', borderRadius: 20, border: '1.5px solid var(--topbar-border, #e5e8f0)', background: 'var(--card-bg, #fff)', fontSize: '1rem', fontWeight: 700, color: 'var(--text-primary)', cursor: 'pointer', fontFamily: 'inherit', transition: 'background 0.15s' }}
@@ -1126,7 +1257,7 @@ const FacultyDashboard = () => {
                       { label: 'Out of office',color: '#616161' },
                     ].map(opt => (
                       <div key={opt.label}
-                        onClick={() => { setProfileStatus(opt.label); saveStatus(user?.id, opt.label); toast.success(`Status set to ${opt.label}`); }}
+                        onClick={() => { setProfileStatus(opt.label); saveStatus(user?.id, opt.label); if (opt.label === 'Available') clearResetTimer(); toast.success(`Status set to ${opt.label}`); }}
                         style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', padding: '0.45rem 0.3rem', cursor: 'pointer', borderRadius: 8, transition: 'background 0.12s' }}
                         onMouseEnter={e => e.currentTarget.style.background = 'var(--bg-primary,#f0f2f8)'}
                         onMouseLeave={e => e.currentTarget.style.background = 'transparent'}
@@ -1142,7 +1273,7 @@ const FacultyDashboard = () => {
                     <p style={{ margin: '0 0 0.5rem', fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: 500 }}>Reset to available after</p>
                     <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.45rem', marginBottom: '0.9rem' }}>
                       {['End of day', '30 min', '1 hour', '2 hours'].map(t => (
-                        <button key={t} onClick={() => setResetTimer(resetTimer === t ? null : t)}
+                        <button key={t} onClick={() => handleSelectResetTimer(t)}
                           style={{ padding: '0.55rem 0.5rem', borderRadius: 10, border: '1.5px solid var(--border-color,#e5e8f0)', fontFamily: 'inherit', fontSize: '0.82rem', fontWeight: 600, cursor: 'pointer', transition: 'all 0.15s', background: resetTimer === t ? '#1a2d5a' : 'transparent', color: resetTimer === t ? '#fff' : 'var(--text-primary)' }}
                         >{t}</button>
                       ))}
@@ -1220,7 +1351,10 @@ const FacultyDashboard = () => {
         </main>
 
         <div className="bottom-nav">
-          {[{ id: 'Dashboard', icon: Layout }, { id: 'Calendar', icon: CalendarDays }, { id: 'Requests', icon: Clock }].map((item) => (
+          {(inPortalMode
+            ? navItems
+            : [{ id: 'Dashboard', icon: Layout }, { id: 'Calendar', icon: CalendarDays }, { id: 'Requests', icon: Clock }]
+          ).map((item) => (
             <button key={item.id} className={`bottom-nav-item ${activeTab === item.id ? 'active' : ''}`} onClick={() => handleActiveTabSet(item.id)}>
               <item.icon size={20} />
               <span className="bottom-nav-text">{item.id}</span>
@@ -1234,11 +1368,22 @@ const FacultyDashboard = () => {
           userId={user?.id}
           isOpen={isNotifOpen}
           onClose={() => setIsNotifOpen(false)}
-          role="Faculty"
+          role={isDeanRole ? 'Dean' : isPCRole ? 'Program Chair' : 'Faculty'}
           onNotificationClick={(notif) => {
             if (notif.request_id) {
               setFocusRequestId(notif.request_id);
-              handleActiveTabSet('Requests');
+              const isTeachingNotif = ['new_request', 'cancelled', 'rescheduled'].includes(notif.type);
+              if ((isDeanRole || isPCRole) && isTeachingNotif) {
+                setPortalMode('teaching');
+                sessionStorage.setItem('askademic_portal_mode', 'teaching');
+                handleActiveTabSet('Requests');
+              } else if (isDeanRole || isPCRole) {
+                setPortalMode('portal');
+                sessionStorage.setItem('askademic_portal_mode', 'portal');
+                handleActiveTabSet('Overview');
+              } else {
+                handleActiveTabSet('Requests');
+              }
             }
           }}
         />
@@ -1300,7 +1445,26 @@ const FacultyDashboard = () => {
                 <p style={{ margin: 0, fontSize: '0.78rem', color: 'rgba(255,255,255,0.5)' }}>{profileDept}</p>
               </div>
             </div>
+            {(isDeanRole || isPCRole) && (
+              <div style={{ display: 'flex', gap: 6, marginBottom: '0.9rem', padding: 4, borderRadius: 10, background: 'rgba(255,255,255,0.08)', border: '1px solid rgba(255,255,255,0.12)' }}>
+                <button
+                  type="button"
+                  className={`fac-mode-btn ${portalMode === 'portal' ? 'active' : ''}`}
+                  onClick={() => { switchPortalMode('portal'); closeDrawer(); }}
+                >
+                  Portal
+                </button>
+                <button
+                  type="button"
+                  className={`fac-mode-btn ${portalMode === 'teaching' ? 'active' : ''}`}
+                  onClick={() => { switchPortalMode('teaching'); closeDrawer(); }}
+                >
+                  Teaching
+                </button>
+              </div>
+            )}
             {/* Availability status picker */}
+            {!inPortalMode && (
             <div style={{ background: 'rgba(255,255,255,0.07)', borderRadius: 12, padding: '0.75rem 1rem', marginBottom: '1.25rem' }}>
               <p style={{ margin: '0 0 0.5rem', fontSize: '0.68rem', fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase', color: 'rgba(255,255,255,0.4)' }}>Availability</p>
               <div style={{ display: 'flex', flexDirection: 'column', gap: '0.15rem' }}>
@@ -1311,7 +1475,7 @@ const FacultyDashboard = () => {
                   { label: 'Out of office', color: '#616161' },
                 ].map(opt => (
                   <button key={opt.label}
-                    onClick={() => { setProfileStatus(opt.label); saveStatus(user?.id, opt.label); toast.success(`Status set to ${opt.label}`); }}
+                    onClick={() => { setProfileStatus(opt.label); saveStatus(user?.id, opt.label); if (opt.label === 'Available') clearResetTimer(); toast.success(`Status set to ${opt.label}`); }}
                     style={{ display: 'flex', alignItems: 'center', gap: '0.7rem', background: profileStatus === opt.label ? 'rgba(255,255,255,0.12)' : 'none', border: 'none', borderRadius: 8, padding: '0.45rem 0.5rem', cursor: 'pointer', width: '100%', fontFamily: 'Outfit, sans-serif' }}
                   >
                     <span style={{ width: 9, height: 9, borderRadius: '50%', background: opt.color, flexShrink: 0 }} />
@@ -1337,7 +1501,7 @@ const FacultyDashboard = () => {
                     <p style={{ margin: '0 0 0.4rem', fontSize: '0.7rem', color: 'rgba(255,255,255,0.45)', fontWeight: 600 }}>Reset to available after</p>
                     <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.35rem' }}>
                       {['End of day', '30 min', '1 hour', '2 hours'].map(t => (
-                        <button key={t} onClick={() => setResetTimer(resetTimer === t ? null : t)}
+                        <button key={t} onClick={() => handleSelectResetTimer(t)}
                           style={{ padding: '0.45rem 0.3rem', borderRadius: 8, border: '1.5px solid rgba(255,255,255,0.15)', fontFamily: 'Outfit, sans-serif', fontSize: '0.75rem', fontWeight: 600, cursor: 'pointer', transition: 'all 0.15s', background: resetTimer === t ? 'rgba(255,255,255,0.18)' : 'transparent', color: resetTimer === t ? '#fff' : 'rgba(255,255,255,0.5)' }}
                         >{t}</button>
                       ))}
@@ -1371,6 +1535,7 @@ const FacultyDashboard = () => {
                 </div>
               )}
             </div>
+            )}
             <div className="drawer-links">
               {navItems.map(({ id, icon: Icon }) => (
                 <button key={id} className={`drawer-link ${activeTab === id ? 'active' : ''}`} onClick={() => { handleActiveTabSet(id); closeDrawer(); }}>

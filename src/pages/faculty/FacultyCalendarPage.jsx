@@ -52,10 +52,19 @@ const facultyCalStyles = `
 
 /* Slot count badge inside calendar cells */
 .fcp-slot-badge {
-  display: inline-flex; align-items: center;
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   padding: 2px 6px; border-radius: 5px;
-  font-size: 0.6rem; font-weight: 700;
+  font-size: 0.64rem; font-weight: 700;
   background: #dbeafe; color: #1e40af;
+  box-sizing: border-box;
+}
+@media (max-width: 600px) {
+  .fcp-slot-badge { font-size: 0.68rem; padding: 2px 5px; }
+}
   border: 1px solid rgba(59,130,246,0.3);
   white-space: nowrap;
 }
@@ -419,11 +428,12 @@ const fcpBlockedStyles = `
 }
 `;
 
-const FacultyCalendarPage = ({ onTabChange, role }) => {
+const FacultyCalendarPage = ({ onTabChange, role, mode = 'institution' }) => {
   const { user } = useAuth();
   const userRole = role ?? user?.role;
-  const isDean = userRole === 'dean';
-  const isPC = userRole === 'program_chair';
+  const isPersonal = mode === 'personal';
+  const isDean = !isPersonal && userRole === 'dean';
+  const isPC = !isPersonal && userRole === 'program_chair';
   const [rawRequests, setRequests] = useState([]);
   const requests = useMemo(() => withFollowupEvents(rawRequests), [rawRequests]);
   const [schedules, setSchedules] = useState([]);
@@ -572,14 +582,6 @@ const FacultyCalendarPage = ({ onTabChange, role }) => {
     return 'History';
   };
 
-  const openPopover = (e, r) => {
-    e.stopPropagation();
-    const rect = e.currentTarget.getBoundingClientRect();
-    let x = rect.left, y = rect.bottom + 8;
-    if (x + 285 > window.innerWidth) x = window.innerWidth - 290;
-    if (y + 260 > window.innerHeight) y = rect.top - 265;
-    setPopover({ request: r, x, y });
-  };
   const closePopover = () => setPopover(null);
 
   useEffect(() => {
@@ -591,9 +593,41 @@ const FacultyCalendarPage = ({ onTabChange, role }) => {
 
   useEffect(() => { setShowAddSlotForm(false); }, [selectedDate]);
 
+  const validateSlot = ({ start_time, end_time, max_slots, day, specific_date, schedule_type, excludeId = null }) => {
+    if (!start_time || !end_time || toMinutes(end_time) <= toMinutes(start_time)) {
+      toast.error('End time must be after start time.');
+      return false;
+    }
+    const slotsNum = Number(max_slots);
+    if (!Number.isFinite(slotsNum) || slotsNum < 1 || slotsNum > 20) {
+      toast.error('Slots must be between 1 and 20.');
+      return false;
+    }
+    const newStart = toMinutes(start_time);
+    const newEnd = toMinutes(end_time);
+    const targetDay = day || weekdayFromIso(specific_date);
+    const conflict = schedules.find(s => {
+      if (excludeId && s.id === excludeId) return false;
+      const sType = s.schedule_type || 'recurring';
+      const sameDay =
+        (schedule_type === 'recurring' && sType === 'recurring' && s.day === targetDay) ||
+        (schedule_type === 'one-time' && sType === 'one-time' && s.specific_date === specific_date) ||
+        (schedule_type === 'one-time' && sType === 'recurring' && s.day === targetDay) ||
+        (schedule_type === 'recurring' && sType === 'one-time' && weekdayFromIso(s.specific_date) === targetDay);
+      if (!sameDay) return false;
+      return newStart < toMinutes(s.end_time) && newEnd > toMinutes(s.start_time);
+    });
+    if (conflict) {
+      toast.error('This time overlaps with an existing slot.');
+      return false;
+    }
+    return true;
+  };
+
   // Weekly Hours: add a recurring slot
   const handleAddHours = async () => {
     if (!user) return;
+    if (!validateSlot({ ...whForm, schedule_type: 'recurring' })) return;
     setWhSaving(true);
     const data = await createSchedule({
       faculty_id: user.id, schedule_type: 'recurring',
@@ -631,6 +665,14 @@ const FacultyCalendarPage = ({ onTabChange, role }) => {
   const cancelEditSlot = () => { setEditingSlotId(null); setEditSlotForm(null); };
   const saveEditSlot   = async (slotId) => {
     if (!editSlotForm) return;
+    const existing = schedules.find(s => s.id === slotId);
+    if (!validateSlot({
+      ...editSlotForm,
+      day: existing?.day,
+      specific_date: existing?.specific_date,
+      schedule_type: existing?.schedule_type || 'recurring',
+      excludeId: slotId,
+    })) return;
     setEditSaving(true);
     const updates = { start_time: editSlotForm.start_time, end_time: editSlotForm.end_time, max_slots: Number(editSlotForm.max_slots), duration: Number(editSlotForm.duration), room: editSlotForm.room || null };
     const updated = await updateSchedule(slotId, updates);
@@ -641,8 +683,9 @@ const FacultyCalendarPage = ({ onTabChange, role }) => {
 
   const handleAddSlot = async () => {
     if (!user || !selectedDate || selectedDayUnbookable) return;
-    setAddSlotSaving(true);
     const dayName = weekdayFromIso(selectedDate);
+    if (!validateSlot({ ...addSlotForm, day: dayName, specific_date: selectedDate, schedule_type: 'one-time' })) return;
+    setAddSlotSaving(true);
     const row = await createSchedule({
       faculty_id: user.id, schedule_type: 'one-time', specific_date: selectedDate,
       day: dayName, start_time: addSlotForm.start_time, end_time: addSlotForm.end_time,

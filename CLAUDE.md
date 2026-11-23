@@ -1,12 +1,12 @@
-# FACS — Claude Code Guardrails
+# Askademic — Claude Code Guardrails
 
-**Faculty Appointment & Consultation System** · React 19 + Vite 8 + Supabase · v0.9.x
+**Faculty Appointment & Consultation System** · React 19 + Vite 8 + Supabase
 
 ---
 
 ## Directory Structure
 
-```
+```text
 src/
   App.jsx                   # Route definitions only — no logic here
   main.jsx                  # Entry point: global CSS tokens, BrowserRouter, SW registration
@@ -14,25 +14,23 @@ src/
   components/               # Shared, reusable UI components
     ErrorBoundary.jsx
     LogoutConfirm.jsx
-    Navbar.jsx              # Minimal public-facing nav (landing/login only)
     NotificationCenter.jsx  # Bell tray — reads notifications table via Supabase
     ProfileEditModal.jsx    # Avatar + name prefix/suffix editor
     ProtectedRoute.jsx      # Auth gate: checks useAuth role vs allowedRole
-    SettingsModal.jsx       # Standalone modal shell (currently unused on student side)
     SharedCalendarGrid.jsx  # Shared calendar UI: exports STATUS_STYLES, WEEKDAYS,
                             #   MONTH_NAMES, calendarSharedStyles — re-exports fmt12
-    SharedSettingsContent.jsx # Settings tab content (used by BOTH dashboards)
+    SharedSettingsContent.jsx # Settings tab content (used by ALL dashboards)
     TermsModal.jsx          # Terms & Conditions modal
+    UpdatePrompt.jsx        # PWA update banner/prompt
 
   hooks/
     useAuth.js              # SINGLE auth hook — always use this, never read supabase.auth directly
     useNetworkStatus.js     # Online/offline detection
+    useProfile.jsx          # Shared profile helper/context
 
   pages/
     Login/
-      LoginPage.jsx         # Unified login for student + faculty
-
-    LandingPage/            # (empty — folder kept for future landing page)
+      LoginPage.jsx         # Unified login for student, faculty, program_chair, dean
 
     student/
       StudentDashboard.jsx  # Student shell + tab router
@@ -40,15 +38,13 @@ src/
       FacultyContent.jsx    # Faculty directory + booking flow
       AppointmentsContent.jsx # My appointments list
       CalendarPage.jsx      # Student calendar view
-      AboutContent.jsx      # About tab
       WelcomeContent.jsx    # Welcome tab (shown to first-time users)
-      SettingsContent.jsx   # Standalone settings page (used inside StudentDashboard)
 
     faculty/
-      FacultyDashboard.jsx  # Faculty shell + tab router
-      FacultyDashboardContent.jsx  # Faculty dashboard tab (overview + pending requests)
+      FacultyDashboard.jsx  # Faculty / Dean / Program Chair shell + tab router
+      FacultyDashboardContent.jsx  # Faculty dashboard tab (overview + pending/upcoming requests)
       FacultyRequestsContent.jsx   # Requests management tab
-      FacultyCalendarPage.jsx      # Calendar + schedule + OOO management tab
+      FacultyCalendarPage.jsx      # Calendar + schedule + OOO + Dean closure management tab
       FacultyAboutContent.jsx      # About tab
 
     admin/
@@ -63,7 +59,10 @@ src/
 
     shared/
       index.js                           # Barrel: export { AppointmentDetailsModal }
-      components/AppointmentDetailsModal.jsx  # Read-only appointment detail sheet
+      README.md
+      components/
+        AppointmentDetailsModal.jsx      # Read-only appointment detail sheet
+        ArchiveContent.jsx               # Archived appointments tab
 
   supabase/
     supabase.js   # createClient + ensureProfile — ONLY place Supabase client is created
@@ -77,8 +76,7 @@ src/
                       #   SCHEDULE_DAYS, FACULTY_TITLES, STATUS_LABELS, MAX_ACTIVE_REQUESTS,
                       #   COMPLETION_STATUSES, ALL_ROLES
     dateUtils.js      # formatTime, formatDate, formatDateTime, formatRelativeTime,
-                      #   fmt12, getInitials, buildGcalUrl, calculateStudentSlot, nextDateForDay
-    googleCalendar.js # Google Calendar OAuth token helpers + createCalendarEvent, fetchCalendarEvents
+                      #   fmt12, getInitials, calculateStudentSlot, nextDateForDay
 
 public/
   logo.png          # App icon (also used in index.html <link rel="icon">)
@@ -90,6 +88,12 @@ public/
 
 seeds/
   sample_data.sql   # One-time seed data — do not import in source code
+
+supabase/
+  migrations/
+    20261027_prevent_overbooking.sql
+    20261106_dean_blocked_dates.sql
+    20261121_harden_rls_rpcs_and_dean_role_change.sql
 ```
 
 ---
@@ -99,6 +103,7 @@ seeds/
 ### Supabase — Single Data Layer
 - **Always import the Supabase client from `src/supabase/supabase.js`** — never call `createClient` anywhere else.
 - **All database queries live in `src/supabase/api.js`** — components call API functions, never raw `.from()` calls in JSX files (exceptions: `useAuth.js`, `NotificationCenter.jsx`, login/logout flows that use `supabase.auth` directly).
+- **Active RLS-enabled public tables (6):** `profiles`, `schedules`, `requests`, `notifications`, `blocked_dates`, `dean_blocked_dates`.
 - **Realtime subscriptions** must use helpers from `src/supabase/realtime.js`. Always clean them up in the `useEffect` return function.
 - **Toast / error handling**: always use `toast` and `logError` from `src/supabase/ux.js` — never `alert()`, never bare `console.error()`.
 - **Optimistic updates**: use the `optimistic()` helper from `ux.js` for any state change that touches the DB.
@@ -106,12 +111,12 @@ seeds/
 ### Auth
 - **Always use `useAuth()`** from `src/hooks/useAuth.js` to get `{ user, loading }`.
 - Never read `supabase.auth.getUser()` in a component — `useAuth` already does this with retry logic.
-- **Roles are email-based and immutable**: `getUserRole(email)` from `authUtils.js` determines role at profile creation. Emails with all-digit local parts → `student`, letters/names → `faculty`. Roles **cannot be changed** after account creation — use `isValidRoleEmail(email, role)` to verify.
-- Never manually update `profiles.role` in the database or call `updateUserRole()` — it will fail with a guard message.
+- **Default role assignment at signup:** `getUserRole(email)` from `authUtils.js` determines initial role at profile creation (`@gordoncollege.edu.ph` emails with all-digit local parts → `student`, letters/names → `faculty`).
+- **Role updates are Dean-only via RPC:** Direct `profiles.role` updates from client queries are blocked by the `guard_profile_privileged_columns()` database trigger. Only a **Dean** can change a user's role using `updateUserRole(userId, role)` in `src/supabase/api.js`, which invokes `supabase.rpc('admin_set_user_role', { p_user_id, p_role })`.
 
 ### Routing
 - Routes are defined **only** in `src/App.jsx`.
-- Student pages → `/student/*`, Faculty pages → `/faculty/*`, Dean → `/dean`, Program Chair → `/program-chair`.
+- Student pages → `/student/*`, Faculty pages → `/faculty/*`, Dean → `/dean`, Program Chair → `/program-chair`, unknown paths (`*`) → redirect to `/`.
 - All protected pages must be wrapped in `<ProtectedRoute allowedRole="...">`.
 - `ProtectedRoute` redirects each role to its own route on unauthorized access.
 
@@ -129,16 +134,14 @@ seeds/
 - `SharedSettingsContent` is the **single settings UI** — both `StudentDashboard` and `FacultyDashboard` render it for the Settings tab.
 - `SharedCalendarGrid` owns the calendar grid markup and styles (`calendarSharedStyles`). Both `FacultyCalendarPage` and `CalendarPage` import from it.
 - `TermsModal` is the **single terms modal** — both dashboards use it.
-- `ProfileEditModal` handles avatar + name editing for both roles.
+- `ProfileEditModal` handles avatar + name editing for all roles.
 
 ### Roles
 Four roles exist: `student`, `faculty`, `program_chair`, `dean`.
-- Roles are **assigned at profile creation based on email pattern** and **cannot be changed** after signup.
-- Email local part all digits (e.g. `20210001@gc.edu`) → `student`; otherwise → `faculty`.
-- `program_chair` and `dean` roles are **only assigned via direct database updates** by administrators — they bypass the email-based system.
+- Email local part all digits (e.g. `20210001@gordoncollege.edu.ph`) → `student`; otherwise → `faculty` at signup.
+- `program_chair` and `dean` roles are assigned by an administrator/Dean (via `admin_set_user_role` RPC or Supabase Dashboard SQL).
 - **Dean** — sees all programs; uses `FacultyDashboard` shell → renders `AdminContent` with `viewerRole="dean"`.
 - **Program Chair** — scoped to their `profiles.program`; uses same shell → renders `AdminContent` with `viewerRole="program_chair" viewerProgram={...}`.
-- Dev bypass: `Admin@gmail.com` / `testing123` → routes to `/dean`, sets `sessionStorage admin_bypass=1`.
 
 ### Close Session Modal
 Faculty close consultations via a 4-outcome modal (not a simple "Done" button):
@@ -167,19 +170,6 @@ The main agent owns the final decision and must summarize implementation, verifi
 
 ---
 
-## Stub Pages (Not Yet Implemented)
-
-These routes are wired in `App.jsx` but render placeholder content only:
-
-| Route | File | Notes |
-|---|---|---|
-| `/student/request` | `StudentRequest.jsx` | Reserved for future standalone booking flow |
-| `/faculty/manage` | `FacultyManage.jsx` | Reserved for future management features |
-
-Do not add logic to these files until the feature is designed.
-
----
-
 ## Code Style Rules
 
 - **No comments** unless the *why* is non-obvious (hidden constraint, bug workaround, subtle invariant).
@@ -197,7 +187,6 @@ Do not add logic to these files until the feature is designed.
 |---|---|---|
 | `VITE_SUPABASE_URL` | Yes | Supabase project URL |
 | `VITE_SUPABASE_ANON_KEY` | Yes | Supabase anonymous key |
-| `VITE_GOOGLE_CLIENT_ID` | Optional | Enables "Add to Google Calendar" in FacultyRequestsContent |
 
 Copy `.env.example` → `.env` to get started.
 

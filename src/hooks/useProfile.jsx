@@ -1,7 +1,7 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 import { getProfile, updateProfile } from '../supabase/api';
 import { subscribeToOwnProfile } from '../supabase/realtime';
-import { optimistic, toast } from '../supabase/ux';
+import { optimistic } from '../supabase/ux';
 import { useAuth } from './useAuth';
 
 const ProfileContext = createContext(null);

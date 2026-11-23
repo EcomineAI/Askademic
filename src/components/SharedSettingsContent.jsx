@@ -108,7 +108,6 @@ const InfoRow = ({ label, value, badge }) => (
 const SharedSettingsContent = ({
   role = 'student',
   profileData,
-  userId,
   userEmail,
   textSize, setTextSize,
   accessibilityPrefs = {}, updateAccessibilityPref = () => {},
@@ -241,7 +240,7 @@ const SharedSettingsContent = ({
             </div>
             <button
               onClick={() => onTabChange && onTabChange('Archive')}
-              style={{ flexShrink: 0, padding: '0.45rem 1.1rem', borderRadius: 8, border: '1.5px solid var(--border-color, #e5e8f0)', background: '#fff', color: 'var(--text-primary)', fontSize: '0.82rem', fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit', transition: 'all 0.15s', whiteSpace: 'nowrap' }}
+              style={{ flexShrink: 0, padding: '0.45rem 1.1rem', borderRadius: 8, border: '1.5px solid #cbd5e1', background: '#eef2f7', color: '#1e3a5f', fontSize: '0.82rem', fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit', transition: 'all 0.15s', whiteSpace: 'nowrap' }}
             >
               View Archive
             </button>

@@ -239,12 +239,15 @@ export const calendarSharedStyles = `
 }
 
 .sc-pill {
-  font-size: 0.61rem;
-  padding: 3px 7px 3px 6px;
-  border-radius: 6px;
+  font-size: 0.65rem;
+  padding: 2px 6px;
+  border-radius: 5px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
   font-weight: 600;
   border: 1px solid transparent;
   line-height: 1.4;
@@ -276,12 +279,13 @@ export const calendarSharedStyles = `
 }
 .sc-pill-detailed::before { display: none; }
 .sc-pill-name {
-  font-size: 0.63rem;
+  font-size: 0.65rem;
   font-weight: 700;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  width: 100%;
+  flex: 1;
+  min-width: 0;
   line-height: 1.3;
 }
 .sc-pill-time {
@@ -311,11 +315,39 @@ export const calendarSharedStyles = `
 }
 .sc-pill-schedule:hover { filter: none; transform: none; }
 
-.sc-more {
-  font-size: 0.58rem;
-  color: var(--text-muted);
-  font-weight: 600;
-  padding: 1px 3px;
+.sc-more,
+.sc-pill-more {
+  font-size: 0.64rem;
+  color: var(--accent, #2e4a87);
+  font-weight: 700;
+  padding: 1px 4px;
+  line-height: 1.2;
+}
+.sc-pill-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  min-width: 0;
+}
+.sc-mobile-dots {
+  display: none;
+  align-items: center;
+  gap: 4px;
+  margin-top: 4px;
+  flex-wrap: wrap;
+}
+.sc-mobile-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+.sc-mobile-count {
+  font-size: 0.72rem;
+  font-weight: 800;
+  color: var(--text-primary, #1a2d5a);
+  line-height: 1;
 }
 
 /* Multi-event count badge (shown when day has 2+ events) */
@@ -649,62 +681,6 @@ export const calendarSharedStyles = `
 }
 .sc-detail-empty p { margin: 0; font-size: 0.82rem; }
 
-/* Google Calendar widget */
-.sc-gcal-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.45rem;
-  padding: 0.32rem 0.8rem;
-  border-radius: 7px;
-  border: none;
-  background: #4285F4;
-  color: white;
-  font-weight: 600;
-  font-size: 0.75rem;
-  cursor: pointer;
-  transition: opacity 0.15s;
-  font-family: inherit;
-}
-.sc-gcal-btn:hover { opacity: 0.88; }
-.sc-gcal-btn:disabled { opacity: 0.6; cursor: not-allowed; }
-.sc-gcal-sm-btn {
-  background: none;
-  border: 1px solid var(--border-color);
-  border-radius: 6px;
-  padding: 0.28rem 0.6rem;
-  font-size: 0.73rem;
-  color: var(--text-secondary);
-  cursor: pointer;
-  font-family: inherit;
-}
-.sc-gcal-sm-btn:hover { border-color: var(--accent, #2e4a87); color: var(--accent, #2e4a87); }
-.sc-gcal-empty {
-  display: flex;
-  align-items: center;
-  gap: 0.6rem;
-  padding: 0.65rem 0.8rem;
-  background: var(--bg-primary, #f0f2f8);
-  border-radius: 8px;
-  border: 1px dashed var(--border-color);
-}
-.sc-gcal-empty p { margin: 0; font-size: 0.78rem; color: var(--text-muted); }
-.sc-gcal-event {
-  display: flex;
-  gap: 0.5rem;
-  padding: 0.45rem 0.6rem;
-  background: var(--bg-primary, #f0f2f8);
-  border-radius: 7px;
-  border: 1px solid var(--border-color);
-  margin-bottom: 0.3rem;
-  align-items: flex-start;
-}
-.sc-gcal-event:last-child { margin-bottom: 0; }
-.sc-gcal-bar { width: 3px; border-radius: 3px; align-self: stretch; flex-shrink: 0; }
-.sc-gcal-event-title { font-size: 0.78rem; font-weight: 600; color: var(--text-primary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.sc-gcal-event-time { font-size: 0.68rem; color: var(--text-muted); display: flex; align-items: center; gap: 0.25rem; margin-top: 1px; }
-.sc-gcal-day-label { font-size: 0.62rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--accent, #2e4a87); margin: 0.4rem 0 0.25rem 0; }
-.sc-gcal-day-label:first-child { margin-top: 0; }
-
 /* ── Dark mode ── */
 .dashboard-fixed-wrapper.dark .sc-left,
 .faculty-dashboard-wrapper.dark .sc-left {
@@ -910,19 +886,24 @@ export const calendarSharedStyles = `
   .sc-pill { font-size: 0.52rem; padding: 2px 5px; }
 }
 
-/* Large phones / small tablets */
+/* Large phones / small tablets — astigmatism-friendly sizing */
 @media (max-width: 600px) {
   .sc-multi-label { display: none; }
-  .sc-layout { gap: 0.8rem; }
-  .sc-cal-header { padding: 0.6rem 0.9rem; gap: 0.4rem; }
-  .sc-month-label { font-size: 0.92rem; }
-  .sc-today-btn { font-size: 0.7rem; padding: 0.22rem 0.55rem; }
-  .sc-nav-btn { width: 24px; height: 24px; }
-  .sc-filter-bar { padding: 0.45rem 0.9rem; gap: 0.3rem; }
-  .sc-filter-chip { padding: 0.24rem 0.65rem; font-size: 0.7rem; }
-  .sc-day { padding: 0.25rem 0.2rem; min-height: 54px; }
-  .sc-day-empty { min-height: 54px; }
-  .sc-day-num { width: 20px; height: 20px; font-size: 0.72rem; }
+  .sc-pill-list { display: none; }
+  .sc-mobile-dots { display: flex; }
+  .sc-layout { gap: 0.9rem; }
+  .sc-cal-header { padding: 0.7rem 0.95rem; gap: 0.45rem; }
+  .sc-month-label { font-size: 1.05rem; }
+  .sc-today-btn { font-size: 0.78rem; padding: 0.28rem 0.65rem; }
+  .sc-nav-btn { width: 28px; height: 28px; }
+  .sc-filter-bar { padding: 0.5rem 0.95rem; gap: 0.35rem; }
+  .sc-filter-chip { padding: 0.3rem 0.75rem; font-size: 0.78rem; }
+  .sc-weekday { font-size: 0.7rem; padding: 0.4rem 0; }
+  .sc-day { padding: 0.35rem 0.28rem; min-height: 64px; }
+  .sc-day-empty { min-height: 64px; }
+  .sc-day-num { width: 24px; height: 24px; font-size: 0.85rem; font-weight: 700; }
+  .sc-legend { gap: 0.6rem; padding: 0.55rem 0.85rem; }
+  .sc-legend-item { font-size: 0.76rem; }
   .sc-popover {
     position: fixed;
     left: 0.75rem !important; right: 0.75rem !important;
@@ -933,19 +914,18 @@ export const calendarSharedStyles = `
 
 /* iPhone (375–430px) */
 @media (max-width: 430px) {
-  .sc-cal-header { padding: 0.5rem 0.75rem; }
-  .sc-month-label { font-size: 0.85rem; }
-  .sc-today-btn { font-size: 0.65rem; padding: 0.18rem 0.45rem; }
-  .sc-nav-btn { width: 22px; height: 22px; }
-  .sc-filter-bar { padding: 0.4rem 0.75rem; }
-  .sc-filter-chip { padding: 0.2rem 0.55rem; font-size: 0.65rem; }
-  .sc-day { min-height: 46px; padding: 0.2rem 0.15rem; }
-  .sc-day-empty { min-height: 46px; }
-  .sc-day-num { width: 18px; height: 18px; font-size: 0.65rem; }
-  .sc-weekday { font-size: 0.52rem; }
-  .sc-pill { font-size: 0.48rem; padding: 1px 4px; }
-  .sc-legend { gap: 0.5rem; padding: 0.5rem 0.75rem; }
-  .sc-legend-item { font-size: 0.68rem; }
+  .sc-cal-header { padding: 0.65rem 0.85rem; }
+  .sc-month-label { font-size: 1rem; }
+  .sc-today-btn { font-size: 0.75rem; padding: 0.25rem 0.6rem; }
+  .sc-nav-btn { width: 26px; height: 26px; }
+  .sc-filter-bar { padding: 0.45rem 0.85rem; }
+  .sc-filter-chip { padding: 0.28rem 0.7rem; font-size: 0.76rem; }
+  .sc-day { min-height: 58px; padding: 0.3rem 0.22rem; }
+  .sc-day-empty { min-height: 58px; }
+  .sc-day-num { width: 22px; height: 22px; font-size: 0.82rem; font-weight: 700; }
+  .sc-weekday { font-size: 0.68rem; }
+  .sc-legend { gap: 0.55rem; padding: 0.5rem 0.8rem; }
+  .sc-legend-item { font-size: 0.74rem; }
 }
 
 /* Large monitors: give calendar more breathing room */
@@ -995,8 +975,6 @@ export const calendarSharedStyles = `
 const SharedCalendarGrid = ({
   year,
   month,
-  todayStr,
-  selectedDate,
   statusFilter,
   filterOptions = ['All', 'Approved', 'Pending'],
   cells,

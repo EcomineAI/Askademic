@@ -267,8 +267,6 @@ const fmtWithDay = (dateStr) => {
 
 const FacultyDashboardContent = ({ onTabChange }) => {
   const { user } = useAuth();
-  const [displayName, setDisplayName] = useState('');
-  const [firstName, setFirstName] = useState('');
   const [requests, setRequests] = useState([]);
   const [loading, setLoading] = useState(true);
   const [declineTarget, setDeclineTarget] = useState(null);
@@ -278,17 +276,16 @@ const FacultyDashboardContent = ({ onTabChange }) => {
   const [approveTarget, setApproveTarget] = useState(null);
   const [approveRoom, setApproveRoom] = useState('');
   const [approveNote, setApproveNote] = useState('');
+  const [cancelTarget, setCancelTarget] = useState(null);
+  const [cancelReason, setCancelReason] = useState('');
+  const [cancelNote, setCancelNote] = useState('');
+  const [cancelling, setCancelling] = useState(false);
   const [closeSessionModal, setCloseSessionModal] = useState({ open: false, req: null, outcome: 'completed', followupDate: '', note: '' });
 
   useEffect(() => {
     if (!user) return;
     const fetchData = async () => {
-      const profile = await getProfile(user.id);
-      if (profile) {
-        const name = profile.full_name || 'Faculty';
-        setDisplayName(name);
-        setFirstName(name.split(' ')[0]);
-      }
+      await getProfile(user.id);
       const reqs = await getFacultyRequests(user.id);
       setRequests(reqs);
       setLoading(false);
@@ -360,22 +357,43 @@ const FacultyDashboardContent = ({ onTabChange }) => {
     closeDeclineModal();
   };
 
-  const handleCancelUpcoming = async (req) => {
+  const openCancelModal = (req) => {
+    setCancelTarget(req);
+    setCancelReason('');
+    setCancelNote('');
+  };
+
+  const closeCancelModal = () => {
+    setCancelTarget(null);
+    setCancelReason('');
+    setCancelNote('');
+  };
+
+  const handleCancelConfirm = async () => {
+    if (!cancelTarget || !cancelReason) return;
+    setCancelling(true);
+    const reason = cancelNote.trim() ? `${cancelReason} — ${cancelNote.trim()}` : cancelReason;
     const notifCtx = {
-      studentId: req.avatarSeed,
+      studentId: cancelTarget.avatarSeed,
       facultyName: user?.displayName || user?.user_metadata?.full_name || 'Faculty',
     };
     await optimistic(
       setRequests, requests,
-      requests.map(r => r.id === req.id ? { ...r, status: 'Cancelled' } : r),
-      () => updateRequestStatus(req.id, 'Cancelled', 'Cancelled by faculty', null, null, notifCtx),
+      requests.map(r => r.id === cancelTarget.id ? { ...r, status: 'Cancelled', cancel_reason: reason } : r),
+      () => updateRequestStatus(cancelTarget.id, 'Cancelled', reason, null, null, notifCtx),
       { success: 'Appointment cancelled', error: 'Failed to cancel' }
     );
+    setCancelling(false);
+    closeCancelModal();
   };
 
   const handleDashboardCloseSession = async () => {
     const { req, outcome, followupDate, note } = closeSessionModal;
     if (!req) return;
+    if (outcome === 'no_show_faculty' && !note.trim()) {
+      toast.error('Please provide a reason for Faculty No-Show.');
+      return;
+    }
     setCloseSessionModal({ open: false, req: null, outcome: 'completed', followupDate: '', note: '' });
     const notifCtx = { studentId: req.avatarSeed, facultyName: user?.displayName || user?.user_metadata?.full_name || 'Faculty' };
     await optimistic(
@@ -543,7 +561,7 @@ const FacultyDashboardContent = ({ onTabChange }) => {
                 </button>
               )}
               {req.date > todayStr && (
-                <button className="fdc-cancel-btn" onClick={() => handleCancelUpcoming(req)}>Cancel</button>
+                <button className="fdc-cancel-btn" onClick={() => openCancelModal(req)}>Cancel</button>
               )}
             </div>
           </div>
@@ -602,9 +620,9 @@ const FacultyDashboardContent = ({ onTabChange }) => {
             >
               <option value="">select reason</option>
               <option value="Schedule conflict">Schedule conflict</option>
-              <option value="Already fully booked">Already fully booked</option>
-              <option value="Topic not applicable">Topic not applicable</option>
-              <option value="Emergency / unavailable">Emergency / unavailable</option>
+              <option value="I'm unavailable that day">I'm unavailable that day</option>
+              <option value="Room Unavailable">Room Unavailable</option>
+              <option value="Not feeling well/ Emergency">Not feeling well/ Emergency</option>
               <option value="Other">Other</option>
             </select>
 
@@ -629,6 +647,52 @@ const FacultyDashboardContent = ({ onTabChange }) => {
           </div>
         </div>
       )}
+      {/* Cancel appointment modal */}
+      {cancelTarget && (
+        <div className="fdc-modal-overlay" onClick={closeCancelModal}>
+          <div className="fdc-modal" onClick={e => e.stopPropagation()}>
+            <button className="fdc-modal-close" onClick={closeCancelModal}>✕</button>
+            <h3>Cancel appointment</h3>
+            <p className="fdc-modal-sub">
+              {cancelTarget.name} · {cancelTarget.day}{cancelTarget.date ? `, ${fmt(cancelTarget.date)}` : ''}{cancelTarget.time ? ` · ${cancelTarget.time}` : ''}
+            </p>
+
+            <p className="fdc-modal-label">Reason for cancelling appointment</p>
+            <select
+              className="fdc-modal-select"
+              value={cancelReason}
+              onChange={e => setCancelReason(e.target.value)}
+            >
+              <option value="">select reason</option>
+              <option value="Schedule conflict">Schedule conflict</option>
+              <option value="I'm unavailable that day">I'm unavailable that day</option>
+              <option value="Room Unavailable">Room Unavailable</option>
+              <option value="Not feeling well/ Emergency">Not feeling well/ Emergency</option>
+              <option value="Other">Other</option>
+            </select>
+
+            <p className="fdc-modal-label">Optional notes for the student</p>
+            <textarea
+              className="fdc-modal-textarea"
+              placeholder="Add a message to the student (optional)…"
+              value={cancelNote}
+              onChange={e => setCancelNote(e.target.value)}
+            />
+
+            <div className="fdc-modal-footer">
+              <button className="fdc-modal-keep" onClick={closeCancelModal} disabled={cancelling}>Keep it</button>
+              <button
+                className="fdc-modal-confirm"
+                onClick={handleCancelConfirm}
+                disabled={!cancelReason || cancelling}
+              >
+                {cancelling ? 'Cancelling…' : 'Cancel appointment'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Close Session modal */}
       {closeSessionModal.open && (() => {
         const req = closeSessionModal.req;
@@ -672,6 +736,13 @@ const FacultyDashboardContent = ({ onTabChange }) => {
                 })}
               </div>
 
+              <p style={{ fontSize: '0.76rem', color: 'var(--text-muted)', margin: '-0.55rem 0 1rem', lineHeight: 1.45, padding: '0.5rem 0.65rem', borderRadius: 8, background: 'var(--bg-primary, #f4f6fb)' }}>
+                {closeSessionModal.outcome === 'completed' && 'Consultation took place as scheduled. Student can submit an evaluation.'}
+                {closeSessionModal.outcome === 'no_show_student' && 'Student did not attend the approved slot. Evaluation is disabled.'}
+                {closeSessionModal.outcome === 'no_show_faculty' && 'Instructor could not attend. A reason is required; Program Chair & Dean will be notified, and the student may still evaluate.'}
+                {closeSessionModal.outcome === 'rescheduled' && 'Session requires a follow-up meeting. Select a follow-up date.'}
+              </p>
+
               {closeSessionModal.outcome === 'rescheduled' && (
                 <div style={{ marginBottom: '1rem' }}>
                   <p className="fdc-modal-label">Follow-up date (required)</p>
@@ -684,18 +755,26 @@ const FacultyDashboardContent = ({ onTabChange }) => {
                 </div>
               )}
 
-              <p className="fdc-modal-label">Notes (optional)</p>
+              <p className="fdc-modal-label">
+                {closeSessionModal.outcome === 'no_show_faculty' ? 'Reason for Faculty No-Show (required)' : 'Notes (optional)'}
+              </p>
               <textarea
                 className="fdc-modal-textarea"
                 rows={3}
-                placeholder="Add a note for your records…"
+                placeholder={closeSessionModal.outcome === 'no_show_faculty' ? 'Explain why you were unable to attend (sent to Program Chair & Dean)…' : 'Add a note for your records…'}
                 value={closeSessionModal.note}
                 onChange={e => setCloseSessionModal(m => ({ ...m, note: e.target.value }))}
               />
 
               <div className="fdc-modal-footer">
                 <button className="fdc-modal-keep" onClick={closeModal}>Go back</button>
-                <button className="fdc-modal-confirm" onClick={handleDashboardCloseSession} disabled={closeSessionModal.outcome === 'rescheduled' && !closeSessionModal.followupDate}>Confirm &amp; Close</button>
+                <button
+                  className="fdc-modal-confirm"
+                  onClick={handleDashboardCloseSession}
+                  disabled={(closeSessionModal.outcome === 'rescheduled' && !closeSessionModal.followupDate) || (closeSessionModal.outcome === 'no_show_faculty' && !closeSessionModal.note.trim())}
+                >
+                  Confirm &amp; Close
+                </button>
               </div>
             </div>
           </div>

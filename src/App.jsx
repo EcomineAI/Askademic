@@ -1,11 +1,9 @@
 import React from 'react';
-import { Routes, Route } from 'react-router-dom';
+import { Routes, Route, Navigate } from 'react-router-dom';
 import { Toaster } from 'sonner';
 import LoginPage from './pages/Login/LoginPage';
 import StudentDashboard from './pages/student/StudentDashboard';
-import StudentRequest from './pages/student/StudentRequest';
 import FacultyDashboard from './pages/faculty/FacultyDashboard';
-import FacultyManage from './pages/faculty/FacultyManage';
 import DeanDashboard from './pages/dean/DeanDashboard';
 import ProgramChairDashboard from './pages/program-chair/ProgramChairDashboard';
 import ProtectedRoute from './components/ProtectedRoute';
@@ -274,21 +272,11 @@ function App() {
             <StudentDashboard />
           </ProtectedRoute>
         } />
-        <Route path="/student/request" element={
-          <ProtectedRoute allowedRole="student">
-            <StudentRequest />
-          </ProtectedRoute>
-        } />
 
         {/* Faculty Routes */}
         <Route path="/faculty" element={
           <ProtectedRoute allowedRole="faculty">
             <FacultyDashboard />
-          </ProtectedRoute>
-        } />
-        <Route path="/faculty/manage" element={
-          <ProtectedRoute allowedRole="faculty">
-            <FacultyManage />
           </ProtectedRoute>
         } />
 
@@ -305,6 +293,9 @@ function App() {
             <ProgramChairDashboard />
           </ProtectedRoute>
         } />
+
+        {/* Fallback */}
+        <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </ProfileProvider>
     </AuthProvider>

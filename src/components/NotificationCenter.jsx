@@ -72,7 +72,7 @@ const playNotifSound = () => {
       osc.stop(now + delay + dur + 0.01);
     });
     setTimeout(() => ctx.close(), 900);
-  } catch (_) {}
+  } catch { /* ignore */ }
 };
 
 const NotificationCenter = ({ userId, isOpen, onClose, role = 'Student', onNotificationClick }) => {

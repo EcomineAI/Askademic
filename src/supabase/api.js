@@ -244,7 +244,7 @@ export const getFacultyRequests = async (facultyId) => {
     .from('requests')
     .select(`
       *,
-      student:profiles!requests_student_id_fkey(full_name, avatar_url, avatar_color, email, name_prefix, name_suffix),
+      student:profiles!requests_student_id_fkey(full_name, avatar_url, avatar_color, email, name_prefix, name_suffix, section),
       schedule:schedules(day, start_time, end_time, max_slots, room)
     `)
     .eq('faculty_id', facultyId)
@@ -264,6 +264,7 @@ export const getFacultyRequests = async (facultyId) => {
       id: req.id,
       name: studentName,
       studentNo: studentNo || null,
+      section: req.student?.section || '',
       namePrefix: req.student?.name_prefix || '',
       nameSuffix: req.student?.name_suffix || '',
       avatar: req.student?.avatar_url || null,
@@ -354,6 +355,41 @@ export const updateRequestStatus = async (
       await insertNotification(studentId, 'declined', `Your request with ${facultyName} was declined.${reason}`, requestId);
     } else if (newStatus === 'Completed' && studentId && completionStatus === 'rescheduled' && followupDate) {
       await insertNotification(studentId, 'follow_up', `${facultyName} scheduled a follow-up consultation on ${formatDate(followupDate)}.`, requestId);
+    } else if (newStatus === 'Completed' && completionStatus === 'no_show_faculty') {
+      if (studentId) {
+        await insertNotification(
+          studentId,
+          'completed',
+          `Your consultation with ${facultyName} was marked as Faculty No-Show${facultyNote ? ` (${facultyNote})` : ''}.`,
+          requestId
+        );
+      }
+      const { data: authData } = await supabase.auth.getUser();
+      const myId = authData?.user?.id || null;
+      const { data: admins } = await supabase
+        .from('profiles')
+        .select('id, role, program, department')
+        .in('role', ['dean', 'program_chair'])
+        .eq('is_active', true);
+      let myDept = null;
+      if (myId) {
+        const { data: myProf } = await supabase
+          .from('profiles')
+          .select('program, department')
+          .eq('id', myId)
+          .maybeSingle();
+        myDept = myProf?.program || myProf?.department || null;
+      }
+      const noteText = facultyNote ? `: ${facultyNote}` : '';
+      const recipients = (admins || []).filter(p => {
+        if (myId && p.id === myId) return false;
+        if (p.role === 'dean') return true;
+        if (!myDept) return true;
+        return (p.program || p.department) === myDept;
+      });
+      await Promise.all(recipients.map(p =>
+        insertNotification(p.id, 'faculty_no_show', `Faculty No-Show logged by ${facultyName}${noteText}.`, requestId)
+      ));
     } else if (newStatus === 'Completed' && studentId) {
       await insertNotification(studentId, 'completed', `Your consultation with ${facultyName} has been closed.`, requestId);
     } else if (newStatus === 'Cancelled') {
@@ -547,14 +583,9 @@ export const detectRoleFromEmail = (email) => {
 
 export const updateUserRole = async (userId, role) => {
   if (!['student', 'faculty', 'program_chair'].includes(role)) return false;
-  const { data, error } = await supabase
-    .from('profiles')
-    .update({ role, updated_at: new Date().toISOString() })
-    .eq('id', userId)
-    .select('id')
-    .single();
-  if (error) { logError('Error updating user role:', error); return false; }
-  return !!data;
+  const { data, error } = await supabase.rpc('admin_set_user_role', { p_user_id: userId, p_role: role });
+  if (error || !data) { logError('Error updating user role:', error || new Error('No rows updated')); return false; }
+  return true;
 };
 
 
@@ -774,7 +805,7 @@ export const submitRating = async (requestId, rating, notes = null) => {
   return (data || []).length > 0;
 };
 
-export const submitPCReport = async (requestId, pcRemarks, deanUserId, facultyName, facultyId) => {
+export const submitPCReport = async (requestId, pcRemarks, deanUserId, facultyName, _facultyId) => {
   const { data: saved, error } = await supabase.rpc('pc_submit_report', { p_request_id: requestId, p_remarks: pcRemarks });
   if (error || !saved) { logError('Error submitting PC report:', error || new Error('No rows updated')); return false; }
   if (deanUserId) {
@@ -906,8 +937,8 @@ export const computeNextSlot = (schedules) => {
 export const getAllFaculty = async () => {
   const { data, error } = await supabase
     .from('profiles')
-    .select('id, full_name, avatar_url, avatar_color, status, department, name_prefix, name_suffix, is_active, schedules(id, day, specific_date, start_time, end_time, schedule_type, max_slots)')
-    .eq('role', 'faculty')
+    .select('id, role, full_name, avatar_url, avatar_color, status, department, program, name_prefix, name_suffix, is_active, schedules(id, day, specific_date, start_time, end_time, schedule_type, max_slots)')
+    .in('role', ['faculty', 'program_chair', 'dean'])
     .neq('full_name', 'Admin')
     .eq('is_active', true)
     .order('full_name', { ascending: true });
@@ -917,8 +948,11 @@ export const getAllFaculty = async () => {
     return [];
   }
 
-  // Collect all schedule ids across all faculty so we can batch-count in one query
-  const allScheduleIds = (data || []).flatMap(f => (f.schedules || []).map(s => s.id));
+  // Option A: Dean & Program Chair appear only once they have at least one active consultation schedule
+  const visibleRows = (data || []).filter(f => f.role === 'faculty' || (f.schedules || []).length > 0);
+
+  // Collect all schedule ids across all visible faculty so we can batch-count in one query
+  const allScheduleIds = visibleRows.flatMap(f => (f.schedules || []).map(s => s.id));
 
   let fillMap = {};
   const dateFillMap = {};
@@ -939,7 +973,7 @@ export const getAllFaculty = async () => {
     }
   }
 
-  return (data || []).map(f => {
+  return visibleRows.map(f => {
     const prefix = f.name_prefix || '';
     const suffix = f.name_suffix || '';
     const base   = f.full_name   || 'Faculty Member';
@@ -955,6 +989,7 @@ export const getAllFaculty = async () => {
     const { nextSlot, hasBookableSlot } = computeNextSlot(schedulesWithFill);
     return {
       id: f.id,
+      role: f.role,
       name: displayName,
       fullName: base,
       namePrefix: prefix,
@@ -962,7 +997,7 @@ export const getAllFaculty = async () => {
       avatar: f.avatar_url || null,
       avatarColor: f.avatar_color || null,
       status: f.status || 'Available',
-      dept: f.department || 'Faculty',
+      dept: f.program || f.department || 'CCS',
       nextSlot,
       hasBookableSlot,
       schedules: schedulesWithFill,

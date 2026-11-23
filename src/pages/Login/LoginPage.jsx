@@ -479,6 +479,25 @@ const LoginPage = () => {
         <div className="lp-blob lp-blob-2" />
         <div className="lp-blob lp-blob-3" />
 
+        {/* Subtle layered wave background */}
+        <svg
+          viewBox="0 0 1440 320"
+          preserveAspectRatio="none"
+          aria-hidden="true"
+          style={{ position: 'fixed', bottom: 0, left: 0, width: '100%', height: '38vh', pointerEvents: 'none', zIndex: 0 }}
+        >
+          <path
+            fill="#1a2d5a"
+            fillOpacity="0.06"
+            d="M0,192L60,181.3C120,171,240,149,360,154.7C480,160,600,192,720,197.3C840,203,960,181,1080,160C1200,139,1320,117,1380,106.7L1440,96L1440,320L1380,320C1320,320,1200,320,1080,320C960,320,840,320,720,320C600,320,480,320,360,320C240,320,120,320,60,320L0,320Z"
+          />
+          <path
+            fill="#3b5998"
+            fillOpacity="0.05"
+            d="M0,256L80,240C160,224,320,192,480,197.3C640,203,800,245,960,250.7C1120,256,1280,224,1360,208L1440,192L1440,320L1360,320C1280,320,1120,320,960,320C800,320,640,320,480,320C320,320,160,320,80,320L0,320Z"
+          />
+        </svg>
+
         <div className={`lp-card${shake ? ' lp-shake' : ''}`}>
 
           {/* Brand */}
@@ -488,7 +507,7 @@ const LoginPage = () => {
               <span className="lp-logo-glint" aria-hidden="true" />
             </div>
             <h1 className="lp-title">Askademic</h1>
-            <p className="lp-sub">Askademic<br />Gordon College · Olongapo City</p>
+            <p className="lp-sub">Faculty Consultation System<br />Gordon College · Olongapo City</p>
           </div>
 
           {/* Role hint */}

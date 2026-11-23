@@ -117,7 +117,7 @@ const AppointmentDetailsModal = ({ app, refId, role = 'student', timeStr, onClos
           )}
 
           {app.facultyNote && (
-            <div style={{ background: '#f0f7ff', border: '1px solid #c7dff7', borderLeft: '3px solid #1a2d5a', borderRadius: 8, padding: '0.7rem 0.9rem', fontSize: '0.82rem', marginBottom: '0.8rem' }}>
+            <div style={{ background: '#f0fdf4', border: '1px solid #bbf7d0', borderLeft: '3px solid #16a34a', color: '#14532d', borderRadius: 8, padding: '0.7rem 0.9rem', fontSize: '0.82rem', marginBottom: '0.8rem' }}>
               <strong>Faculty Note:</strong> "{app.facultyNote}"
             </div>
           )}

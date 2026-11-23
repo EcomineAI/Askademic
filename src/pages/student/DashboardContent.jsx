@@ -10,22 +10,6 @@ import { formatTimeRange } from '../../utils/dateUtils';
 const DAYS_SHORT = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
 const DAYS_FULL  = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
-function getGreeting() {
-  const h = new Date().getHours();
-  if (h < 12) return 'Good Morning';
-  if (h < 17) return 'Good Afternoon';
-  return 'Good Evening';
-}
-
-function formatWelcomeName(name) {
-  if (!name) return 'User';
-  if (name.includes(',')) {
-    const [last, rest = ''] = name.split(', ');
-    return `${rest} ${last}`.trim();
-  }
-  return name.split(' ')[0] || name;
-}
-
 function todayDateStr() {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -53,7 +37,7 @@ function getStatusColor(status) {
   return { bg: '#78909c', text: '#fff' };
 }
 
-const DashboardContent = ({ onTabChange, realName }) => {
+const DashboardContent = ({ onTabChange }) => {
   const { user } = useAuth();
   const [requests, setRequests] = useState([]);
   const [facultyList, setFacultyList] = useState([]);
@@ -127,8 +111,6 @@ const DashboardContent = ({ onTabChange, realName }) => {
   const weekDays = getWeekDays();
   const apptsByDay = (dateStr) =>
     requests.filter(r => r.date === dateStr && ['Approved', 'Pending'].includes(r.status));
-
-  const today = new Date();
 
   return (
     <>

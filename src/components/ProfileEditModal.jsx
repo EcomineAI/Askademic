@@ -636,8 +636,16 @@ export default function ProfileEditModal({
   };
 
   const handleSave = async () => {
+    if (isFaculty && !fullName.trim()) {
+      toast.error('Display name is required.');
+      return;
+    }
     if (!isFaculty && (!firstName.trim() || !lastName.trim())) {
       toast.error('First name and Last name are required.');
+      return;
+    }
+    if (!isFaculty && (/\d/.test(firstName) || /\d/.test(lastName))) {
+      toast.error('Please enter your real name without numbers.');
       return;
     }
     setSaving(true);

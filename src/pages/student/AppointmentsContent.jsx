@@ -1,9 +1,8 @@
 import { statusLabel, canEvaluate } from '../../utils/constants';
 import React, { useState, useEffect } from 'react';
-import { useAutoAnimate } from '@formkit/auto-animate/react';
 import { User, Archive, ClipboardList, Calendar, Clock, MapPin, ChevronRight, Star, ClipboardCheck } from 'lucide-react';
 import { useAuth } from '../../hooks/useAuth';
-import { getStudentRequests, updateRequestDetails, updateRequestStatus, deleteRequest, getSchedulesForFaculty, rescheduleRequest, isDateBlocked, getBlockedDates, submitRating } from '../../supabase/api';
+import { getStudentRequests, updateRequestStatus, deleteRequest, getSchedulesForFaculty, rescheduleRequest, isDateBlocked, getBlockedDates, getDeanBlockedDates, submitRating } from '../../supabase/api';
 import { subscribeToRequests } from '../../supabase/realtime';
 import { optimistic, toast } from '../../supabase/ux';
 import { formatTimeRange, todayLocal } from '../../utils/dateUtils';
@@ -16,6 +15,16 @@ const CANCEL_REASONS = [
 ];
 
 const DAY_NAMES = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+
+const isSlotExpiredToday = (slot, dateStr) => {
+  if (!slot?.end_time || dateStr !== todayLocal()) return false;
+  const [eh, em] = String(slot.end_time).split(':').map(Number);
+  if (isNaN(eh)) return false;
+  const now = new Date();
+  const slotEnd = new Date(now);
+  slotEnd.setHours(eh, em || 0, 0, 0);
+  return now >= slotEnd;
+};
 
 const STATUS_BAR = {
   Approved:  '#00c853',
@@ -102,9 +111,12 @@ const STYLES = `
 }
 .ac-detail-info-row { display: flex; align-items: center; gap: 0.5rem; font-size: 0.83rem; color: #1f2937; font-weight: 500; }
 .ac-detail-note {
-  border-left: 3px solid #1a2d5a; background: #f0f6ff;
+  border-left: 3px solid #16a34a; background: #f0fdf4;
   border-radius: 0 8px 8px 0; padding: 0.65rem 0.9rem;
-  font-size: 0.81rem; margin-bottom: 0.8rem; color: #1f2937;
+  font-size: 0.81rem; margin-bottom: 0.8rem; color: #14532d;
+}
+.dashboard-fixed-wrapper.dark .ac-detail-note {
+  background: rgba(22, 163, 74, 0.15); border-left-color: #22c55e; color: #bbf7d0;
 }
 .ac-detail-decline {
   border-left: 3px solid #ef4444; background: #fee2e2;
@@ -231,7 +243,6 @@ const STYLES = `
 
 const AppointmentsContent = ({ initialFilter = 'All', onResetFilter, focusAppointmentId = null, onFocusHandled, autoOpenRating = false }) => {
   const { user } = useAuth();
-  const [listParent] = useAutoAnimate();
   const [activeFilter, setActiveFilter] = useState(initialFilter);
   useEffect(() => { setActiveFilter(initialFilter); }, [initialFilter]);
   const [requests, setRequests] = useState([]);
@@ -252,7 +263,12 @@ const AppointmentsContent = ({ initialFilter = 'All', onResetFilter, focusAppoin
   const [reschedSlotIdx, setReschedSlotIdx] = useState(null);
   const [reschedLoading, setReschedLoading] = useState(false);
   const [reschedBlockedDates, setReschedBlockedDates] = useState(new Set());
+  const [reschedDeanBlocked, setReschedDeanBlocked] = useState({});
   const [deleteModal, setDeleteModal] = useState(null);
+  const [historyRange, setHistoryRange] = useState('30d');
+  const [page, setPage] = useState(1);
+  const PAGE_SIZE = 15;
+  useEffect(() => { setPage(1); }, [activeFilter, historyRange]);
 
   useEffect(() => {
     if (!user) return;
@@ -291,21 +307,37 @@ const AppointmentsContent = ({ initialFilter = 'All', onResetFilter, focusAppoin
     return new Date(y, m - 1, d).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
   };
 
+  const cutoff30d = (() => {
+    const d = new Date();
+    d.setDate(d.getDate() - 30);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  })();
+
   const HISTORY_STATUSES = ['Completed','Declined','Cancelled','Expired'];
   const filteredData = requests.filter(app => {
     if (activeFilter === 'All') return true;
-    if (activeFilter === 'History') return HISTORY_STATUSES.includes(app.status);
+    if (activeFilter === 'History') {
+      if (!HISTORY_STATUSES.includes(app.status)) return false;
+      if (historyRange === '30d') {
+        const d = app.date || app.created_at?.slice(0, 10) || '';
+        return d >= cutoff30d;
+      }
+      return true;
+    }
     return app.status === activeFilter;
   });
+
+  const totalPages = Math.max(1, Math.ceil(filteredData.length / PAGE_SIZE));
+  const paginatedData = filteredData.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
 
   // Group by date proximity
   const todayStr = todayLocal();
 
   const groups = activeFilter === 'History'
-    ? [{ key: 'history', label: 'History', items: filteredData }].filter(g => g.items.length > 0)
+    ? [{ key: 'history', label: historyRange === '30d' ? 'History (Last 30 days)' : 'History (All time)', items: paginatedData }].filter(g => g.items.length > 0)
     : [
-        { key: 'upcoming', label: 'This Week & Upcoming', items: filteredData.filter(a => a.date >= todayStr) },
-        { key: 'past',     label: 'Past',                 items: filteredData.filter(a => a.date < todayStr) },
+        { key: 'upcoming', label: 'This Week & Upcoming', items: paginatedData.filter(a => a.date >= todayStr) },
+        { key: 'past',     label: 'Past',                 items: paginatedData.filter(a => a.date < todayStr) },
       ].filter(g => g.items.length > 0);
 
   const selectedApp = requests.find(r => r.id === selectedId) || null;
@@ -325,11 +357,16 @@ const AppointmentsContent = ({ initialFilter = 'All', onResetFilter, focusAppoin
 
   // ── Reschedule ──
   const openResched = async (app) => {
-    setReschedDateIdx(0); setReschedSlotIdx(null); setReschedBlockedDates(new Set());
+    setReschedDateIdx(0); setReschedSlotIdx(null); setReschedBlockedDates(new Set()); setReschedDeanBlocked({});
     setReschedLoading(true); setReschedModal({ app });
     const facultyId = app.faculty_id || app.avatarSeed;
-    const [schedules, blocks] = await Promise.all([getSchedulesForFaculty(facultyId), getBlockedDates(facultyId)]);
+    const [schedules, blocks, deanBlocks] = await Promise.all([
+      getSchedulesForFaculty(facultyId),
+      getBlockedDates(facultyId),
+      getDeanBlockedDates(),
+    ]);
     setReschedSchedules(schedules);
+    setReschedDeanBlocked(Object.fromEntries((deanBlocks || []).map(d => [d.date, d.reason || 'Institution closed'])));
     const today = new Date(); today.setHours(0,0,0,0);
     const dateStrings = Array.from({ length: 7 }, (_, i) => {
       const d = new Date(today); d.setDate(today.getDate() + i);
@@ -348,18 +385,29 @@ const AppointmentsContent = ({ initialFilter = 'All', onResetFilter, focusAppoin
       const daySlots = reschedSchedules.filter(s => s.schedule_type !== 'one-time' && s.day === dayName);
       const oneTime  = reschedSchedules.filter(s => s.schedule_type === 'one-time' && s.specific_date === dateStr);
       const allSlots = [...daySlots, ...oneTime];
-      const totalLeft = allSlots.reduce((sum, s) => sum + Math.max(0, s.max_slots - (s.filledByDate?.[dateStr] || 0)), 0);
-      const isBlocked = reschedBlockedDates.has(dateStr);
-      return { d, dayName, dateStr, allSlots, totalLeft, hasSlots: allSlots.length > 0, isToday: i === 0, isBlocked };
+      const totalLeft = allSlots.reduce((sum, s) => (
+        isSlotExpiredToday(s, dateStr) ? sum : sum + Math.max(0, s.max_slots - (s.filledByDate?.[dateStr] || 0))
+      ), 0);
+      const isDeanBlocked = !!reschedDeanBlocked[dateStr];
+      const isBlocked = reschedBlockedDates.has(dateStr) || isDeanBlocked;
+      return { d, dayName, dateStr, allSlots, totalLeft, hasSlots: allSlots.length > 0, isToday: i === 0, isBlocked, isDeanBlocked };
     });
   };
   const executeResched = async () => {
+    if (user?.isActive === false) {
+      toast.error('Your account has been deactivated. Please contact your program chair.');
+      return;
+    }
     const cells = buildReschedDates();
     const cell = cells[reschedDateIdx];
     const slot = cell.allSlots[reschedSlotIdx];
     if (!slot) { toast.error('Please select a time slot.'); return; }
     const { app } = reschedModal;
     const targetDate = cell.dateStr;
+    if (isSlotExpiredToday(slot, targetDate)) {
+      toast.error('This time slot has already ended.');
+      return;
+    }
     const block = await isDateBlocked(app.faculty_id || app.avatarSeed, targetDate);
     if (block) {
       toast.error(block.reason === 'Out of office'
@@ -465,7 +513,7 @@ const AppointmentsContent = ({ initialFilter = 'All', onResetFilter, focusAppoin
         {hasRated && (() => {
           let breakdown = null;
           if (app.feedbackNotes) {
-            try { breakdown = JSON.parse(app.feedbackNotes); } catch {}
+            try { breakdown = JSON.parse(app.feedbackNotes); } catch { /* ignore */ }
           }
           const criteriaKeys = [
             { key: 'preparedness',    label: 'Preparedness' },
@@ -508,7 +556,7 @@ const AppointmentsContent = ({ initialFilter = 'All', onResetFilter, focusAppoin
             </button>
           )}
           {['Completed','Cancelled','Declined','Expired'].includes(app.status) && (
-            <button className="ac-action-btn" onClick={() => setDeleteModal(app)} style={{ border: '1.5px solid #e5e8f0', background: '#fff', color: '#9ca3af', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.4rem' }}>
+            <button className="ac-action-btn" onClick={() => setDeleteModal(app)} style={{ border: '1.5px solid #cbd5e1', background: '#eef2f7', color: '#1e3a5f', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.4rem' }}>
               <Archive size={14} /> Archive Record
             </button>
           )}
@@ -531,6 +579,21 @@ const AppointmentsContent = ({ initialFilter = 'All', onResetFilter, focusAppoin
         ].map(({ key, label }) => (
           <button key={key} className={`ac-chip${activeFilter === key ? ' active' : ''}`} onClick={() => handleFilterClick(key)}>{label}</button>
         ))}
+        {activeFilter === 'History' && (
+          <div style={{ display: 'flex', gap: '0.35rem', marginLeft: 'auto', alignItems: 'center' }}>
+            {[['30d', 'Last 30 days'], ['all', 'All time']].map(([val, lbl]) => (
+              <button
+                key={val}
+                type="button"
+                className={`ac-chip${historyRange === val ? ' active' : ''}`}
+                onClick={() => setHistoryRange(val)}
+                style={{ fontSize: '0.72rem', padding: '0.28rem 0.7rem' }}
+              >
+                {lbl}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
 
       {/* Split layout */}
@@ -565,7 +628,7 @@ const AppointmentsContent = ({ initialFilter = 'All', onResetFilter, focusAppoin
               <div key={group.key}>
                 <div className="ac-group-label">{group.label}</div>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginBottom: '0.5rem' }}>
-                  {group.items.map((app, idx) => {
+                  {group.items.map((app) => {
                     const bar = STATUS_BAR[app.status] || '#78909c';
                     const bdg = STATUS_BADGE[app.status] || STATUS_BADGE.Cancelled;
                     const isSelected = selectedId === app.id;
@@ -611,6 +674,23 @@ const AppointmentsContent = ({ initialFilter = 'All', onResetFilter, focusAppoin
                 </div>
               </div>
             ))
+          )}
+          {!loading && filteredData.length > PAGE_SIZE && (
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0.6rem 0.25rem', marginTop: '0.35rem' }}>
+              <span style={{ fontSize: '0.76rem', color: 'var(--text-muted, #6b7280)', fontWeight: 600 }}>
+                Page {page} of {totalPages} ({filteredData.length} records)
+              </span>
+              <div style={{ display: 'flex', gap: '0.4rem' }}>
+                <button type="button" disabled={page <= 1} onClick={() => setPage(p => Math.max(1, p - 1))}
+                  style={{ padding: '0.32rem 0.7rem', borderRadius: 7, border: '1.5px solid #cbd5e1', background: '#fff', color: '#1a2d5a', fontSize: '0.74rem', fontWeight: 700, cursor: page <= 1 ? 'not-allowed' : 'pointer', opacity: page <= 1 ? 0.45 : 1, fontFamily: 'inherit' }}>
+                  Previous
+                </button>
+                <button type="button" disabled={page >= totalPages} onClick={() => setPage(p => Math.min(totalPages, p + 1))}
+                  style={{ padding: '0.32rem 0.7rem', borderRadius: 7, border: '1.5px solid #cbd5e1', background: '#fff', color: '#1a2d5a', fontSize: '0.74rem', fontWeight: 700, cursor: page >= totalPages ? 'not-allowed' : 'pointer', opacity: page >= totalPages ? 0.45 : 1, fontFamily: 'inherit' }}>
+                  Next
+                </button>
+              </div>
+            </div>
           )}
         </div>
 
@@ -777,7 +857,7 @@ const AppointmentsContent = ({ initialFilter = 'All', onResetFilter, focusAppoin
                     <div className="rs-date-strip">
                       {dateCells.map((cell, i) => {
                         const unavailable = !cell.hasSlots || cell.isBlocked;
-                        const sub = cell.isBlocked ? 'Blocked' : !cell.hasSlots ? 'No Hours' : cell.totalLeft === 0 ? 'Full' : `${cell.totalLeft} Left`;
+                        const sub = cell.isDeanBlocked ? 'Closed' : cell.isBlocked ? 'Blocked' : !cell.hasSlots ? 'No Hours' : cell.totalLeft === 0 ? 'Full' : `${cell.totalLeft} Left`;
                         return (
                           <button key={i} className={`rs-date-cell${i === reschedDateIdx ? ' sel' : ''}${unavailable ? ' nohours' : ''}`}
                             onClick={() => { if (!unavailable) { setReschedDateIdx(i); setReschedSlotIdx(null); } }}>
@@ -794,11 +874,13 @@ const AppointmentsContent = ({ initialFilter = 'All', onResetFilter, focusAppoin
                         <div className="rs-chips">
                           {selectedCell.allSlots.map((slot, i) => {
                             const isFull = (slot.filledByDate?.[selectedCell.dateStr] || 0) >= slot.max_slots;
+                            const isExpired = isSlotExpiredToday(slot, selectedCell.dateStr);
+                            const isSlotDisabled = isFull || isExpired;
                             return (
                               <button key={i} type="button" className={`rs-chip${reschedSlotIdx === i ? ' sel' : ''}`}
-                                disabled={isFull} title={isFull ? 'Fully booked' : undefined} onClick={() => !isFull && setReschedSlotIdx(i)}>
+                                disabled={isSlotDisabled} title={isExpired ? 'Time slot has ended' : isFull ? 'Fully booked' : undefined} onClick={() => !isSlotDisabled && setReschedSlotIdx(i)}>
                                 <span style={{ fontSize: '0.8rem', fontWeight: 700, color: '#1f2937' }}>{formatTimeRange(slot.start_time, slot.end_time)}</span>
-                                {slot.room && <span style={{ fontSize: '0.67rem', color: '#9ca3af' }}>Rm. {slot.room}</span>}
+                                {isExpired ? <span style={{ fontSize: '0.67rem', color: '#9ca3af' }}>Ended</span> : slot.room && <span style={{ fontSize: '0.67rem', color: '#9ca3af' }}>Rm. {slot.room}</span>}
                               </button>
                             );
                           })}
