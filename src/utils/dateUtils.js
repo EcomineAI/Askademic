@@ -194,6 +194,17 @@ export const todayLocal = () => {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 };
 
+export const enumerateDateRange = (fromStr, toStr) => {
+  const [fy, fm, fd] = fromStr.split('-').map(Number);
+  const [ty, tm, td] = toStr.split('-').map(Number);
+  const end = Date.UTC(ty, tm - 1, td);
+  const dates = [];
+  for (let t = Date.UTC(fy, fm - 1, fd); t <= end; t += 86400000) {
+    dates.push(new Date(t).toISOString().slice(0, 10));
+  }
+  return dates;
+};
+
 export const formatSlotLabel = (dateStr, startTime, endTime) => {
   let datePart = '';
   if (dateStr) {

@@ -311,16 +311,32 @@ const facultyDashStyles = `
 
 /* ── Main area ── */
 .fac-main-area {
+  position: relative;
+  isolation: isolate;
   flex: 1;
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  background: var(--main-bg, #f0f2f8);
+  background: transparent;
   padding-left: 68px;
   min-height: 0;
 }
+.fac-main-area::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background-image: linear-gradient(rgba(255,255,255,0.72), rgba(255,255,255,0.72)), url('/BG.jpg');
+  background-size: cover;
+  background-position: center;
+  filter: blur(8px);
+  transform: scale(1.04);
+  z-index: -1;
+  pointer-events: none;
+}
 
 .fac-topbar {
+  position: relative;
+  z-index: 20;
   height: auto;
   display: flex;
   align-items: center;
@@ -364,26 +380,12 @@ const facultyDashStyles = `
 .fac-profile-role { font-size: 0.82rem; color: var(--text-muted); margin: 0; }
 
 .faculty-main-content {
-  position: relative;
-  isolation: isolate;
   flex: 1;
   min-height: 0;
   overflow-y: auto;
   padding: 1.6rem 2rem;
   scrollbar-width: none;
   -ms-overflow-style: none;
-}
-.faculty-main-content::before {
-  content: '';
-  position: fixed;
-  inset: 0;
-  background-image: linear-gradient(rgba(255,255,255,0.72), rgba(255,255,255,0.72)), url('/BG.jpg');
-  background-size: cover;
-  background-position: center;
-  filter: blur(8px);
-  transform: scale(1.04);
-  z-index: -1;
-  pointer-events: none;
 }
 
 .fac-mode-switch {
@@ -768,6 +770,8 @@ const facultyDashStyles = `
 
 /* ── Mobile topbar + drawer ── */
 .fac-mobile-topbar {
+  position: relative;
+  z-index: 20;
   display: none;
   align-items: center;
   justify-content: space-between;

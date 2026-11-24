@@ -2,6 +2,8 @@ import { statusLabel } from '../../../utils/constants';
 import React from 'react';
 import { Calendar, Clock, MapPin } from 'lucide-react';
 import { formatDate } from '../../../utils/dateUtils';
+import { canExportToCalendar, buildGoogleCalendarUrl } from '../../../utils/calendarExport';
+import GoogleCalendarButton from '../../../components/GoogleCalendarButton';
 
 // Shared "View Details" modal used by both student and faculty sides.
 // Edit here → both sides reflect the change.
@@ -131,6 +133,12 @@ const AppointmentDetailsModal = ({ app, refId, role = 'student', timeStr, onClos
           {app.status === 'Cancelled' && app.cancelReason && (
             <div style={{ background: '#f3f4f6', border: '1px solid #d1d5db', borderLeft: '3px solid #6b7280', borderRadius: 8, padding: '0.7rem 0.9rem', fontSize: '0.82rem', marginBottom: '0.8rem', color: '#4b5563' }}>
               <strong>Cancel Reason:</strong> "{app.cancelReason}"
+            </div>
+          )}
+
+          {canExportToCalendar(app) && (
+            <div style={{ display: 'flex', gap: '0.5rem', marginBottom: '0.8rem' }}>
+              <GoogleCalendarButton href={buildGoogleCalendarUrl(app, role)} label="Add to Calendar" fullWidth />
             </div>
           )}
 

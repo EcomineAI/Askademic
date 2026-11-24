@@ -6,6 +6,8 @@ import { getStudentRequests, updateRequestStatus, deleteRequest, getSchedulesFor
 import { subscribeToRequests } from '../../supabase/realtime';
 import { optimistic, toast } from '../../supabase/ux';
 import { formatTimeRange, todayLocal } from '../../utils/dateUtils';
+import { canExportToCalendar, buildGoogleCalendarUrl } from '../../utils/calendarExport';
+import GoogleCalendarButton from '../../components/GoogleCalendarButton';
 
 const CANCEL_REASONS = [
   'Schedule conflict',
@@ -548,6 +550,15 @@ const AppointmentsContent = ({ initialFilter = 'All', onResetFilter, focusAppoin
         })()}
         <p className="ac-detail-hint">{canResched && canCancel ? 'You can reschedule or cancel pending requests. Approved appointments can only be cancelled.' : isCompleted && isNoShowStudent ? 'You were marked as a no-show for this session. Evaluation is not available.' : isCompleted && hasRated ? 'Session closed. Your evaluation has been submitted.' : isCompleted && app.completionStatus === 'no_show_faculty' ? 'The faculty was marked absent for this session. You can still evaluate it below.' : isCompleted && evaluable ? 'Session closed. Submit your faculty evaluation below.' : isCompleted && app.completionStatus === 'rescheduled' ? 'A follow-up consultation was scheduled. Evaluation is not available for this session.' : isCompleted ? 'This session was closed without an outcome, so evaluation is not available.' : canCancel ? 'You can cancel this appointment at any time before it starts.' : ['Pending','Approved'].includes(app.status) ? 'This appointment date has passed, so it can no longer be cancelled.' : ''}</p>
         <div className="ac-detail-actions">
+          {canExportToCalendar(app) && (
+            <div style={{ display: 'flex', gap: '0.5rem' }}>
+              <GoogleCalendarButton
+                href={buildGoogleCalendarUrl(app, 'student')}
+                label={app.status === 'Completed' && app.completionStatus === 'rescheduled' ? 'Add Follow-up to Calendar' : 'Add to Calendar'}
+                fullWidth
+              />
+            </div>
+          )}
           {canCancel && <button className="ac-action-btn" onClick={() => openCancel(app)} style={{ border: '1.5px solid #fca5a5', background: '#fff5f5', color: '#ef4444' }}>Cancel Request</button>}
           {canResched && <button className="ac-action-btn" onClick={() => openResched(app)} style={{ border: 'none', background: '#1a2d5a', color: '#fff' }}>Reschedule</button>}
           {(evaluable || hasRated) && (

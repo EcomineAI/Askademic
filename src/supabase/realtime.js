@@ -73,6 +73,30 @@ export const subscribeToRequests = (userId, role, callback, fetchFn) => {
 };
 
 /**
+ * Subscribe to every request change across the institution (Dean / Program Chair views).
+ * @param {Function} fetchFn - Async fn that re-fetches the full institution request list
+ * @param {Function} callback - Called with the updated request list
+ * @returns {Function} unsubscribe function
+ */
+export const subscribeToAllRequests = (fetchFn, callback, userId = 'anon') => {
+  const channel = supabase
+    .channel(`all-requests-${userId}`)
+    .on(
+      'postgres_changes',
+      { event: '*', schema: 'public', table: 'requests' },
+      async () => {
+        const data = await fetchFn();
+        callback(data);
+      }
+    )
+    .subscribe();
+
+  return () => {
+    if (channel) supabase.removeChannel(channel);
+  };
+};
+
+/**
  * Subscribe to any schedule change across all faculty.
  * Used by the student Faculty Directory and Dashboard so slot availability
  * updates live when faculty add, remove, or modify schedules.
@@ -248,5 +272,3 @@ export const subscribeToSlotFills = (facultyId, fetchFn, callback) => {
     if (channel) supabase.removeChannel(channel);
   };
 };
-
-

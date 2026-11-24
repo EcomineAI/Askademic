@@ -1,10 +1,18 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { RefreshCw, Users, GraduationCap, CalendarClock, CheckCircle, XCircle, Clock, X, BarChart2, Download, Search, ListFilter, Star, Flag, MessageSquare, Send, ChevronDown, ChevronUp, UserCog } from 'lucide-react';
+import { RefreshCw, Users, GraduationCap, CalendarClock, CheckCircle, XCircle, Clock, X, BarChart2, Download, Search, ListFilter, Star, Flag, MessageSquare, Send, ChevronDown, ChevronUp, UserCog, ChevronRight, SearchX, LayoutDashboard, AlertCircle, Layers } from 'lucide-react';
 import { getAllProfiles, getAllRequestsAdmin, submitPCReport, submitDeanIntervention, toggleUserActive, updateUserRole } from '../../supabase/api';
 import { toast } from '../../supabase/ux';
 import { useAuth } from '../../hooks/useAuth';
-import { getInitials, fmt12 } from '../../utils/dateUtils';
-import { ALL_ROLES, statusLabel } from '../../utils/constants';
+import { getInitials, fmt12, formatTime, formatRelativeTime } from '../../utils/dateUtils';
+import { ALL_ROLES, DEPARTMENTS, statusLabel } from '../../utils/constants';
+
+const PROGRAM_SCOPES = ['All', ...DEPARTMENTS];
+const DEPT_NAMES = {
+  All: 'All programs',
+  CCS: 'CCS - College of Computer Studies',
+  IT:  'IT - Information Technology',
+  EMC: 'EMC - Entertainment and Multimedia Computing',
+};
 
 const REQ_STATUS_STYLE = {
   Pending:   { bg: '#fef3c7', color: '#7c5200',  border: '#d97706' },
@@ -25,10 +33,21 @@ const STATUS_COLORS = {
 };
 
 const STATUS_DOT_COLOR = {
-  Available:   '#22c55e',
-  Busy:        '#ff1744',
-  Unavailable: '#ef4444',
+  Available:   '#16a34a',
+  Busy:        '#dc2626',
+  Unavailable: '#b91c1c',
 };
+
+const PIPE_TONE = {
+  Pending:   'var(--adm-pending)',
+  Approved:  'var(--adm-approved)',
+  Completed: 'var(--adm-completed)',
+  Declined:  'var(--adm-declined)',
+  Cancelled: 'var(--adm-cancelled)',
+  Expired:   'var(--adm-expired)',
+};
+
+const KPI_STATUSES = ['Pending', 'Approved', 'Completed', 'Declined', 'Cancelled'];
 
 const AVATAR_COLORS = ['#5bc8c8','#2e4a87','#7c3aed','#0891b2','#0d9488','#6366f1'];
 const nameToColor = (name = '') => AVATAR_COLORS[(name.charCodeAt(0) || 0) % AVATAR_COLORS.length];
@@ -36,10 +55,10 @@ const nameToColor = (name = '') => AVATAR_COLORS[(name.charCodeAt(0) || 0) % AVA
 const ROLE_BADGE = {
   faculty:       { cls: 'faculty',       label: 'Faculty' },
   student:       { cls: 'student',       label: 'Student' },
-  program_chair: { cls: 'program-chair', label: 'Prog. Chair' },
+  program_chair: { cls: 'program-chair', label: 'Program chair' },
   dean:          { cls: 'dean',          label: 'Dean' },
 };
-const roleBadge = (role) => ROLE_BADGE[role] || { cls: 'no-role', label: 'No Role' };
+const roleBadge = (role) => ROLE_BADGE[role] || { cls: 'no-role', label: 'No role' };
 const REASSIGNABLE_ROLES = ['student', 'faculty', 'program_chair'];
 const fmtDate = (d) => d ? new Date(d).toLocaleDateString('en-PH', { month: 'short', day: 'numeric', year: 'numeric' }) : '—';
 
@@ -171,101 +190,272 @@ const exportCSV = (requests, profiles) => {
 // ─────────────────────────────────────────────────────────────────────────────
 
 const adminStyles = `
-.admin-container { animation: fadeIn 0.4s ease; max-width: 1200px; }
-@keyframes fadeIn { from { opacity:0; transform:translateY(6px); } to { opacity:1; transform:translateY(0); } }
+.admin-container {
+  --adm-primary: var(--sidebar-bg, #1E3A5F);
+  --adm-primary-ink: var(--text-primary, #1E3A5F);
+  --adm-dean-bg: var(--sidebar-bg, #1E3A5F);
+  --adm-accent: var(--accent, #2563EB);
+  --adm-accent-line: color-mix(in srgb, var(--adm-accent) 45%, transparent);
+  --adm-accent-wash: var(--accent-light, #EFF6FF);
+  --adm-ring: var(--accent, #2563EB);
+  --adm-card: #FFFFFF;
+  --adm-head: #EEF3FA;
+  --adm-surface: #E9EEF5;
+  --adm-hover: #F1F5F9;
+  --adm-avatar: #DCE6F2;
+  --adm-border: #CBD5E1;
+  --adm-border-soft: #E2E8F0;
+  --adm-ink: #1E293B;
+  --adm-muted: #475569;
+  --adm-pending: #D97706;
+  --adm-pending-ink: #B45309;
+  --adm-pending-wash: #FFFBEB;
+  --adm-approved: #2563EB;
+  --adm-approved-ink: #1D4ED8;
+  --adm-completed: #16A34A;
+  --adm-completed-ink: #15803D;
+  --adm-declined: #DC2626;
+  --adm-declined-ink: #B91C1C;
+  --adm-declined-wash: #FEF2F2;
+  --adm-cancelled: #64748B;
+  --adm-expired: #94A3B8;
+  --adm-shadow: 0 1px 2px rgba(15,23,42,0.06);
+  --adm-ease: cubic-bezier(0.2, 0, 0, 1);
+  max-width: 1440px;
+  color: var(--adm-ink);
+  animation: adminEnter 180ms var(--adm-ease);
+}
+.dark .admin-container {
+  --adm-primary: var(--sidebar-bg, #1E3A5F);
+  --adm-primary-ink: #7BA4E0;
+  --adm-dean-bg: #33598F;
+  --adm-accent: #60A5FA;
+  --adm-accent-line: rgba(96,165,250,0.5);
+  --adm-accent-wash: rgba(96,165,250,0.12);
+  --adm-ring: #60A5FA;
+  --adm-card: #1B2336;
+  --adm-head: #212C44;
+  --adm-surface: #232D42;
+  --adm-hover: rgba(255,255,255,0.05);
+  --adm-avatar: rgba(123,164,224,0.16);
+  --adm-border: rgba(255,255,255,0.1);
+  --adm-border-soft: rgba(255,255,255,0.07);
+  --adm-ink: #F8FAFC;
+  --adm-muted: #94A3B8;
+  --adm-pending: #F59E0B;
+  --adm-pending-ink: #FBBF24;
+  --adm-pending-wash: rgba(245,158,11,0.1);
+  --adm-approved: #3B82F6;
+  --adm-approved-ink: #93C5FD;
+  --adm-completed: #22C55E;
+  --adm-completed-ink: #4ADE80;
+  --adm-declined: #EF4444;
+  --adm-declined-ink: #F87171;
+  --adm-declined-wash: rgba(239,68,68,0.12);
+  --adm-cancelled: #94A3B8;
+  --adm-expired: #64748B;
+  --adm-shadow: 0 0 0 transparent;
+}
+@keyframes adminEnter { from { opacity: 0; } to { opacity: 1; } }
+.admin-container :is(button, input, select, [tabindex]):focus-visible { outline: 2px solid var(--adm-ring); outline-offset: 2px; }
+.admin-sr { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
 
 .admin-header {
-  display: flex; justify-content: space-between; align-items: center;
-  background: var(--bg-secondary); border: 1px solid var(--border-color);
-  border-radius: 16px; padding: 1.5rem 1.8rem; margin-bottom: 1.5rem;
-  box-shadow: var(--shadow);
+  display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px 16px;
+  padding: 14px 16px; margin-bottom: 4px; border-radius: 12px;
+  background: var(--adm-primary); color: #FFFFFF;
+  border: 1px solid transparent;
 }
-.admin-header h2 { font-size: 1.8rem; font-weight: 700; color: var(--text-primary); margin: 0; letter-spacing: -0.5px; }
-.admin-header p  { color: var(--text-muted); font-size: 0.9rem; margin: 0.2rem 0 0; }
-.admin-header-right { display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; }
+.dark .admin-header { border-color: rgba(255,255,255,0.1); }
+.admin-header :is(button, input, select):focus-visible { outline-color: #93C5FD; }
+.admin-header-main { min-width: 0; }
+.admin-header h2 { font-size: 20px; font-weight: 600; color: #FFFFFF; margin: 0; letter-spacing: 0; line-height: 28px; }
+.admin-header p  { color: rgba(255,255,255,0.8); font-size: 13px; line-height: 18px; margin: 2px 0 0; }
+.admin-header-right { display: flex; align-items: center; gap: 8px 12px; flex-wrap: wrap; }
 
-.admin-tab-bar {
-  display: flex; gap: 0.35rem; margin-bottom: 1.4rem;
-  background: var(--bg-primary, #f0f2f8); border: 1px solid var(--border-color);
-  border-radius: 11px; padding: 4px; width: fit-content;
+.admin-scope {
+  display: inline-flex; gap: 2px; padding: 3px;
+  background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.18); border-radius: 8px;
 }
-.admin-tab {
-  padding: 0.38rem 1.1rem; border-radius: 8px; border: none;
-  background: transparent; color: var(--text-muted);
-  font-size: 0.82rem; font-weight: 700; cursor: pointer; font-family: inherit;
-  transition: all 0.15s; white-space: nowrap;
+.admin-scope-btn {
+  min-width: 44px; min-height: 30px; padding: 0 12px; border: none; border-radius: 6px;
+  background: transparent; color: rgba(255,255,255,0.85); font-family: inherit;
+  font-size: 13px; font-weight: 500; cursor: pointer;
+  transition: background-color 150ms var(--adm-ease), color 150ms var(--adm-ease);
 }
-.admin-tab:hover { color: var(--text-primary); }
-.admin-tab.active { background: #1a2d5a; color: #fff; }
+.admin-scope-btn:hover { background: rgba(255,255,255,0.12); color: #FFFFFF; }
+.admin-scope-btn[aria-pressed="true"] { background: #FFFFFF; color: #1E3A5F; font-weight: 600; }
+
+.admin-refresh-wrap { display: flex; align-items: center; gap: 12px; }
+.admin-updated { font-size: 12px; line-height: 16px; color: rgba(255,255,255,0.78); white-space: nowrap; font-variant-numeric: tabular-nums; }
 
 .admin-refresh-btn, .admin-export-btn {
-  display: flex; align-items: center; gap: 0.5rem;
-  padding: 0.5rem 1rem; border: none; border-radius: 8px;
-  font-weight: 700; font-size: 0.85rem; cursor: pointer; transition: all 0.2s;
+  display: flex; align-items: center; gap: 8px; min-height: 36px;
+  padding: 0 14px; border-radius: 8px; font-family: inherit;
+  font-weight: 500; font-size: 13px; cursor: pointer;
+  background: var(--adm-card); color: var(--adm-ink); border: 1px solid var(--adm-border);
+  transition: background-color 150ms var(--adm-ease), border-color 150ms var(--adm-ease), color 150ms var(--adm-ease), opacity 150ms var(--adm-ease);
 }
-.admin-refresh-btn { background: var(--accent-orange, #2e4a87); color: white; }
-.admin-refresh-btn:hover { opacity: 0.88; transform: translateY(-1px); }
-.admin-refresh-btn:disabled { opacity: 0.5; cursor: not-allowed; }
-.admin-export-btn { background: var(--bg-primary); color: var(--text-secondary); border: 1.5px solid var(--border-color); }
-.admin-export-btn:hover { border-color: #1a2d5a; color: #1a2d5a; }
+.admin-refresh-btn svg, .admin-export-btn svg { color: currentColor; }
+.admin-refresh-btn:hover, .admin-export-btn:hover { background: var(--adm-hover); border-color: var(--adm-accent-line); }
+.admin-header .admin-refresh-btn, .admin-header .admin-export-btn {
+  background: rgba(255,255,255,0.1); color: #FFFFFF; border-color: rgba(255,255,255,0.28);
+}
+.admin-header .admin-refresh-btn:hover, .admin-header .admin-export-btn:hover { background: rgba(255,255,255,0.18); border-color: rgba(255,255,255,0.5); }
+.admin-refresh-btn:disabled { opacity: 0.6; cursor: not-allowed; }
 
-.admin-metrics {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 0.85rem;
-  margin-bottom: 1.5rem;
+.admin-tab-bar {
+  display: flex; gap: 4px; margin: 0 0 12px; padding: 0 4px;
+  border-bottom: 1px solid var(--adm-border);
+  overflow-x: auto; scrollbar-width: none;
 }
-@media (max-width: 960px) { .admin-metrics { grid-template-columns: repeat(4, 1fr); } }
-@media (max-width: 700px) { .admin-metrics { grid-template-columns: repeat(2, 1fr); } }
-@media (max-width: 420px) { .admin-metrics { grid-template-columns: repeat(2, 1fr); gap: 0.6rem; } }
+.admin-tab-bar::-webkit-scrollbar { display: none; }
+.admin-tab {
+  position: relative; display: inline-flex; align-items: center; gap: 8px; flex-shrink: 0;
+  min-height: 40px; padding: 0 12px; border: none; border-radius: 8px 8px 0 0;
+  background: transparent; color: var(--adm-muted);
+  font-size: 14px; font-weight: 500; cursor: pointer; font-family: inherit;
+  transition: color 150ms var(--adm-ease), background-color 150ms var(--adm-ease); white-space: nowrap;
+}
+.admin-tab::after {
+  content: ''; position: absolute; left: 8px; right: 8px; bottom: -1px; height: 3px; border-radius: 3px 3px 0 0;
+  background: transparent; transition: background-color 150ms var(--adm-ease);
+}
+.admin-tab svg { color: currentColor; }
+.admin-tab:hover { color: var(--adm-ink); background: var(--adm-hover); }
+.admin-tab.active { color: var(--adm-primary-ink); font-weight: 600; }
+.admin-tab.active::after { background: var(--adm-accent); }
+.admin-tab-count {
+  display: inline-flex; align-items: center; justify-content: center; min-width: 20px; height: 20px; padding: 0 6px; box-sizing: border-box;
+  border-radius: 10px; background: var(--adm-declined-wash); color: var(--adm-declined-ink);
+  font-size: 12px; font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums;
+}
 
-.admin-metric-card {
-  background: var(--bg-secondary);
-  border: 1.5px solid var(--border-color);
-  border-radius: 14px;
-  padding: 1rem 1.1rem 1rem;
-  display: flex;
-  flex-direction: column;
-  gap: 0.65rem;
-  box-shadow: 0 1px 3px rgba(0,0,0,0.06);
-  position: relative;
-  overflow: hidden;
+.admin-skel {
+  display: inline-block; width: 2.4ch; height: 0.85em; border-radius: 4px; vertical-align: middle;
+  background: linear-gradient(90deg, var(--adm-surface) 0%, var(--adm-hover) 50%, var(--adm-surface) 100%);
+  background-size: 200% 100%; animation: adminShimmer 1.3s ease-in-out infinite;
 }
-.admin-metric-card::after {
-  content: '';
-  position: absolute;
-  top: 0; left: 0; right: 0;
-  height: 3px;
-  background: var(--active-color, transparent);
-  opacity: 0;
-  transition: opacity 0.15s;
-  border-radius: 14px 14px 0 0;
-}
-.admin-metric-card-top { display: flex; align-items: center; justify-content: space-between; }
-.admin-metric-icon {
-  width: 36px; height: 36px; border-radius: 9px;
-  display: flex; align-items: center; justify-content: center; flex-shrink: 0;
-}
-.admin-metric-value { font-size: 2rem; font-weight: 800; color: var(--text-primary); line-height: 1; letter-spacing: -1px; }
-.admin-metric-label { font-size: 0.72rem; font-weight: 600; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.05em; }
+@keyframes adminShimmer { from { background-position: 100% 0; } to { background-position: -100% 0; } }
+.dark .admin-skel { background: linear-gradient(90deg, rgba(255,255,255,0.06) 0%, rgba(255,255,255,0.14) 50%, rgba(255,255,255,0.06) 100%); background-size: 200% 100%; }
 
-.admin-metric-card.clickable {
-  cursor: pointer;
-  transition: transform 0.14s ease, box-shadow 0.14s ease, border-color 0.14s ease;
-  user-select: none;
+@keyframes admin-spin { to { transform: rotate(360deg); } }
+.spin { animation: admin-spin 0.8s linear infinite; }
+
+.admin-overview { container-type: inline-size; display: flex; flex-direction: column; gap: 12px; padding-bottom: 16px; }
+
+.admin-kpis { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 12px; }
+.admin-kpi {
+  --tone: var(--adm-cancelled);
+  grid-column: span 2; position: relative; min-width: 0;
+  display: flex; flex-direction: column; align-items: flex-start; gap: 4px;
+  padding: 12px 16px; text-align: left; cursor: pointer; font-family: inherit;
+  background: var(--adm-card); color: var(--adm-ink);
+  border: 1px solid var(--adm-border); border-radius: 10px; box-shadow: var(--adm-shadow);
+  transition: background-color 150ms var(--adm-ease), border-color 150ms var(--adm-ease), box-shadow 150ms var(--adm-ease);
 }
-.admin-metric-card.clickable:hover {
-  transform: translateY(-3px);
-  box-shadow: 0 8px 24px rgba(0,0,0,0.1);
-  border-color: color-mix(in srgb, var(--active-color, #6366f1) 40%, var(--border-color));
+.admin-kpi:hover { border-color: var(--adm-accent-line); background: var(--adm-hover); }
+.admin-kpi[aria-pressed="true"] { border-color: var(--adm-accent); background: var(--adm-accent-wash); box-shadow: 0 0 0 1px var(--adm-accent); }
+.admin-kpi.is-hero { grid-column: span 4; background: var(--adm-pending-wash); }
+.admin-kpi.is-hero:hover { background: var(--adm-pending-wash); }
+.admin-kpi.is-hero[aria-pressed="true"] { background: var(--adm-accent-wash); }
+.admin-kpi.tone-pending   { --tone: var(--adm-pending); }
+.admin-kpi.tone-approved  { --tone: var(--adm-approved); }
+.admin-kpi.tone-completed { --tone: var(--adm-completed); }
+.admin-kpi.tone-declined  { --tone: var(--adm-declined); }
+.admin-kpi.tone-cancelled { --tone: var(--adm-cancelled); }
+.admin-kpi-label { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; line-height: 18px; font-weight: 500; color: var(--adm-muted); }
+.admin-kpi-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--tone); flex-shrink: 0; }
+.admin-kpi-value { font-size: 24px; line-height: 32px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--adm-ink); }
+.admin-kpi.is-hero .admin-kpi-value { font-size: 32px; line-height: 36px; color: var(--adm-pending-ink); }
+.admin-kpi-sub { font-size: 12px; line-height: 16px; color: var(--adm-muted); font-variant-numeric: tabular-nums; }
+@container (max-width: 900px) {
+  .admin-kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .admin-kpi { grid-column: span 1; }
+  .admin-kpi.is-hero { grid-column: span 4; }
 }
-.admin-metric-card.clickable:hover::after { opacity: 0.5; }
-.admin-metric-card.clickable.active {
-  border-color: var(--active-color, #6366f1);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--active-color, #6366f1) 18%, transparent), 0 4px 16px rgba(0,0,0,0.08);
-  transform: translateY(-2px);
+@container (max-width: 520px) {
+  .admin-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .admin-kpi.is-hero { grid-column: span 2; }
 }
-.admin-metric-card.clickable.active::after { opacity: 1; }
+
+.admin-ov-row { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: 12px; align-items: stretch; }
+@container (max-width: 760px) { .admin-ov-row { grid-template-columns: minmax(0, 1fr); } }
+
+.admin-card {
+  background: var(--adm-card); border: 1px solid var(--adm-border); border-radius: 12px;
+  box-shadow: var(--adm-shadow); min-width: 0;
+  display: flex; flex-direction: column;
+}
+.admin-card-head {
+  display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 12px;
+  min-height: 44px; padding: 8px 16px; box-sizing: border-box;
+  background: var(--adm-head); border-bottom: 1px solid var(--adm-border-soft); border-radius: 11px 11px 0 0;
+}
+.admin-card-title { margin: 0; display: inline-flex; align-items: center; gap: 8px; font-size: 15px; line-height: 20px; font-weight: 600; letter-spacing: 0; color: var(--adm-primary-ink); }
+.admin-card-title svg { color: currentColor; flex-shrink: 0; }
+.admin-card-note { font-size: 12px; line-height: 16px; font-weight: 400; color: var(--adm-muted); font-variant-numeric: tabular-nums; }
+.admin-card-body { padding: 8px; flex: 1; display: flex; flex-direction: column; min-width: 0; }
+
+.admin-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; background: var(--adm-cancelled); }
+.admin-dot.is-pending { background: var(--adm-pending); }
+.admin-dot.is-neg { background: var(--adm-declined); }
+.admin-dot.is-pos { background: var(--adm-completed); }
+.admin-attn-status { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; line-height: 18px; font-weight: 500; color: var(--adm-muted); }
+
+.admin-list { display: flex; flex-direction: column; flex: 1; gap: 2px; }
+.admin-row {
+  flex: 1; width: 100%; display: grid; grid-template-columns: minmax(0, 1fr) auto 16px; align-items: center; gap: 12px;
+  min-height: 52px; padding: 8px 10px 8px 12px; text-align: left; box-sizing: border-box;
+  border: none; border-radius: 8px; background: transparent; color: var(--adm-ink); font-family: inherit; cursor: pointer;
+  transition: background-color 150ms var(--adm-ease), box-shadow 150ms var(--adm-ease);
+}
+.admin-row.no-chev { grid-template-columns: minmax(0, 1fr) auto; }
+.admin-row + .admin-row { box-shadow: 0 -1px 0 var(--adm-border-soft); }
+.admin-row:hover { background: var(--adm-hover); }
+.admin-row[aria-pressed="true"] { background: var(--adm-accent-wash); box-shadow: inset 0 0 0 1px var(--adm-accent); }
+.admin-row-text { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.admin-row-label { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; line-height: 20px; font-weight: 500; color: var(--adm-ink); }
+.admin-row-sub { font-size: 12px; line-height: 16px; color: var(--adm-muted); }
+.admin-row-value { font-size: 24px; line-height: 28px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--adm-ink); text-align: right; min-width: 2ch; }
+.admin-row-value.is-zero { color: var(--adm-muted); }
+.admin-row-value.is-pending { color: var(--adm-pending-ink); }
+.admin-row-value.is-neg { color: var(--adm-declined-ink); }
+.admin-row-chev { color: var(--adm-muted); }
+
+.admin-pipe { container-type: inline-size; }
+.admin-pipe-total {
+  display: inline-flex; align-items: baseline; gap: 6px; min-height: 32px; padding: 4px 10px;
+  border: 1px solid var(--adm-border); border-radius: 8px; background: var(--adm-card); color: var(--adm-ink);
+  font-family: inherit; cursor: pointer;
+  transition: background-color 150ms var(--adm-ease), border-color 150ms var(--adm-ease);
+}
+.admin-pipe-total:hover { border-color: var(--adm-accent-line); }
+.admin-pipe-total[aria-pressed="true"] { border-color: var(--adm-accent); background: var(--adm-accent-wash); }
+.admin-pipe-total-value { font-size: 16px; line-height: 20px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.admin-pipe-total-label { font-size: 13px; line-height: 18px; color: var(--adm-muted); }
+.admin-pipe-body { padding: 12px 16px 8px; }
+.admin-pipe-hint { margin: 0 0 8px; font-size: 12px; line-height: 16px; color: var(--adm-muted); }
+.admin-pipe-bar {
+  display: flex; gap: 2px; height: 14px; border-radius: 4px; overflow: hidden;
+  background: var(--adm-surface); margin-bottom: 8px;
+}
+.admin-pipe-seg { flex-basis: 0; min-width: 4px; }
+.admin-pipe-legend { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2px 12px; margin: 0 -8px; }
+@container (max-width: 760px) { .admin-pipe-legend { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@container (max-width: 480px) { .admin-pipe-legend { grid-template-columns: minmax(0, 1fr); } }
+.admin-pipe-row {
+  display: grid; grid-template-columns: 10px minmax(0, 1fr) auto 4.5ch; align-items: center; gap: 10px;
+  min-height: 36px; padding: 0 8px; width: 100%; box-sizing: border-box; text-align: left;
+  border: none; border-radius: 6px; background: transparent; color: var(--adm-ink); font-family: inherit; cursor: pointer;
+  transition: background-color 150ms var(--adm-ease), box-shadow 150ms var(--adm-ease);
+}
+.admin-pipe-row:hover { background: var(--adm-hover); }
+.admin-pipe-row[aria-pressed="true"] { background: var(--adm-accent-wash); box-shadow: inset 0 0 0 1px var(--adm-accent); }
+.admin-pipe-dot { width: 10px; height: 10px; border-radius: 3px; }
+.admin-pipe-row-label { font-size: 13px; line-height: 18px; color: var(--adm-ink); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.admin-pipe-row-value { font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--adm-ink); text-align: right; }
+.admin-pipe-row-pct { font-size: 12px; font-variant-numeric: tabular-nums; color: var(--adm-muted); text-align: right; }
 
 .admin-section {
   background: var(--bg-secondary); border: 1px solid var(--border-color);
@@ -293,46 +483,158 @@ const adminStyles = `
 .admin-table tr.clickable:hover td { background: var(--bg-primary); }
 .admin-table tr.row-selected td { background: rgba(99,102,241,0.07) !important; }
 
-.admin-role-badge { font-size: 0.68rem; font-weight: 700; padding: 2px 8px; border-radius: 10px; white-space: nowrap; }
-.admin-role-badge.faculty        { background: rgba(99,102,241,0.12);  color: #3730a3; border: 1px solid rgba(99,102,241,0.3); }
-.admin-role-badge.student        { background: rgba(34,197,94,0.12);   color: #166534; border: 1px solid rgba(34,197,94,0.3); }
-.admin-role-badge.program-chair  { background: rgba(14,165,233,0.12);  color: #0369a1; border: 1px solid rgba(14,165,233,0.3); }
-.admin-role-badge.dean           { background: rgba(168,85,247,0.12);  color: #6b21a8; border: 1px solid rgba(168,85,247,0.3); }
-.admin-role-badge.no-role        { background: rgba(239,68,68,0.1);    color: #b91c1c; border: 1px solid rgba(239,68,68,0.3); }
+.admin-users-head-text { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.admin-users-sub { margin: 0; font-size: 12px; line-height: 16px; color: var(--adm-muted); }
+.admin-count-pill {
+  display: inline-flex; align-items: center; justify-content: center; min-width: 22px; height: 20px; padding: 0 7px; box-sizing: border-box;
+  border-radius: 10px; background: var(--adm-avatar); color: var(--adm-primary-ink);
+  font-size: 12px; line-height: 1; font-weight: 600; font-variant-numeric: tabular-nums;
+}
+.admin-users-tools { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; flex: 0 1 auto; }
+.admin-filter-chip {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 10px;
+  border-radius: 8px; border: 1px solid var(--adm-accent); background: var(--adm-accent-wash); color: var(--adm-approved-ink);
+  font-family: inherit; font-size: 13px; font-weight: 500; cursor: pointer;
+  transition: background-color 150ms var(--adm-ease), border-color 150ms var(--adm-ease);
+}
+.admin-filter-chip:hover { background: var(--adm-card); }
+.admin-user-search { position: relative; flex: 1 1 220px; min-width: 180px; }
+.admin-user-search svg { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); color: var(--adm-muted); pointer-events: none; }
+.admin-user-search input {
+  width: 100%; min-height: 32px; padding: 0 10px 0 32px; box-sizing: border-box;
+  border: 1px solid var(--adm-border); border-radius: 8px; background: var(--adm-card);
+  color: var(--adm-ink); font-family: inherit; font-size: 13px; outline: none;
+  transition: border-color 150ms var(--adm-ease);
+}
+.admin-user-search input:focus { border-color: var(--adm-accent); }
+.admin-user-search input::placeholder { color: var(--adm-muted); }
 
-.admin-status-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 5px; }
-.admin-req-count { display: inline-flex; align-items: center; justify-content: center; min-width: 22px; height: 20px; padding: 0 6px; background: var(--bg-primary); border: 1px solid var(--border-color); border-radius: 10px; font-size: 0.68rem; font-weight: 700; color: var(--text-muted); }
+.admin-users .admin-body { gap: 12px; padding: 0 0 8px; }
+.admin-left { container-type: inline-size; align-self: stretch; }
+.admin-users-scroll { max-height: 560px; overflow: auto; scrollbar-width: thin; }
+.admin-users-table { font-size: 13px; }
+.admin-users-table thead th {
+  position: sticky; top: 0; z-index: 1; background: var(--adm-surface);
+  white-space: nowrap; height: 32px; padding: 0 12px;
+  font-size: 12px; line-height: 16px; font-weight: 600; text-transform: none; letter-spacing: 0; color: var(--adm-muted);
+  border-bottom: 1px solid var(--adm-border);
+}
+.admin-users-table td { height: 40px; padding: 0 12px; color: var(--adm-ink); border-bottom: 1px solid var(--adm-border-soft); }
+.admin-users-table th:first-child, .admin-users-table td:first-child { padding-left: 16px; }
+.admin-users-table th:last-child, .admin-users-table td:last-child { padding-right: 16px; }
+.admin-users-table th.col-num, .admin-users-table td.col-num { text-align: right; }
+.admin-users-table tr.clickable td { transition: background-color 150ms var(--adm-ease); }
+.admin-users-table tr.clickable:hover td { background: var(--adm-hover); }
+.admin-users-table tr.row-selected td { background: var(--adm-accent-wash) !important; }
+.admin-users-table tr.row-selected td:first-child { box-shadow: inset 2px 0 0 var(--adm-accent); }
+.admin-users-table tr.is-inactive .admin-user-name { color: var(--adm-muted); }
+.admin-muted { color: var(--adm-muted); }
+.admin-users-table td.col-joined { color: var(--adm-muted); font-size: 12px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+.admin-user-btn {
+  display: flex; align-items: center; gap: 10px; width: 100%; min-height: 40px; padding: 0;
+  border: none; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; border-radius: 6px;
+}
+.admin-avatar {
+  width: 28px; height: 28px; border-radius: 50%; flex-shrink: 0; box-sizing: border-box;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: var(--adm-avatar); color: var(--adm-primary-ink); font-size: 11px; font-weight: 600;
+}
+.admin-user-text { min-width: 0; display: flex; flex-direction: column; }
+.admin-user-name { font-weight: 500; font-size: 13px; line-height: 18px; color: var(--adm-ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.admin-user-sub { font-size: 12px; line-height: 16px; color: var(--adm-muted); display: flex; align-items: center; gap: 8px; font-variant-numeric: tabular-nums; }
+.admin-user-meta { display: none; font-size: 12px; line-height: 16px; color: var(--adm-muted); align-items: center; gap: 4px; }
+.admin-inactive-tag { font-size: 12px; line-height: 16px; font-weight: 500; color: var(--adm-declined-ink); }
+.admin-prog-chip {
+  display: inline-block; height: 22px; line-height: 20px; padding: 0 8px; box-sizing: border-box;
+  border: 1px solid var(--adm-border); border-radius: 6px; font-size: 12px; color: var(--adm-muted); white-space: nowrap;
+  max-width: 160px; overflow: hidden; text-overflow: ellipsis; vertical-align: middle;
+}
+.admin-status { display: inline-flex; align-items: center; white-space: nowrap; color: var(--adm-ink); font-size: 13px; }
+
+@container (max-width: 720px) {
+  .admin-users-table .col-joined { display: none; }
+}
+@container (max-width: 540px) {
+  .admin-users-table .col-program, .admin-users-table .col-status { display: none; }
+  .admin-user-meta { display: flex; }
+  .admin-users-scroll { max-height: none; }
+  .admin-users-table td, .admin-users-table th { padding-left: 8px; padding-right: 8px; }
+  .admin-users-table th:first-child, .admin-users-table td:first-child { padding-left: 12px; }
+  .admin-users-table th:last-child, .admin-users-table td:last-child { padding-right: 12px; }
+}
+
+.admin-users-skel { display: flex; flex-direction: column; gap: 12px; padding: 12px 16px 16px; }
+.admin-skel-row { display: flex; align-items: center; gap: 12px; }
+.admin-skel.admin-skel-avatar { width: 28px; height: 28px; border-radius: 50%; }
+.admin-skel.admin-skel-line { width: min(260px, 60%); height: 12px; }
+.admin-users-empty { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 40px 16px; }
+.admin-users-empty svg { color: var(--adm-muted); }
+.admin-users-empty p { margin: 0; font-size: 14px; color: var(--adm-muted); }
+
+.admin-role-badge {
+  display: inline-flex; align-items: center; height: 22px; padding: 0 8px; box-sizing: border-box; border-radius: 6px;
+  font-size: 12px; line-height: 1; font-weight: 500; white-space: nowrap;
+  background: var(--adm-surface); color: var(--adm-ink);
+}
+.admin-role-badge.dean { background: var(--adm-dean-bg); color: #FFFFFF; }
+.admin-role-badge.no-role { background: var(--adm-declined-wash); color: var(--adm-declined-ink); }
+
+.admin-status-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 8px; flex-shrink: 0; }
+.admin-req-count { font-size: 13px; font-variant-numeric: tabular-nums; color: var(--adm-muted); }
+.admin-req-count.has { color: var(--adm-ink); font-weight: 600; }
 .admin-empty { text-align: center; color: var(--text-muted); font-size: 0.85rem; padding: 2rem 0; }
 
-.admin-detail-panel {
-  width: 320px; flex-shrink: 0;
-  background: var(--bg-secondary); border: 1px solid var(--border-color);
-  border-radius: 14px; overflow: hidden; box-shadow: var(--shadow);
-  animation: adminDetailIn 0.2s ease;
+@media (pointer: coarse) {
+  .admin-scope-btn, .admin-tab, .admin-refresh-btn, .admin-export-btn, .admin-filter-chip, .admin-user-search input, .admin-pipe-row, .admin-pipe-total, .admin-row, .admin-kpi { min-height: 44px; }
+  .admin-user-btn, .admin-users-table td { min-height: 44px; height: 44px; }
 }
-@keyframes adminDetailIn { from { opacity:0; transform:translateX(10px); } to { opacity:1; transform:translateX(0); } }
-.admin-detail-head { padding: 1.1rem 1rem 1rem; border-bottom: 1px solid var(--border-color); display: flex; align-items: flex-start; gap: 0.7rem; }
-.admin-detail-avatar { width: 44px; height: 44px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 0.85rem; font-weight: 800; color: #fff; flex-shrink: 0; }
+@media (max-width: 600px) {
+  .admin-header { padding: 12px; }
+  .admin-header h2 { font-size: 18px; line-height: 24px; }
+  .admin-header-right { width: 100%; justify-content: space-between; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .admin-container, .admin-container *, .admin-container *::after { animation: none !important; transition: none !important; }
+}
+
+.admin-detail-panel {
+  width: 320px; flex-shrink: 0; margin: 12px 12px 4px 0; box-sizing: border-box;
+  background: var(--adm-card); border: 1px solid var(--adm-border);
+  border-radius: 10px; overflow: hidden; box-shadow: var(--adm-shadow);
+  animation: adminDetailIn 160ms var(--adm-ease);
+}
+@keyframes adminDetailIn { from { opacity: 0; } to { opacity: 1; } }
+.admin-detail-head { padding: 12px 12px 12px 16px; background: var(--adm-head); border-bottom: 1px solid var(--adm-border-soft); display: flex; align-items: flex-start; gap: 12px; }
+.admin-detail-avatar { width: 40px; height: 40px; box-sizing: border-box; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 600; color: var(--adm-primary-ink); background: var(--adm-avatar); flex-shrink: 0; }
 .admin-detail-info { flex: 1; min-width: 0; }
-.admin-detail-name { font-size: 0.9rem; font-weight: 800; color: var(--text-primary); margin: 0 0 0.3rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.admin-detail-meta { font-size: 0.7rem; color: var(--text-muted); display: flex; align-items: center; gap: 0.35rem; flex-wrap: wrap; }
-.admin-detail-close { background: none; border: none; color: var(--text-muted); cursor: pointer; padding: 0.25rem; border-radius: 6px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; transition: color 0.12s, background 0.12s; }
-.admin-detail-close:hover { background: var(--bg-primary); color: var(--text-primary); }
-.admin-detail-stats { display: grid; grid-template-columns: repeat(2, 1fr); gap: 0.45rem; padding: 0.85rem 1rem; border-bottom: 1px solid var(--border-color); }
-.admin-detail-stat { background: var(--bg-primary); border-radius: 8px; padding: 0.5rem 0.65rem; }
-.admin-detail-stat-val { font-size: 1.1rem; font-weight: 800; color: var(--text-primary); }
-.admin-detail-stat-lbl { font-size: 0.62rem; color: var(--text-muted); font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; }
-.admin-detail-history { padding: 0.85rem 1rem; max-height: 460px; overflow-y: auto; scrollbar-width: none; }
+.admin-detail-name { font-size: 15px; line-height: 20px; font-weight: 600; color: var(--adm-ink); margin: 0 0 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.admin-detail-meta { font-size: 12px; line-height: 16px; color: var(--adm-muted); display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-variant-numeric: tabular-nums; }
+.admin-detail-close { background: none; border: none; color: var(--adm-muted); cursor: pointer; width: 32px; height: 32px; border-radius: 6px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; transition: color 150ms var(--adm-ease), background-color 150ms var(--adm-ease); }
+.admin-detail-close:hover { background: var(--adm-hover); color: var(--adm-ink); }
+.admin-detail-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; padding: 12px 16px; border-bottom: 1px solid var(--adm-border-soft); }
+.admin-detail-stat { background: var(--adm-surface); border-radius: 8px; padding: 6px 8px; min-width: 0; }
+.admin-detail-stat-val { font-size: 18px; line-height: 24px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--adm-ink); }
+.admin-detail-stat-lbl { font-size: 12px; line-height: 16px; color: var(--adm-muted); font-weight: 400; }
+.admin-detail-history { padding: 12px 16px; max-height: 460px; overflow-y: auto; scrollbar-width: none; }
 .admin-detail-history::-webkit-scrollbar { display: none; }
-.admin-detail-hist-title { font-size: 0.63rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: var(--text-muted); margin: 0 0 0.6rem; }
-.admin-req-card { background: var(--bg-primary); border: 1px solid var(--border-color); border-radius: 9px; padding: 0.65rem 0.75rem; margin-bottom: 0.4rem; display: flex; flex-direction: column; gap: 0.25rem; }
+.admin-detail-hist-title { font-size: 13px; line-height: 18px; font-weight: 600; color: var(--adm-primary-ink); margin: 0 0 8px; }
+.admin-req-card { background: var(--adm-card); border: 1px solid var(--adm-border-soft); border-radius: 8px; padding: 8px 10px; margin-bottom: 6px; display: flex; flex-direction: column; gap: 2px; }
 .admin-req-card:last-child { margin-bottom: 0; }
-.admin-req-card-top { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
-.admin-req-card-name { font-size: 0.8rem; font-weight: 700; color: var(--text-primary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.admin-req-status { font-size: 0.6rem; font-weight: 700; padding: 2px 7px; border-radius: 9px; border: 1px solid; flex-shrink: 0; white-space: nowrap; }
-.admin-req-card-meta { font-size: 0.68rem; color: var(--text-muted); }
-.admin-req-card-subject { font-size: 0.68rem; color: var(--text-secondary); font-style: italic; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.admin-detail-empty { text-align: center; padding: 1.5rem 0; color: var(--text-muted); font-size: 0.8rem; }
+.admin-req-card-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.admin-req-card-name { font-size: 13px; line-height: 18px; font-weight: 500; color: var(--adm-ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.admin-req-status { font-size: 11px; line-height: 16px; font-weight: 600; padding: 0 7px; border-radius: 6px; border: 1px solid; flex-shrink: 0; white-space: nowrap; }
+.admin-req-card-meta { font-size: 12px; line-height: 16px; color: var(--adm-muted); font-variant-numeric: tabular-nums; }
+.admin-req-card-subject { font-size: 12px; line-height: 16px; color: var(--adm-muted); font-style: italic; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.admin-detail-empty { text-align: center; padding: 24px 0; color: var(--adm-muted); font-size: 13px; }
+.admin-role-btn {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 12px; border-radius: 8px;
+  border: 1px solid var(--adm-primary-ink); background: var(--adm-card); color: var(--adm-primary-ink);
+  font-family: inherit; font-size: 13px; font-weight: 600; white-space: nowrap; cursor: pointer;
+  transition: background-color 150ms var(--adm-ease), color 150ms var(--adm-ease);
+}
+.admin-role-btn:hover { background: var(--adm-head); }
+@media (pointer: coarse) { .admin-detail-close, .admin-role-btn { min-height: 44px; min-width: 44px; } }
 
 /* Reports */
 .admin-report-filters { display: flex; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 1.2rem; align-items: center; }
@@ -359,7 +661,7 @@ const adminStyles = `
 
 @media (max-width: 900px) {
   .admin-body { flex-direction: column; }
-  .admin-detail-panel { width: 100%; }
+  .admin-detail-panel { width: auto; align-self: stretch; margin: 0 12px 8px; }
 }
 
 /* ── Appointments tab ── */
@@ -440,13 +742,14 @@ const adminStyles = `
   display: inline; /* override <mark> block default */
 }
 .admin-toggle-row {
-  display: flex; align-items: center; justify-content: space-between;
-  padding: 0.75rem 1rem; border-top: 1px solid var(--border-color);
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 10px 16px; border-top: 1px solid var(--adm-border-soft, var(--border-color));
 }
-.admin-toggle-label { font-size: 0.82rem; font-weight: 700; color: var(--text-primary); }
-.admin-toggle-hint { font-size: 0.72rem; color: var(--text-muted); margin-top: 0.1rem; }
+.admin-toggle-label { font-size: 13px; line-height: 18px; font-weight: 600; color: var(--adm-ink, var(--text-primary)); }
+.admin-toggle-hint { font-size: 12px; line-height: 16px; color: var(--adm-muted, var(--text-muted)); margin-top: 2px; }
 .admin-toggle-switch { position: relative; width: 40px; height: 22px; flex-shrink: 0; cursor: pointer; }
 .admin-toggle-switch input { opacity: 0; width: 0; height: 0; position: absolute; }
+.admin-toggle-switch:focus-within .admin-toggle-track { outline: 2px solid var(--adm-ring); outline-offset: 2px; }
 .admin-toggle-track {
   position: absolute; inset: 0; border-radius: 11px;
   background: var(--border-color); transition: background 0.18s;
@@ -505,6 +808,8 @@ const AdminContent = ({ viewerRole = 'dean', viewerProgram = null, focusRequestI
   const [togglingActive, setTogglingActive] = useState(false);
   const [activeFilter, setActiveFilter] = useState(null);
   const [programFilter, setProgramFilter] = useState('All');
+  const [userSearch, setUserSearch] = useState('');
+  const [lastUpdated, setLastUpdated] = useState(null);
 
   // Appointments tab filters
   const [apptSearch,      setApptSearch]      = useState('');
@@ -544,6 +849,8 @@ const AdminContent = ({ viewerRole = 'dean', viewerProgram = null, focusRequestI
       const results = await Promise.all([getAllProfiles(), getAllRequestsAdmin()]);
       setAllProfiles(results[0]);
       setAllRequests(results[1]);
+      const now = new Date();
+      setLastUpdated(`${now.getHours()}:${String(now.getMinutes()).padStart(2, '0')}`);
       return results[1];
     } catch {
       toast.error('Failed to load dashboard data. Please refresh.');
@@ -611,7 +918,7 @@ const AdminContent = ({ viewerRole = 'dean', viewerProgram = null, focusRequestI
   const metrics = [
     { label: 'Faculty',        value: faculty.length,    icon: Users,         color: '#6366f1', filter: 'Faculty' },
     { label: 'Students',       value: students.length,   icon: GraduationCap, color: '#22c55e', filter: 'Students' },
-    { label: 'Total Requests', value: requests.length,   icon: CalendarClock, color: '#f97316', filter: 'Total Requests' },
+    { label: 'Total requests', value: requests.length,   icon: CalendarClock, color: '#f97316', filter: 'Total Requests' },
     { label: 'Pending',        value: counts.Pending,    icon: Clock,         color: '#eab308', filter: 'Pending' },
     { label: 'Approved',       value: counts.Approved,   icon: CheckCircle,   color: '#3b82f6', filter: 'Approved' },
     { label: 'Declined',       value: counts.Declined,   icon: XCircle,       color: '#ef4444', filter: 'Declined' },
@@ -868,31 +1175,79 @@ const AdminContent = ({ viewerRole = 'dean', viewerProgram = null, focusRequestI
     setRoleSaving(false);
   };
 
+  const toggleFilter = (f) => setActiveFilter(prev => prev === f ? null : f);
+  const metricByFilter = Object.fromEntries(metrics.map(m => [m.filter, m]));
+  const filterLabel = activeFilter ? (metricByFilter[activeFilter]?.label || statusLabel(activeFilter)) : '';
+
+  const unresolvedFlags = flaggedRequests.filter(r => !r.pcRemarks && !r.deanNotes).length;
+  const facultyNoShows = requests.filter(r => r.completionStatus === 'no_show_faculty').length;
+  const attentionTotal = counts.Pending + unresolvedFlags + facultyNoShows;
+  const oldestPending = requests
+    .filter(r => r.status === 'Pending' && r.createdAt)
+    .reduce((min, r) => (!min || new Date(r.createdAt).getTime() < new Date(min).getTime() ? r.createdAt : min), null);
+  const attentionItems = [
+    { key: 'flagged', label: 'Flagged sessions', sub: 'Low ratings or no-shows awaiting review', value: unresolvedFlags },
+    { key: 'noshow',  label: 'Faculty no-shows', sub: 'Closed sessions the faculty missed',       value: facultyNoShows },
+  ];
+
+  const chairCount = faculty.filter(p => p.role === 'program_chair').length;
+  const deanCount = faculty.filter(p => p.role === 'dean').length;
+  const inactiveStudents = students.filter(p => p.is_active === false).length;
+  const peopleTiles = [
+    { ...metricByFilter.Faculty, sub: [chairCount && `${chairCount} program chair${chairCount !== 1 ? 's' : ''}`, deanCount && `${deanCount} dean`].filter(Boolean).join(' · ') },
+    { ...metricByFilter.Students, sub: inactiveStudents ? `${inactiveStudents} deactivated` : '' },
+  ];
+
+  const pipeline = ALL_STATUSES.map(s => ({ status: s, label: statusLabel(s), value: counts[s], color: PIPE_TONE[s] }));
+  const pipelineSummary = requests.length === 0
+    ? 'No requests yet'
+    : `Request status distribution: ${pipeline.filter(s => s.value > 0).map(s => `${s.label} ${s.value}`).join(', ')}`;
+
+  const userQuery = userSearch.trim().toLowerCase();
+  const visibleProfiles = userQuery
+    ? filteredProfiles.filter(p => [p.full_name, p.email, p.program, p.department].some(v => v && String(v).toLowerCase().includes(userQuery)))
+    : filteredProfiles;
+  const usersSubtitle = !activeFilter ? 'Select a user to see their request history'
+    : activeFilter === 'Faculty' ? 'Faculty, program chairs and dean'
+    : activeFilter === 'Students' ? 'Student accounts'
+    : activeFilter === 'Total Requests' ? 'Users involved in at least one request'
+    : `Users with at least one ${filterLabel.toLowerCase()} request`;
+
+  const headerSubtitle = isPC
+    ? `${viewerProgram || 'Your program'} · faculty, students and consultation requests`
+    : programFilter === 'All'
+      ? 'All programs · users and consultation requests'
+      : `${programFilter} only · users and consultation requests`;
+
+  const adminTabs = [
+    { id: 'overview',     label: 'Overview',     icon: LayoutDashboard },
+    { id: 'appointments', label: 'Appointments', icon: CalendarClock },
+    { id: 'reports',      label: 'Reports',      icon: BarChart2 },
+    { id: 'ratings',      label: 'Ratings',      icon: Star, badge: unresolvedFlags },
+    ...(isPC ? [{ id: 'feedback', label: 'Feedback', icon: MessageSquare }] : []),
+  ];
+
   return (
     <div className="admin-container">
       <style>{adminStyles}</style>
 
-      {/* Header */}
-      <div className="admin-header">
-        <div>
-          <h2>{isPC ? 'Program Chair Dashboard' : 'Dean Dashboard'}</h2>
-          <p>{isPC ? `Overview — ${viewerProgram === 'CCS' ? 'CS' : viewerProgram || 'your program'}` : programFilter === 'All' ? 'System overview — users & consultation requests' : `Overview — ${programFilter === 'CCS' ? 'CS' : programFilter} only`}</p>
+      <header className="admin-header">
+        <div className="admin-header-main">
+          <h2>{isPC ? 'Program chair dashboard' : 'Dean dashboard'}</h2>
+          <p>{headerSubtitle}</p>
         </div>
         <div className="admin-header-right">
           {isDean && (
-            <div style={{ display: 'flex', gap: '0.35rem', flexWrap: 'wrap' }}>
-              {[['All', 'All'], ['CCS', 'CS'], ['IT', 'IT'], ['EMC', 'EMC']].map(([val, label]) => (
+            <div className="admin-scope" role="group" aria-label="Program scope">
+              {PROGRAM_SCOPES.map(val => (
                 <button
                   key={val}
+                  type="button"
+                  className="admin-scope-btn"
+                  aria-pressed={programFilter === val}
+                  title={DEPT_NAMES[val] || val}
                   onClick={() => setProgramFilter(val)}
-                  style={{
-                    padding: '0.35rem 0.85rem', borderRadius: 20, cursor: 'pointer', fontFamily: 'inherit',
-                    fontSize: '0.78rem', fontWeight: 700,
-                    border: `1.5px solid ${programFilter === val ? '#1a2d5a' : '#d1d5db'}`,
-                    background: programFilter === val ? '#1a2d5a' : '#fff',
-                    color: programFilter === val ? '#fff' : '#374151',
-                  }}
-                >{label}</button>
+                >{val}</button>
               ))}
             </div>
           )}
@@ -906,145 +1261,335 @@ const AdminContent = ({ viewerRole = 'dean', viewerProgram = null, focusRequestI
                 style={{ padding: '0.36rem 0.6rem', borderRadius: 8, border: '1.5px solid #d1d5db', fontFamily: 'inherit', fontSize: '0.78rem', fontWeight: 600, color: '#1f2937', background: '#fff' }}
               />
               <button className="admin-export-btn" onClick={exportMonthlyCSV}>
-                <Download size={14} /> Monthly CSV
+                <Download size={16} strokeWidth={1.5} aria-hidden="true" /> Monthly CSV
               </button>
               <button className="admin-export-btn" onClick={() => exportCSV(filteredRequests, profiles)}>
-                <Download size={14} /> Export CSV
+                <Download size={16} strokeWidth={1.5} aria-hidden="true" /> Export CSV
               </button>
             </div>
           )}
           {tab === 'appointments' && (
             <button className="admin-export-btn" onClick={exportApptsCSV}>
-              <Download size={14} /> Export CSV
+              <Download size={16} strokeWidth={1.5} aria-hidden="true" /> Export CSV
             </button>
           )}
-          <button className="admin-refresh-btn" onClick={load} disabled={loading || refreshing}>
-            <RefreshCw size={15} className={loading || refreshing ? 'spin' : ''} />
-            {loading ? 'Loading…' : refreshing ? 'Refreshing…' : 'Refresh'}
-          </button>
+          <div className="admin-refresh-wrap">
+            {lastUpdated && !loading && (
+              <span className="admin-updated" aria-live="polite">Updated {formatTime(lastUpdated)}</span>
+            )}
+            <button type="button" className="admin-refresh-btn" onClick={load} disabled={loading || refreshing}>
+              <RefreshCw size={16} strokeWidth={1.5} className={loading || refreshing ? 'spin' : ''} aria-hidden="true" />
+              {loading ? 'Loading…' : refreshing ? 'Refreshing…' : 'Refresh'}
+            </button>
+          </div>
         </div>
-      </div>
+      </header>
 
-      {/* Tab bar */}
-      <div className="admin-tab-bar">
-        <button className={`admin-tab${tab === 'overview'      ? ' active' : ''}`} onClick={() => setTab('overview')}>Overview</button>
-        <button className={`admin-tab${tab === 'appointments'  ? ' active' : ''}`} onClick={() => setTab('appointments')}><CalendarClock size={13} style={{ verticalAlign: 'middle', marginRight: 4 }} />Appointments</button>
-        <button className={`admin-tab${tab === 'reports'       ? ' active' : ''}`} onClick={() => setTab('reports')}><BarChart2 size={13} style={{ verticalAlign: 'middle', marginRight: 4 }} />Reports</button>
-        <button className={`admin-tab${tab === 'ratings'       ? ' active' : ''}`} onClick={() => setTab('ratings')} style={{ position: 'relative' }}>
-          <Star size={13} style={{ verticalAlign: 'middle', marginRight: 4 }} />Ratings
-          {flaggedRequests.filter(r => !r.pcRemarks && !r.deanNotes).length > 0 && (
-            <span style={{ position: 'absolute', top: 2, right: 2, width: 7, height: 7, borderRadius: '50%', background: '#ef4444', display: 'inline-block' }} />
-          )}
-        </button>
-        {isPC && (
-          <button className={`admin-tab${tab === 'feedback' ? ' active' : ''}`} onClick={() => setTab('feedback')}>
-            <MessageSquare size={13} style={{ verticalAlign: 'middle', marginRight: 4 }} />Feedback
+      <nav className="admin-tab-bar" aria-label="Dashboard sections">
+        {adminTabs.map(t => (
+          <button
+            key={t.id}
+            type="button"
+            className={`admin-tab${tab === t.id ? ' active' : ''}`}
+            aria-current={tab === t.id ? 'page' : undefined}
+            onClick={() => setTab(t.id)}
+          >
+            <t.icon size={16} strokeWidth={1.75} aria-hidden="true" />
+            {t.label}
+            {t.badge > 0 && (
+              <>
+                <span className="admin-tab-count" aria-hidden="true">{t.badge}</span>
+                <span className="admin-sr">, {t.badge} flagged session{t.badge !== 1 ? 's' : ''} awaiting review</span>
+              </>
+            )}
           </button>
-        )}
-      </div>
+        ))}
+      </nav>
 
       {/* ── OVERVIEW TAB ── */}
       {tab === 'overview' && (
-        <>
-          <div className="admin-metrics">
-            {metrics.map(m => {
-              const isActive = activeFilter === m.filter;
+        <div className="admin-overview">
+          <div className="admin-kpis" role="group" aria-label="Filter users by request status">
+            {KPI_STATUSES.map(s => {
+              const isActive = activeFilter === s;
+              const isHero = s === 'Pending';
+              const value = counts[s];
+              const sub = loading ? ' '
+                : isHero ? (oldestPending ? `Oldest sent ${formatRelativeTime(oldestPending)}` : 'Nothing waiting on faculty')
+                : requests.length === 0 ? 'No requests yet'
+                : `${Math.round((value / requests.length) * 100)}% of requests`;
               return (
-                <div
-                  key={m.label}
-                  className={`admin-metric-card clickable${isActive ? ' active' : ''}`}
-                  style={{ '--active-color': m.color }}
-                  onClick={() => setActiveFilter(prev => prev === m.filter ? null : m.filter)}
-                  title={isActive ? `Clear filter: ${m.label}` : `Filter by: ${m.label}`}
+                <button
+                  key={s}
+                  type="button"
+                  className={`admin-kpi tone-${s.toLowerCase()}${isHero ? ' is-hero' : ''}`}
+                  aria-pressed={isActive}
+                  onClick={() => toggleFilter(s)}
                 >
-                  <div className="admin-metric-card-top">
-                    <div className="admin-metric-label">{m.label}</div>
-                    <div className="admin-metric-icon" style={{ background: `${m.color}${isActive ? '28' : '14'}`, color: m.color }}>
-                      <m.icon size={17} />
-                    </div>
-                  </div>
-                  <div className="admin-metric-value" style={{ color: isActive ? m.color : 'var(--text-primary)' }}>
-                    {loading ? '…' : m.value}
-                  </div>
-                </div>
+                  <span className="admin-kpi-label"><span className="admin-kpi-dot" aria-hidden="true" />{statusLabel(s)}</span>
+                  <span className="admin-kpi-value">{loading ? <span className="admin-skel" /> : value}</span>
+                  <span className="admin-kpi-sub">{sub}</span>
+                </button>
               );
             })}
           </div>
 
-          <div className="admin-section">
-            <p className="admin-section-title">
-              {activeFilter ? (
-                <>
-                  {activeFilter}
-                  <span style={{ fontWeight: 600, color: 'var(--text-muted)', fontSize: '0.82rem' }}>— {filteredProfiles.length} user{filteredProfiles.length !== 1 ? 's' : ''}</span>
+          <div className="admin-ov-row">
+            <section className="admin-card admin-attn" aria-labelledby="admin-attn-title">
+              <div className="admin-card-head">
+                <h3 id="admin-attn-title" className="admin-card-title">
+                  <AlertCircle size={16} strokeWidth={1.75} aria-hidden="true" />Needs attention
+                </h3>
+                {!loading && (
+                  <span className="admin-attn-status">
+                    <span className={`admin-dot ${attentionTotal > 0 ? 'is-pending' : 'is-pos'}`} aria-hidden="true" />
+                    {attentionTotal > 0
+                      ? `${attentionTotal} open item${attentionTotal !== 1 ? 's' : ''}`
+                      : 'All clear'}
+                  </span>
+                )}
+              </div>
+              <div className="admin-card-body">
+                <div className="admin-list">
                   <button
-                    onClick={() => setActiveFilter(null)}
-                    style={{ marginLeft: 'auto', padding: '0.2rem 0.75rem', borderRadius: 20, border: '1.5px solid var(--border-color)', background: 'var(--bg-primary)', color: 'var(--text-muted)', fontSize: '0.72rem', fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit', transition: 'all 0.13s' }}
-                    onMouseEnter={e => { e.currentTarget.style.borderColor = '#1a2d5a'; e.currentTarget.style.color = '#1a2d5a'; }}
-                    onMouseLeave={e => { e.currentTarget.style.borderColor = 'var(--border-color)'; e.currentTarget.style.color = 'var(--text-muted)'; }}
+                    type="button"
+                    className="admin-row no-chev"
+                    aria-pressed={activeFilter === 'Pending'}
+                    onClick={() => toggleFilter('Pending')}
                   >
-                    ✕ Reset
+                    <span className="admin-row-text">
+                      <span className="admin-row-label">
+                        <span className={`admin-dot${!loading && counts.Pending > 0 ? ' is-pending' : ''}`} aria-hidden="true" />
+                        Pending requests
+                      </span>
+                      <span className="admin-row-sub">Awaiting a faculty response</span>
+                    </span>
+                    <span className={`admin-row-value${!loading && counts.Pending > 0 ? ' is-pending' : ' is-zero'}`}>
+                      {loading ? <span className="admin-skel" /> : counts.Pending}
+                    </span>
                   </button>
-                </>
-              ) : (
-                <>
-                  User Roles ({profiles.length})
-                  <span style={{ fontWeight: 400, color: 'var(--text-muted)', fontSize: '0.8rem' }}>— click a card or row to filter</span>
-                </>
-              )}
-            </p>
+                  {attentionItems.map(a => (
+                    <button
+                      key={a.key}
+                      type="button"
+                      className="admin-row"
+                      onClick={() => setTab('ratings')}
+                      aria-label={`${a.label}: ${loading ? 'loading' : a.value}. Open Ratings`}
+                    >
+                      <span className="admin-row-text">
+                        <span className="admin-row-label">
+                          <span className={`admin-dot${!loading && a.value > 0 ? ' is-neg' : ''}`} aria-hidden="true" />
+                          {a.label}
+                        </span>
+                        <span className="admin-row-sub">{a.sub}</span>
+                      </span>
+                      <span className={`admin-row-value${!loading && a.value > 0 ? ' is-neg' : ' is-zero'}`}>
+                        {loading ? <span className="admin-skel" /> : a.value}
+                      </span>
+                      <ChevronRight size={16} strokeWidth={1.75} className="admin-row-chev" aria-hidden="true" />
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </section>
+
+            <section className="admin-card admin-people" aria-labelledby="admin-people-title">
+              <div className="admin-card-head">
+                <h3 id="admin-people-title" className="admin-card-title">
+                  <Users size={16} strokeWidth={1.75} aria-hidden="true" />People
+                </h3>
+                {!loading && <span className="admin-card-note">{faculty.length + students.length} accounts</span>}
+              </div>
+              <div className="admin-card-body">
+                <div className="admin-list">
+                  {peopleTiles.map(m => (
+                    <button
+                      key={m.filter}
+                      type="button"
+                      className="admin-row no-chev"
+                      aria-pressed={activeFilter === m.filter}
+                      onClick={() => toggleFilter(m.filter)}
+                    >
+                      <span className="admin-row-text">
+                        <span className="admin-row-label">{m.label}</span>
+                        {!loading && m.sub && <span className="admin-row-sub">{m.sub}</span>}
+                      </span>
+                      <span className="admin-row-value">{loading ? <span className="admin-skel" /> : m.value}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </section>
+          </div>
+
+          <section className="admin-card admin-pipe" aria-labelledby="admin-pipe-title">
+            <div className="admin-card-head">
+              <h3 id="admin-pipe-title" className="admin-card-title">
+                <Layers size={16} strokeWidth={1.75} aria-hidden="true" />Requests by status
+              </h3>
+              <button
+                type="button"
+                className="admin-pipe-total"
+                aria-pressed={activeFilter === 'Total Requests'}
+                onClick={() => toggleFilter('Total Requests')}
+              >
+                <span className="admin-pipe-total-value">{loading ? <span className="admin-skel" /> : requests.length}</span>
+                <span className="admin-pipe-total-label">total requests</span>
+              </button>
+            </div>
+            <div className="admin-pipe-body">
+              <p className="admin-pipe-hint">Select a status to list the users involved</p>
+              <div className="admin-pipe-bar" role="img" aria-label={pipelineSummary}>
+                {!loading && pipeline.filter(s => s.value > 0).map(s => (
+                  <span key={s.status} className="admin-pipe-seg" style={{ flexGrow: s.value, background: s.color }} title={`${s.label}: ${s.value}`} />
+                ))}
+              </div>
+              <div className="admin-pipe-legend">
+                {pipeline.filter(s => s.status !== 'Expired' || s.value > 0).map(s => (
+                  <button
+                    key={s.status}
+                    type="button"
+                    className="admin-pipe-row"
+                    aria-pressed={activeFilter === s.status}
+                    onClick={() => toggleFilter(s.status)}
+                  >
+                    <span className="admin-pipe-dot" style={{ background: s.color }} aria-hidden="true" />
+                    <span className="admin-pipe-row-label">{s.label}</span>
+                    <span className="admin-pipe-row-value">{loading ? '–' : s.value}</span>
+                    <span className="admin-pipe-row-pct">{loading || requests.length === 0 ? '' : `${Math.round((s.value / requests.length) * 100)}%`}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          </section>
+
+          <section className="admin-card admin-users" aria-labelledby="admin-users-title">
+            <div className="admin-card-head">
+              <div className="admin-users-head-text">
+                <h3 id="admin-users-title" className="admin-card-title">
+                  <UserCog size={16} strokeWidth={1.75} aria-hidden="true" />
+                  {activeFilter ? filterLabel : 'User roles'}
+                  <span className="admin-count-pill">{loading ? '–' : visibleProfiles.length}</span>
+                </h3>
+                <p className="admin-users-sub">{usersSubtitle}</p>
+              </div>
+              <div className="admin-users-tools">
+                {activeFilter && (
+                  <button type="button" className="admin-filter-chip" onClick={() => setActiveFilter(null)} aria-label={`Clear filter: ${filterLabel}`}>
+                    <ListFilter size={16} strokeWidth={1.75} aria-hidden="true" />{filterLabel}<X size={16} strokeWidth={1.75} aria-hidden="true" />
+                  </button>
+                )}
+                <div className="admin-user-search">
+                  <Search size={16} strokeWidth={1.75} aria-hidden="true" />
+                  <input
+                    type="search"
+                    value={userSearch}
+                    onChange={e => setUserSearch(e.target.value)}
+                    placeholder="Search name, email or program"
+                    aria-label="Search users"
+                  />
+                </div>
+              </div>
+            </div>
             <div className="admin-body">
               <div className="admin-left">
                 {loading ? (
-                  <div className="admin-empty">Loading…</div>
-                ) : filteredProfiles.length === 0 ? (
-                  <div className="admin-empty">No users match this filter.</div>
+                  <div className="admin-users-skel" aria-busy="true" aria-label="Loading users">
+                    {[0, 1, 2, 3, 4].map(i => (
+                      <div key={i} className="admin-skel-row">
+                        <span className="admin-skel admin-skel-avatar" />
+                        <span className="admin-skel admin-skel-line" />
+                      </div>
+                    ))}
+                  </div>
+                ) : visibleProfiles.length === 0 ? (
+                  <div className="admin-empty admin-users-empty">
+                    <SearchX size={24} strokeWidth={1.5} aria-hidden="true" />
+                    <p>{userQuery ? `No users match “${userSearch.trim()}”` : 'No users match this filter'}</p>
+                    {(userQuery || activeFilter) && (
+                      <button type="button" className="admin-export-btn" onClick={() => { setUserSearch(''); setActiveFilter(null); }}>
+                        Clear search and filters
+                      </button>
+                    )}
+                  </div>
                 ) : (
-                  <div style={{ overflowX: 'auto' }}>
-                    <table className="admin-table">
+                  <div className="admin-users-scroll">
+                    <table className="admin-table admin-users-table">
                       <thead>
                         <tr>
-                          <th>Name</th><th>Dept / Program</th><th>Status</th>
-                          <th>Joined</th><th>Role</th><th style={{ textAlign: 'center' }}>Requests</th>
+                          <th scope="col">User</th>
+                          <th scope="col" className="col-program">Program</th>
+                          <th scope="col" className="col-status">Status</th>
+                          <th scope="col">Role</th>
+                          <th scope="col" className="col-num">Requests</th>
+                          <th scope="col" className="col-joined">Joined</th>
                         </tr>
                       </thead>
                       <tbody>
-                        {filteredProfiles.map(p => {
+                        {visibleProfiles.map(p => {
                           const dotColor = STATUS_DOT_COLOR[p.status] || '#9ca3af';
                           const isSelected = selectedUser?.id === p.id;
                           const reqCount = getUserReqCount(p.id, p.role);
-                          const avatarBg = p.avatar_color || nameToColor(p.full_name || '');
                           const deptOrProgram = isFacultyRole(p.role)
                             ? (p.program || p.department || 'CCS')
                             : (p.program ? ((p.program.match(/\(([^)]+)\)/) || [])[1] || p.program) : '—');
                           const studentNo = p.role === 'student' && p.email ? p.email.split('@')[0] : null;
+                          const isInactive = p.is_active === false;
                           return (
-                            <tr key={p.id} className={`clickable${isSelected ? ' row-selected' : ''}`} onClick={() => setSelectedUser(prev => prev?.id === p.id ? null : p)}>
-                              <td style={{ fontWeight: 600 }}>
-                                <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
-                                  <div style={{ width: 30, height: 30, borderRadius: '50%', background: avatarBg, color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.68rem', fontWeight: 800, flexShrink: 0 }}>
-                                    {getInitials(p.full_name)}
-                                  </div>
-                                  <div>
-                                    <div>{p.full_name || '—'}</div>
-                                    {studentNo && <div style={{ fontSize: '0.68rem', color: 'var(--text-muted)', fontWeight: 500 }}>{studentNo}</div>}
-                                  </div>
-                                </div>
-                              </td>
-                              <td style={{ color: 'var(--text-muted)' }}>{deptOrProgram}</td>
+                            <tr
+                              key={p.id}
+                              className={`clickable${isSelected ? ' row-selected' : ''}${isInactive ? ' is-inactive' : ''}`}
+                              onClick={() => setSelectedUser(prev => prev?.id === p.id ? null : p)}
+                            >
                               <td>
+                                <button
+                                  type="button"
+                                  className="admin-user-btn"
+                                  aria-expanded={isSelected}
+                                  aria-controls={isSelected ? 'admin-user-detail' : undefined}
+                                >
+                                  <span className="admin-avatar" aria-hidden="true">
+                                    {getInitials(p.full_name)}
+                                  </span>
+                                  <span className="admin-user-text">
+                                    <span className="admin-user-name">{p.full_name || '—'}</span>
+                                    {(studentNo || isInactive) && (
+                                      <span className="admin-user-sub">
+                                        {studentNo}
+                                        {isInactive && <span className="admin-inactive-tag">Deactivated</span>}
+                                      </span>
+                                    )}
+                                    <span className="admin-user-meta">
+                                      {deptOrProgram}
+                                      {isFacultyRole(p.role) && p.status && (
+                                        <>
+                                          <span aria-hidden="true">·</span>
+                                          <span className="admin-status-dot" style={{ background: dotColor, marginRight: 0 }} />
+                                          {p.status}
+                                        </>
+                                      )}
+                                    </span>
+                                  </span>
+                                </button>
+                              </td>
+                              <td className="col-program">
+                                {deptOrProgram === '—'
+                                  ? <span className="admin-muted">—</span>
+                                  : <span className="admin-prog-chip" title={p.program || deptOrProgram}>{deptOrProgram}</span>}
+                              </td>
+                              <td className="col-status">
                                 {isFacultyRole(p.role)
-                                  ? <><span className="admin-status-dot" style={{ background: dotColor }} />{p.status || '—'}</>
-                                  : <span style={{ color: 'var(--text-muted)' }}>—</span>
+                                  ? <span className="admin-status"><span className="admin-status-dot" style={{ background: dotColor }} />{p.status || '—'}</span>
+                                  : <span className="admin-muted">—</span>
                                 }
                               </td>
-                              <td style={{ color: 'var(--text-muted)', fontSize: '0.78rem' }}>{fmtDate(p.created_at)}</td>
                               <td>
                                 <span className={`admin-role-badge ${roleBadge(p.role).cls}`}>
                                   {roleBadge(p.role).label}
                                 </span>
                               </td>
-                              <td style={{ textAlign: 'center' }}><span className="admin-req-count">{reqCount}</span></td>
+                              <td className="col-num"><span className={`admin-req-count${reqCount > 0 ? ' has' : ''}`}>{reqCount}</span></td>
+                              <td className="col-joined">{fmtDate(p.created_at)}</td>
                             </tr>
                           );
                         })}
@@ -1055,9 +1600,9 @@ const AdminContent = ({ viewerRole = 'dean', viewerProgram = null, focusRequestI
               </div>
 
               {selectedUser && (
-                <div className="admin-detail-panel">
+                <div className="admin-detail-panel" id="admin-user-detail" role="region" aria-label={`Details for ${selectedUser.full_name || 'user'}`}>
                   <div className="admin-detail-head">
-                    <div className="admin-detail-avatar" style={{ background: selectedUser.avatar_color || nameToColor(selectedUser.full_name || '') }}>
+                    <div className="admin-detail-avatar" aria-hidden="true">
                       {getInitials(selectedUser.full_name)}
                     </div>
                     <div className="admin-detail-info">
@@ -1069,7 +1614,7 @@ const AdminContent = ({ viewerRole = 'dean', viewerProgram = null, focusRequestI
                         {isFacultyRole(selectedUser.role)
                           ? <span>{selectedUser.program || selectedUser.department || 'CCS'}</span>
                           : selectedUser.email
-                            ? <span style={{ fontFamily: 'ui-monospace, monospace', fontSize: '0.68rem', fontWeight: 700, color: 'var(--text-secondary)' }}>{selectedUser.email.split('@')[0]}</span>
+                            ? <span>{selectedUser.email.split('@')[0]}</span>
                             : null
                         }
                         {selectedUser.role === 'student' && selectedUser.program && (
@@ -1083,15 +1628,15 @@ const AdminContent = ({ viewerRole = 'dean', viewerProgram = null, focusRequestI
                         )}
                       </div>
                     </div>
-                    <button className="admin-detail-close" onClick={() => setSelectedUser(null)}><X size={15} /></button>
+                    <button type="button" className="admin-detail-close" onClick={() => setSelectedUser(null)} aria-label="Close user details"><X size={16} strokeWidth={1.75} aria-hidden="true" /></button>
                   </div>
 
                   <div className="admin-detail-stats">
                     {[
-                      { val: userStats.total,     lbl: 'Total',     color: 'var(--text-primary)' },
-                      { val: userStats.pending,   lbl: 'Pending',   color: '#d97706' },
-                      { val: userStats.completed, lbl: 'Closed', color: '#16a34a' },
-                      { val: userStats.declined,  lbl: 'Declined',  color: '#dc2626' },
+                      { val: userStats.total,     lbl: 'Total',     color: 'var(--adm-ink)' },
+                      { val: userStats.pending,   lbl: 'Pending',   color: 'var(--adm-pending-ink)' },
+                      { val: userStats.completed, lbl: 'Closed',    color: 'var(--adm-completed-ink)' },
+                      { val: userStats.declined,  lbl: 'Declined',  color: 'var(--adm-declined-ink)' },
                     ].map(s => (
                       <div className="admin-detail-stat" key={s.lbl}>
                         <div className="admin-detail-stat-val" style={{ color: s.color }}>{s.val}</div>
@@ -1103,14 +1648,15 @@ const AdminContent = ({ viewerRole = 'dean', viewerProgram = null, focusRequestI
                   {isDean && selectedUser.id !== user?.id && (
                     <div className="admin-toggle-row">
                       <div>
-                        <div className="admin-toggle-label">Account Status</div>
+                        <div className="admin-toggle-label">Account status</div>
                         <div className="admin-toggle-hint">
                           {selectedUser.is_active !== false ? 'Active — user can log in and use the system' : 'Deactivated — user cannot book or be booked'}
                         </div>
                       </div>
-                      <label className="admin-toggle-switch" aria-label={selectedUser.is_active !== false ? 'Deactivate account' : 'Activate account'}>
+                      <label className="admin-toggle-switch">
                         <input
                           type="checkbox"
+                          aria-label={selectedUser.is_active !== false ? 'Deactivate account' : 'Activate account'}
                           checked={selectedUser.is_active !== false}
                           onChange={() => handleToggleActive(selectedUser.id, selectedUser.is_active !== false)}
                           disabled={togglingActive}
@@ -1130,16 +1676,17 @@ const AdminContent = ({ viewerRole = 'dean', viewerProgram = null, focusRequestI
                       </div>
                       <button
                         onClick={() => setRoleModal({ user: selectedUser, newRole: REASSIGNABLE_ROLES.includes(selectedUser.role) ? selectedUser.role : 'student' })}
-                        style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '0.45rem 0.9rem', borderRadius: 9, border: '1.5px solid #1a2d5a', background: '#fff', color: '#1a2d5a', fontWeight: 700, fontSize: '0.8rem', cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' }}
+                        type="button"
+                        className="admin-role-btn"
                       >
-                        <UserCog size={14} /> Change Role
+                        <UserCog size={16} strokeWidth={1.75} aria-hidden="true" /> Change role
                       </button>
                     </div>
                   )}
 
                   <div className="admin-detail-history">
                     <p className="admin-detail-hist-title">
-                      {isFacultyRole(selectedUser.role) ? 'Requests Received' : 'Requests Made'}
+                      {isFacultyRole(selectedUser.role) ? 'Requests received' : 'Requests made'}
                     </p>
                     {userRequests.length === 0 ? (
                       <div className="admin-detail-empty">No requests found.</div>
@@ -1164,8 +1711,8 @@ const AdminContent = ({ viewerRole = 'dean', viewerProgram = null, focusRequestI
                 </div>
               )}
             </div>
-          </div>
-        </>
+          </section>
+        </div>
       )}
 
       {/* ── APPOINTMENTS TAB ── */}

@@ -1,12 +1,12 @@
-import { statusLabel, ACTIVE_REQUEST_STATUSES } from '../../utils/constants';
+import { statusLabel, institutionStatusLabel, ACTIVE_REQUEST_STATUSES, COMPLETION_STATUSES, DEPARTMENTS, DEAN_CLOSE_RANGE_MAX_DAYS, INSTITUTION_STATUS, INSTITUTION_BADGE_STATUSES, INSTITUTION_STATUS_FILTERS } from '../../utils/constants';
 import React, { useState, useEffect, useRef, useMemo } from 'react';
-import { CalendarDays, Clock, MapPin, Plus, Ban, Activity, Trash2, X, Pencil, Check } from 'lucide-react';
+import { CalendarDays, Clock, MapPin, Plus, Ban, Activity, Trash2, X, Pencil, Check, TriangleAlert } from 'lucide-react';
 import { useAuth } from '../../hooks/useAuth';
-import { getFacultyRequests, getFacultySchedules, createSchedule, updateSchedule, deleteSchedule, getBlockedDates, createBlockedDate, deleteBlockedDate, setOutOfOffice, getProfile, getDeanBlockedDates, removeDeanBlockedDate, notifyAllUsers, deanCountBookingsOnDate, deanCloseDate } from '../../supabase/api';
-import { subscribeToRequests, subscribeToSchedules, subscribeToSlotFills, subscribeToStudentProfiles } from '../../supabase/realtime';
+import { getFacultyRequests, getFacultySchedules, createSchedule, updateSchedule, deleteSchedule, getBlockedDates, createBlockedDate, deleteBlockedDate, setOutOfOffice, getProfile, getDeanBlockedDates, removeDeanBlockedDate, notifyAllUsers, deanCountBookingsOnDate, deanCloseDate, deanCloseDateRange, getAllRequestsAdmin, getAllProfiles } from '../../supabase/api';
+import { subscribeToRequests, subscribeToSchedules, subscribeToSlotFills, subscribeToStudentProfiles, subscribeToAllRequests } from '../../supabase/realtime';
 import { toast, optimistic } from '../../supabase/ux';
 import SharedCalendarGrid, { STATUS_STYLES, WEEKDAYS, MONTH_NAMES, fmt12, calendarSharedStyles } from '../../components/SharedCalendarGrid';
-import { getInitials, formatDate, withFollowupEvents } from '../../utils/dateUtils';
+import { getInitials, formatDate, withFollowupEvents, enumerateDateRange } from '../../utils/dateUtils';
 
 /* ── Faculty-specific styles (shared grid styles come from calendarSharedStyles) ── */
 const facultyCalStyles = `
@@ -14,17 +14,14 @@ const facultyCalStyles = `
 
 .fcp-layout {
   display: flex;
-  gap: calc(1.5rem + 10px);
+  gap: clamp(0.75rem, 2vw, calc(1.5rem + 10px));
   align-items: flex-start;
-  width: fit-content;
+  width: 100%;
+  max-width: 1200px;
   margin: 0 auto;
 }
 .fcp-layout .sc-right { height: 100%; overflow-y: auto; }
 .fcp-layout .sc-day-dean-blocked { cursor: pointer !important; }
-@media (min-width: 1201px) {
-  .fcp-layout-wide .sc-left { min-width: clamp(640px, 58vw, 880px); }
-  .fcp-layout-wide .sc-day, .fcp-layout-wide .sc-day-empty { min-height: clamp(72px, 10vh, 96px); }
-}
 
 /* Stack right panel below calendar when viewport is too narrow */
 @media (max-width: 1200px) {
@@ -60,13 +57,11 @@ const facultyCalStyles = `
   padding: 2px 6px; border-radius: 5px;
   font-size: 0.64rem; font-weight: 700;
   background: #dbeafe; color: #1e40af;
+  border: 1px solid rgba(59,130,246,0.3);
   box-sizing: border-box;
 }
 @media (max-width: 600px) {
   .fcp-slot-badge { font-size: 0.68rem; padding: 2px 5px; }
-}
-  border: 1px solid rgba(59,130,246,0.3);
-  white-space: nowrap;
 }
 .fcp-slot-badge.has-pending { background: #fef3c7; color: #7c5200; border-color: rgba(217,119,6,0.3); }
 .fcp-slot-badge.blocked { background: #f3f4f6; color: #374151; border-color: #9ca3af; font-weight: 800; }
@@ -360,6 +355,70 @@ const facultyCalStyles = `
 .fcp-al-item:last-child { border-bottom: none; }
 .fcp-al-desc { font-size: 0.86rem; font-weight: 600; color: var(--text-primary); margin: 0 0 0.2rem; }
 .fcp-al-time { font-size: 0.74rem; color: var(--text-muted); margin: 0; }
+
+/* ── Institution calendar (Dean / Program Chair) ── */
+.fcp-inst-badges { display: flex; gap: 3px; min-width: 0; overflow: hidden; container-type: inline-size; }
+.fcp-inst-badge {
+  display: inline-flex; align-items: center; gap: 3px; min-width: 0; flex: 0 1 auto;
+  padding: 1px 5px; border-radius: 5px; border: 1px solid;
+  font-size: 0.62rem; font-weight: 700; line-height: 1.3; white-space: nowrap; overflow: hidden;
+}
+.fcp-inst-badge-word { overflow: hidden; text-overflow: ellipsis; }
+@container (max-width: 90px) { .fcp-inst-badge-word { display: none; } }
+@media (max-width: 600px) { .fcp-inst-badges { display: none; } }
+.fcp-inst-filters {
+  display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center;
+  padding: 0.45rem 1.4rem; border-bottom: 2px solid #94a3b8; background: #f8f9fc;
+}
+.faculty-dashboard-wrapper.dark .fcp-inst-filters { background: rgba(12,14,26,0.97); border-color: rgba(99,102,241,0.2); }
+.fcp-inst-select {
+  flex: 1 1 150px; min-width: 0; padding: 0.3rem 0.5rem; border-radius: 7px;
+  border: 1.5px solid var(--border-color, #d1d5db); background: var(--card-bg, #fff);
+  color: var(--text-primary); font-family: inherit; font-size: 0.76rem; outline: none;
+}
+.fcp-inst-select:focus { border-color: #1a2d5a; }
+.fcp-inst-select:focus-visible { outline: 2px solid #6366f1; outline-offset: 1px; }
+.faculty-dashboard-wrapper.dark .fcp-inst-select:focus-visible { outline-color: #a5b4fc; }
+.fcp-inst-summary { padding: 12px 16px; border-bottom: 1px solid var(--card-border, #e5e8f0); }
+.fcp-inst-summary-title { margin: 0 0 8px; font-size: 13px; line-height: 20px; font-weight: 600; color: var(--text-secondary); }
+.fcp-inst-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.fcp-inst-chip {
+  display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 8px; border-radius: 6px;
+  border: 1px solid var(--card-border, #e5e8f0); background: var(--bg-primary, #f0f2f8);
+  font-size: 12px; line-height: 16px; color: var(--text-secondary); white-space: nowrap;
+}
+.fcp-inst-chip-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+.fcp-inst-chip-n { font-weight: 600; color: var(--text-primary); }
+.fcp-inst-group { border-bottom: 1px solid var(--card-border, #e5e8f0); padding-bottom: 4px; }
+.fcp-inst-group:last-child { border-bottom: none; }
+.fcp-inst-group-head { display: flex; align-items: center; gap: 8px; padding: 12px 16px 4px; }
+.fcp-inst-group-name {
+  flex: 1; min-width: 0; font-size: 14px; line-height: 20px; font-weight: 600; color: var(--text-primary);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.fcp-inst-group-count { font-size: 12px; line-height: 16px; color: var(--text-muted); flex-shrink: 0; }
+.fcp-inst-row { display: flex; flex-direction: column; gap: 4px; margin: 0 8px; padding: 10px 8px; border-radius: 8px; }
+.fcp-inst-row + .fcp-inst-row { border-top: 1px solid var(--card-border, #e5e8f0); border-top-left-radius: 0; border-top-right-radius: 0; }
+.fcp-inst-row-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.fcp-inst-time { font-size: 12px; line-height: 20px; font-weight: 600; color: var(--text-secondary); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.fcp-inst-student { font-size: 14px; line-height: 20px; font-weight: 600; color: var(--text-primary); overflow-wrap: anywhere; }
+.fcp-inst-meta { font-size: 12px; line-height: 16px; color: var(--text-muted); display: flex; align-items: center; gap: 4px; min-width: 0; }
+.fcp-inst-meta svg { flex-shrink: 0; }
+.fcp-inst-subject { font-size: 12px; line-height: 16px; color: var(--text-secondary); overflow-wrap: anywhere; }
+.fcp-inst-flags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 2px; }
+.fcp-inst-flag { font-size: 12px; line-height: 16px; font-weight: 600; padding: 1px 8px; border-radius: 6px; border: 1px solid; white-space: nowrap; }
+.fcp-inst-status {
+  display: inline-flex; align-items: center; justify-content: center; min-width: 76px; height: 22px; padding: 0 8px;
+  font-size: 12px; line-height: 16px; font-weight: 600; border-radius: 6px; border: 1px solid; white-space: nowrap; flex-shrink: 0; box-sizing: border-box;
+}
+.fcp-close-mode { display: flex; gap: 0.35rem; margin-bottom: 0.6rem; }
+.fcp-close-mode-btn {
+  flex: 1; padding: 0.35rem 0.5rem; border-radius: 7px;
+  border: 1.5px solid var(--border-color, #d1d5db); background: transparent;
+  color: var(--text-secondary); font-size: 0.74rem; font-weight: 700; cursor: pointer; font-family: inherit;
+}
+.fcp-close-mode-btn.active { background: #1a2d5a; color: #fff; border-color: #1a2d5a; }
+.fcp-close-range-note { margin-top: 0.4rem; font-size: 0.72rem; color: var(--text-muted); }
 /* Short or small laptop screens */
 @media (pointer: fine) and (min-width: 1201px) and (max-height: 760px) {
   .fcp-layout-wide .sc-day, .fcp-layout-wide .sc-day-empty { min-height: clamp(52px, 8.5vh, 64px); }
@@ -372,6 +431,9 @@ const facultyCalStyles = `
 // ─── Blocked dates helpers ───────────────────────────────────────────────────
 const normBlock = (row) => ({ id: row.id, from: row.from_date, to: row.to_date, reason: row.reason || '' });
 const findBlock = (list, dateStr) => list.find(b => dateStr >= b.from && dateStr <= b.to) || null;
+
+// Mirrors AdminContent scoping: faculty with no program count as CCS
+const facultyInDept = (p, dept) => (p.program ? p.program === dept : dept === 'CCS');
 
 const toMinutes = (t) => { const [h, m] = String(t || '').split(':').map(Number); return h * 60 + (m || 0); };
 const DurationHint = ({ start, end, duration }) => {
@@ -435,7 +497,38 @@ const FacultyCalendarPage = ({ onTabChange, role, mode = 'institution' }) => {
   const isDean = !isPersonal && userRole === 'dean';
   const isPC = !isPersonal && userRole === 'program_chair';
   const [rawRequests, setRequests] = useState([]);
-  const requests = useMemo(() => withFollowupEvents(rawRequests), [rawRequests]);
+  const [allProfiles, setAllProfiles] = useState([]);
+  const [viewerProgram, setViewerProgram] = useState(null);
+  const [deanProgram, setDeanProgram] = useState('All');
+  const [facultyFilter, setFacultyFilter] = useState('All');
+  const isInstitutionView = isDean || isPC;
+  const institutionScopeProgram = isPC ? viewerProgram : (deanProgram === 'All' ? null : deanProgram);
+  const isInstitutionScoped = isPC || institutionScopeProgram !== null;
+  const pcWithoutProgram = isPC && !viewerProgram;
+  const institutionFacultyProfiles = useMemo(() => {
+    if (pcWithoutProgram) return [];
+    const scoped = institutionScopeProgram
+      ? allProfiles.filter(p => {
+          if (p.role === 'faculty') return facultyInDept(p, institutionScopeProgram);
+          if (p.role === 'program_chair') return isDean && p.program === institutionScopeProgram;
+          return false;
+        })
+      : allProfiles;
+    return scoped.filter(p => p.role === 'faculty' || p.role === 'program_chair');
+  }, [allProfiles, institutionScopeProgram, isDean, pcWithoutProgram]);
+  const institutionRequests = useMemo(() => {
+    let list = rawRequests;
+    if (isInstitutionScoped) {
+      const ids = new Set(institutionFacultyProfiles.map(p => p.id));
+      list = list.filter(r => ids.has(r.facultyId));
+    }
+    if (facultyFilter !== 'All') list = list.filter(r => r.facultyId === facultyFilter);
+    return list;
+  }, [rawRequests, isInstitutionScoped, institutionFacultyProfiles, facultyFilter]);
+  const requests = useMemo(
+    () => withFollowupEvents(isInstitutionView ? institutionRequests : rawRequests),
+    [isInstitutionView, institutionRequests, rawRequests]
+  );
   const [schedules, setSchedules] = useState([]);
   const [loading, setLoading] = useState(true);
   const [currentDate, setCurrentDate] = useState(new Date());
@@ -471,9 +564,28 @@ const FacultyCalendarPage = ({ onTabChange, role, mode = 'institution' }) => {
   const [bdReason, setBdReason] = useState('');
   const [bdSaving, setBdSaving] = useState(false);
 
+  const [closeMode, setCloseMode] = useState('single');
+  const [rangeFrom, setRangeFrom] = useState(todayIso);
+  const [rangeTo, setRangeTo] = useState(todayIso);
+  const [rangePlan, setRangePlan] = useState(null);
+  const [rangeSubmitting, setRangeSubmitting] = useState(false);
+  const rangeCheckRef = useRef(0);
+
   useEffect(() => {
     if (!user) return;
     const fetchData = async () => {
+      if (isInstitutionView) {
+        const [reqs, profiles, blocks, profile, deanBlocks] = await Promise.all([
+          getAllRequestsAdmin(), getAllProfiles(), getBlockedDates(user.id), getProfile(user.id), getDeanBlockedDates(),
+        ]);
+        setRequests(reqs);
+        setAllProfiles(profiles);
+        setBlockedDates(blocks.map(normBlock));
+        setDeanBlockedList(deanBlocks || []);
+        setViewerProgram(profile?.program || profile?.department || null);
+        setLoading(false);
+        return;
+      }
       const [reqs, scheds, blocks, profile, deanBlocks] = await Promise.all([
         getFacultyRequests(user.id), getFacultySchedules(user.id), getBlockedDates(user.id), getProfile(user.id), getDeanBlockedDates(),
       ]);
@@ -488,10 +600,6 @@ const FacultyCalendarPage = ({ onTabChange, role, mode = 'institution' }) => {
       setLoading(false);
     };
     fetchData();
-    const unsubReqs = subscribeToRequests(user.id, 'faculty', setRequests, () => getFacultyRequests(user.id));
-    const unsubScheds = subscribeToSchedules(user.id, setSchedules, () => getFacultySchedules(user.id));
-    // Refetch schedules (with updated filled counts) whenever a request is inserted/updated/deleted
-    const unsubFills = subscribeToSlotFills(user.id, () => getFacultySchedules(user.id), setSchedules);
     // Patch student avatar/color/name in calendar request rows without a full refetch
     const unsubProfiles = subscribeToStudentProfiles((updated) => {
       setRequests(prev => prev.map(r =>
@@ -500,8 +608,16 @@ const FacultyCalendarPage = ({ onTabChange, role, mode = 'institution' }) => {
           : r
       ));
     }, user.id);
+    if (isInstitutionView) {
+      const unsubAllReqs = subscribeToAllRequests(getAllRequestsAdmin, setRequests, user.id);
+      return () => { unsubAllReqs(); unsubProfiles(); };
+    }
+    const unsubReqs = subscribeToRequests(user.id, 'faculty', setRequests, () => getFacultyRequests(user.id));
+    const unsubScheds = subscribeToSchedules(user.id, setSchedules, () => getFacultySchedules(user.id));
+    // Refetch schedules (with updated filled counts) whenever a request is inserted/updated/deleted
+    const unsubFills = subscribeToSlotFills(user.id, () => getFacultySchedules(user.id), setSchedules);
     return () => { unsubReqs(); unsubScheds(); unsubFills(); unsubProfiles(); };
-  }, [user]);
+  }, [user, isInstitutionView]);
 
   const year  = currentDate.getFullYear();
   const month = currentDate.getMonth();
@@ -790,12 +906,264 @@ const FacultyCalendarPage = ({ onTabChange, role, mode = 'institution' }) => {
     );
   };
 
+  const handleReviewRange = () => {
+    if (!rangeFrom || !rangeTo) { toast.error('Please select a start and end date.'); return; }
+    if (rangeTo < rangeFrom) { toast.error('The end date must be on or after the start date.'); return; }
+    if (rangeFrom < todayStr) { toast.error('Cannot close dates in the past.'); return; }
+    const reason = newBlockReason.trim();
+    if (!reason) { toast.error('Please enter a reason.'); return; }
+    const dates = enumerateDateRange(rangeFrom, rangeTo);
+    if (dates.length > DEAN_CLOSE_RANGE_MAX_DAYS) { toast.error(`Ranges are limited to ${DEAN_CLOSE_RANGE_MAX_DAYS} days.`); return; }
+    const toClose = dates.filter(d => !deanBlockedDatesSet.has(d));
+    if (toClose.length === 0) { toast.error('Every date in this range is already closed.'); return; }
+    const token = ++rangeCheckRef.current;
+    setRangePlan({ dates: toClose, alreadyClosed: dates.length - toClose.length, reason, done: 0, bookings: 0, unknown: 0 });
+    (async () => {
+      let bookings = 0;
+      let unknown = 0;
+      for (let i = 0; i < toClose.length; i++) {
+        const n = await deanCountBookingsOnDate(toClose[i]);
+        if (rangeCheckRef.current !== token) return;
+        if (n === null) unknown++; else bookings += n;
+        setRangePlan(p => (p ? { ...p, done: i + 1, bookings, unknown } : p));
+      }
+    })();
+  };
+
+  const cancelRangePlan = () => {
+    rangeCheckRef.current++;
+    setRangePlan(null);
+  };
+
+  const confirmCloseRange = async () => {
+    if (!rangePlan) return;
+    const plan = rangePlan;
+    setRangeSubmitting(true);
+    const result = await deanCloseDateRange(plan.dates, plan.reason);
+    setRangeSubmitting(false);
+    setRangePlan(null);
+    const closedDates = result.closed.map(c => c.date).sort();
+    if (closedDates.length) {
+      setDeanBlockedList(prev => [...prev, ...result.closed.map(c => ({ id: c.id, date: c.date, reason: c.reason }))].sort((a, b) => a.date.localeCompare(b.date)));
+      setNewBlockReason('');
+      const first = formatDate(closedDates[0]);
+      const last = formatDate(closedDates[closedDates.length - 1]);
+      const span = closedDates.length === 1 ? first : `${first} to ${last}`;
+      notifyAllUsers(
+        'institution_closed',
+        `The Dean has closed ${span} for the whole institution (${plan.reason}). Consultations cannot be booked on ${closedDates.length === 1 ? 'this date' : 'these dates'}.`,
+        user?.id
+      );
+      toast.success(`${closedDates.length} date${closedDates.length === 1 ? '' : 's'} closed. ${result.cancelled} booking${result.cancelled === 1 ? ' was' : 's were'} cancelled.`);
+    }
+    if (result.skipped.length) toast.warning(`${result.skipped.length} date${result.skipped.length === 1 ? '' : 's'} skipped (already closed, in the past, or beyond the ${DEAN_CLOSE_RANGE_MAX_DAYS}-day limit).`);
+    if (result.failed.length) toast.error(`Could not close ${result.failed.length} date${result.failed.length === 1 ? '' : 's'}: ${result.failed.map(formatDate).join(', ')}.`);
+    if (!closedDates.length && !result.failed.length) toast.error('No dates were closed.');
+  };
+
+  const institutionFilterExtra = isInstitutionView ? (
+    <div className="fcp-inst-filters">
+      {isDean && (
+        <select
+          className="fcp-inst-select"
+          aria-label="Filter by program"
+          value={deanProgram}
+          onChange={e => { setDeanProgram(e.target.value); setFacultyFilter('All'); }}
+        >
+          <option value="All">All programs</option>
+          {DEPARTMENTS.map(d => <option key={d} value={d}>{d}</option>)}
+        </select>
+      )}
+      <select className="fcp-inst-select" aria-label="Filter by faculty" value={facultyFilter} onChange={e => setFacultyFilter(e.target.value)}>
+        <option value="All">All faculty</option>
+        {institutionFacultyProfiles.map(p => <option key={p.id} value={p.id}>{p.full_name || p.email}</option>)}
+      </select>
+    </div>
+  ) : null;
+
+  const instBadgeStyle = (status) => (
+    status === INSTITUTION_STATUS.DECLINED || status === INSTITUTION_STATUS.CANCELLED
+      ? STATUS_STYLES.Cancelled
+      : STATUS_STYLES[status]
+  );
+  const institutionBadgeStatuses = statusFilter === 'All' ? INSTITUTION_BADGE_STATUSES : [statusFilter];
+  const institutionLegend = [
+    ...INSTITUTION_BADGE_STATUSES.map(status => ({ color: instBadgeStyle(status).border, label: institutionStatusLabel(status) })),
+    ...(statusFilter === INSTITUTION_STATUS.DECLINED || statusFilter === INSTITUTION_STATUS.CANCELLED
+      ? [{ color: instBadgeStyle(statusFilter).border, label: institutionStatusLabel(statusFilter) }]
+      : []),
+    { color: '#dc2626', label: 'Institution closed' },
+  ];
+
+  const renderInstitutionCell = (d) => {
+    const dateStr   = `${year}-${String(month+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+    const isToday   = dateStr === todayStr;
+    const isSelected = dateStr === selectedDate;
+    const isPast    = dateStr < todayStr;
+    const isDeanBlocked = deanBlockedDatesSet.has(dateStr);
+    const block = findBlock(blockedDates, dateStr);
+    const dayList = filteredRequests.filter(r => r.date === dateStr && !r.isFollowup);
+    const badges = institutionBadgeStatuses
+      .map(status => ({ status, n: dayList.filter(r => r.status === status).length }))
+      .filter(b => b.n > 0);
+    const followupN = filteredRequests.filter(r => r.date === dateStr && r.isFollowup).length;
+    const ariaCounts = badges.map(b => `${b.n} ${institutionStatusLabel(b.status).toLowerCase()}`);
+    if (followupN > 0) ariaCounts.push(`${followupN} follow-up`);
+    return (
+      <div
+        key={d}
+        className={`sc-day${isToday ? ' sc-day-today' : ''}${isSelected ? ' sc-day-selected' : ''}${isDeanBlocked ? ' sc-day-dean-blocked' : ''}${block ? ' fcp-day-blocked' : ''}${isPast ? ' fcp-day-past' : ''}`}
+        onClick={() => handleDayClick(dateStr)}
+        role="button" tabIndex={0}
+        onKeyDown={e => {
+          if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); handleDayClick(dateStr); }
+        }}
+        aria-label={`${MONTH_NAMES[month]} ${d}${isDeanBlocked ? ', institution closed' : ''}${block ? ', blocked' : ''}${ariaCounts.length ? `, ${ariaCounts.join(', ')}` : ''}`}
+      >
+        <span className="sc-day-num">{d}</span>
+        {isDeanBlocked && <span className="fcp-slot-badge closed" title={deanBlockedDatesMap[dateStr] || 'Institution closed'}>Closed</span>}
+        {!isDeanBlocked && block && (
+          block.reason === 'Out of office'
+            ? <span className="fcp-slot-badge ooo" title="Out of office">Out of office</span>
+            : <span className="fcp-slot-badge blocked" title={block.reason || 'Blocked'}>Blocked</span>
+        )}
+        {!isDeanBlocked && !block && badges.length > 0 && (
+          <>
+            <span className="fcp-inst-badges">
+              {badges.map(b => {
+                const st = instBadgeStyle(b.status);
+                return (
+                  <span key={b.status} className="fcp-inst-badge" style={{ background: st.bg, color: st.color, borderColor: st.border }} title={`${b.n} ${institutionStatusLabel(b.status)}`}>
+                    {b.n}<span className="fcp-inst-badge-word">{institutionStatusLabel(b.status)}</span>
+                  </span>
+                );
+              })}
+            </span>
+            <span className="sc-mobile-dots">
+              {badges.map(b => (
+                <React.Fragment key={b.status}>
+                  <span className="sc-mobile-dot" style={{ background: instBadgeStyle(b.status).border }} />
+                  <span className="sc-mobile-count">{b.n}</span>
+                </React.Fragment>
+              ))}
+            </span>
+          </>
+        )}
+      </div>
+    );
+  };
+
+  const renderInstitutionDetail = () => {
+    if (pcWithoutProgram && !loading) {
+      return (
+        <div className="fcp-no-day">
+          <CalendarDays size={28} strokeWidth={1.5} style={{ opacity: 0.25 }} />
+          <span style={{ fontWeight: 700, color: 'var(--text-primary)' }}>No program assigned</span>
+          <span>Your account has no program, so there are no faculty or consultations to show. Ask the Dean to assign one.</span>
+        </div>
+      );
+    }
+    if (!selectedDate) {
+      return (
+        <div className="fcp-no-day">
+          <CalendarDays size={28} strokeWidth={1.5} style={{ opacity: 0.25 }} />
+          <span>Select a day to see details</span>
+        </div>
+      );
+    }
+    const dayList = filteredRequests
+      .filter(r => r.date === selectedDate)
+      .sort((a, b) => (a.startTime || '').localeCompare(b.startTime || ''));
+    const groupsByFaculty = new Map();
+    for (const r of dayList) {
+      const key = r.facultyId || r.facultyName || 'unassigned';
+      if (!groupsByFaculty.has(key)) groupsByFaculty.set(key, { key, name: r.facultyName || 'Unassigned', rows: [] });
+      groupsByFaculty.get(key).rows.push(r);
+    }
+    const groups = [...groupsByFaculty.values()].sort((a, b) => a.name.localeCompare(b.name));
+    const consultations = dayList.filter(r => !r.isFollowup);
+    const isPastDay = selectedDate < todayStr;
+    const closedNote = deanBlockedDatesSet.has(selectedDate);
+    return (
+      <div className="fcp-detail-card">
+        <div className="fcp-detail-header">
+          <p className="fcp-detail-day-label">{selectedDayLabel}</p>
+        </div>
+        {closedNote && (
+          <div style={{ margin: '0.75rem 1rem', padding: '0.7rem 0.85rem', background: '#fee2e2', border: '1px solid #fca5a5', borderRadius: 8, color: '#b91c1c', fontSize: '0.84rem' }}>
+            <strong>Institution closed</strong>{deanBlockedDatesMap[selectedDate] && <> · {deanBlockedDatesMap[selectedDate]}</>}
+          </div>
+        )}
+        {consultations.length > 0 && (
+          <div className="fcp-inst-summary">
+            <p className="fcp-inst-summary-title">{consultations.length} consultation{consultations.length === 1 ? '' : 's'}</p>
+            <div className="fcp-inst-chips">
+              {[...new Set(consultations.map(r => r.status))].map(status => {
+                const chipStyle = STATUS_STYLES[status] || STATUS_STYLES.Cancelled;
+                return (
+                  <span key={status} className="fcp-inst-chip">
+                    <span className="fcp-inst-chip-dot" style={{ background: chipStyle.border }} aria-hidden="true" />
+                    {institutionStatusLabel(status)}
+                    <span className="fcp-inst-chip-n">{consultations.filter(r => r.status === status).length}</span>
+                  </span>
+                );
+              })}
+            </div>
+          </div>
+        )}
+        {groups.length === 0 ? (
+          <div className="fcp-no-day" style={{ border: 'none', borderRadius: 0 }}>
+            <span>No consultations on this day.</span>
+          </div>
+        ) : groups.map(g => (
+          <div key={g.key} className="fcp-inst-group">
+            <div className="fcp-inst-group-head">
+              <span className="fcp-inst-group-name">{g.name}</span>
+              <span className="fcp-inst-group-count">{g.rows.length} {g.rows.length === 1 ? 'entry' : 'entries'}</span>
+            </div>
+            {g.rows.map((r, ri) => {
+              const st = STATUS_STYLES[r.status] || STATUS_STYLES.Cancelled;
+              const completion = r.completionStatus === 'no_show_student' || r.completionStatus === 'no_show_faculty'
+                ? COMPLETION_STATUSES[r.completionStatus]
+                : null;
+              const unanswered = r.status === INSTITUTION_STATUS.PENDING && isPastDay;
+              return (
+                <div key={r.id || ri} className="fcp-inst-row">
+                  <div className="fcp-inst-row-top">
+                    <span className="fcp-inst-time">{r.startTime ? `${fmt12(r.startTime)} – ${fmt12(r.endTime)}` : '—'}</span>
+                    <span className="fcp-inst-status" style={{ background: st.bg, color: st.color, borderColor: st.border }}>{institutionStatusLabel(r.status)}</span>
+                  </div>
+                  <span className="fcp-inst-student">{r.studentName || r.name || '—'}</span>
+                  <span className="fcp-inst-meta">
+                    <MapPin size={12} aria-hidden="true" /><span>{r.room || 'TBA'}</span>
+                  </span>
+                  {r.subject && <span className="fcp-inst-subject">{r.subject}</span>}
+                  {(unanswered || completion) && (
+                    <span className="fcp-inst-flags">
+                      {unanswered && (
+                        <span className="fcp-inst-flag" style={{ background: STATUS_STYLES.Pending.bg, color: STATUS_STYLES.Pending.color, borderColor: STATUS_STYLES.Pending.border }}>Unanswered</span>
+                      )}
+                      {completion && (
+                        <span className="fcp-inst-flag" style={{ background: completion.bg, color: completion.color, borderColor: completion.border }}>{completion.label}</span>
+                      )}
+                    </span>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        ))}
+      </div>
+    );
+  };
+
   // Build calendar cells using sc-* classes
   const cells = [];
   for (let i = 0; i < startDay; i++) {
     cells.push(<div key={`e-${i}`} className="sc-day-empty" />);
   }
   for (let d = 1; d <= totalDays; d++) {
+    if (isInstitutionView) { cells.push(renderInstitutionCell(d)); continue; }
     const dateStr   = `${year}-${String(month+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
     const isToday    = dateStr === todayStr;
     const isSelected = dateStr === selectedDate;
@@ -918,15 +1286,16 @@ const FacultyCalendarPage = ({ onTabChange, role, mode = 'institution' }) => {
           todayStr={todayStr}
           selectedDate={selectedDate}
           statusFilter={statusFilter}
-          filterOptions={isDean ? [] : ['All', 'Approved', 'Pending']}
+          filterOptions={isInstitutionView ? INSTITUTION_STATUS_FILTERS : ['All', 'Approved', 'Pending']}
           cells={loading ? skeletonCells : cells}
-          legendItems={isDean ? [] : [
+          legendItems={isInstitutionView ? institutionLegend : [
             { color: '#3b82f6', label: 'Open slots' },
             { color: '#d97706', label: 'Has pending' },
             { color: '#9ca3af', label: 'Blocked' },
             { color: '#dc2626', label: 'Institution Closed' },
           ]}
           headerExtra={isDean ? null : headerExtra}
+          filterExtra={institutionFilterExtra}
           onPrev={prevMonth}
           onNext={nextMonth}
           onToday={goToday}
@@ -964,7 +1333,7 @@ const FacultyCalendarPage = ({ onTabChange, role, mode = 'institution' }) => {
         <div className="sc-right" ref={detailsRef}>
 
           {/* Day detail */}
-          {selectedDate && detailData ? (
+          {isInstitutionView ? renderInstitutionDetail() : selectedDate && detailData ? (
             <div className="fcp-detail-card">
               {/* Blocked / OOO banner */}
               {(() => {
@@ -1184,24 +1553,63 @@ const FacultyCalendarPage = ({ onTabChange, role, mode = 'institution' }) => {
           {userRole === 'dean' && (
             <div className="sc-section fcp-blocked-section">
               <div className="sc-section-title">Block Institution Dates</div>
-              <div className="fcp-blocked-form">
-                <input
-                  type="date"
-                  value={newBlockDate}
-                  min={todayStr}
-                  onChange={e => setNewBlockDate(e.target.value)}
-                />
-                <input
-                  type="text"
-                  placeholder="Reason (e.g. Foundation Day)"
-                  value={newBlockReason}
-                  onChange={e => setNewBlockReason(e.target.value)}
-                  onKeyDown={e => e.key === 'Enter' && handleAddDeanBlock()}
-                />
-                <button className="fcp-blocked-add-btn" onClick={handleAddDeanBlock} disabled={submittingBlock}>
-                  {submittingBlock ? 'Adding…' : 'Add'}
-                </button>
+              <div className="fcp-close-mode" role="group" aria-label="Closure type">
+                <button type="button" className={`fcp-close-mode-btn${closeMode === 'single' ? ' active' : ''}`} aria-pressed={closeMode === 'single'} onClick={() => setCloseMode('single')}>Single date</button>
+                <button type="button" className={`fcp-close-mode-btn${closeMode === 'range' ? ' active' : ''}`} aria-pressed={closeMode === 'range'} onClick={() => setCloseMode('range')}>Date range</button>
               </div>
+              {closeMode === 'single' ? (
+                <div className="fcp-blocked-form">
+                  <input
+                    type="date"
+                    aria-label="Closure date"
+                    value={newBlockDate}
+                    min={todayStr}
+                    onChange={e => setNewBlockDate(e.target.value)}
+                  />
+                  <input
+                    type="text"
+                    aria-label="Closure reason"
+                    placeholder="Reason (e.g. Foundation Day)"
+                    value={newBlockReason}
+                    onChange={e => setNewBlockReason(e.target.value)}
+                    onKeyDown={e => e.key === 'Enter' && handleAddDeanBlock()}
+                  />
+                  <button className="fcp-blocked-add-btn" onClick={handleAddDeanBlock} disabled={submittingBlock}>
+                    {submittingBlock ? 'Adding…' : 'Add'}
+                  </button>
+                </div>
+              ) : (
+                <>
+                  <div className="fcp-blocked-form">
+                    <input
+                      type="date"
+                      aria-label="Closure range start"
+                      value={rangeFrom}
+                      min={todayStr}
+                      onChange={e => { setRangeFrom(e.target.value); if (e.target.value > rangeTo) setRangeTo(e.target.value); }}
+                    />
+                    <input
+                      type="date"
+                      aria-label="Closure range end"
+                      value={rangeTo}
+                      min={rangeFrom || todayStr}
+                      onChange={e => setRangeTo(e.target.value)}
+                    />
+                    <input
+                      type="text"
+                      aria-label="Closure reason"
+                      placeholder="Reason (e.g. Foundation Week)"
+                      value={newBlockReason}
+                      onChange={e => setNewBlockReason(e.target.value)}
+                      onKeyDown={e => e.key === 'Enter' && handleReviewRange()}
+                    />
+                    <button className="fcp-blocked-add-btn" onClick={handleReviewRange} disabled={rangeSubmitting}>
+                      Review range
+                    </button>
+                  </div>
+                  <p className="fcp-close-range-note">Up to {DEAN_CLOSE_RANGE_MAX_DAYS} days per range. Past dates and dates already closed are skipped.</p>
+                </>
+              )}
             </div>
           )}
 
@@ -1297,7 +1705,7 @@ const FacultyCalendarPage = ({ onTabChange, role, mode = 'institution' }) => {
         <div className="fcp-modal" style={{ maxWidth: 420 }} onClick={e => e.stopPropagation()}>
           <div className="fcp-modal-header">
             <p className="fcp-modal-title" style={{ color: '#b91c1c' }}>Close this date?</p>
-            <button className="fcp-modal-close" onClick={() => setConfirmBlock(false)} disabled={submittingBlock}><X size={18} /></button>
+            <button className="fcp-modal-close" onClick={() => setConfirmBlock(false)} disabled={submittingBlock} aria-label="Close"><X size={18} /></button>
           </div>
           <div className="fcp-modal-body">
             <p style={{ margin: '0 0 0.75rem', fontSize: '0.88rem', color: 'var(--text-primary)' }}>
@@ -1326,6 +1734,48 @@ const FacultyCalendarPage = ({ onTabChange, role, mode = 'institution' }) => {
       </div>
     )}
 
+    {rangePlan && (() => {
+      const checking = rangePlan.done < rangePlan.dates.length;
+      const first = formatDate(rangePlan.dates[0]);
+      const last = formatDate(rangePlan.dates[rangePlan.dates.length - 1]);
+      const span = rangePlan.dates.length === 1 ? first : `${first} to ${last}`;
+      const n = rangePlan.dates.length;
+      return (
+        <div className="fcp-modal-overlay" onClick={() => !rangeSubmitting && cancelRangePlan()}>
+          <div className="fcp-modal" style={{ maxWidth: 440 }} onClick={e => e.stopPropagation()}>
+            <div className="fcp-modal-header">
+              <p className="fcp-modal-title" style={{ color: '#b91c1c' }}>Close this date range?</p>
+              <button className="fcp-modal-close" onClick={cancelRangePlan} disabled={rangeSubmitting} aria-label="Close"><X size={18} /></button>
+            </div>
+            <div className="fcp-modal-body">
+              <p style={{ margin: '0 0 0.75rem', fontSize: '0.88rem', color: 'var(--text-primary)' }}>
+                <strong>{n} date{n === 1 ? '' : 's'}</strong> ({span}) will be closed for the whole institution ({rangePlan.reason}).
+              </p>
+              {rangePlan.alreadyClosed > 0 && (
+                <p style={{ margin: '0 0 0.75rem', fontSize: '0.84rem', color: 'var(--text-secondary)' }}>
+                  {rangePlan.alreadyClosed} already-closed date{rangePlan.alreadyClosed === 1 ? '' : 's'} in this range will be skipped.
+                </p>
+              )}
+              <p aria-live="polite" style={{ margin: 0, padding: '0.55rem 0.75rem', borderLeft: `3px solid ${!checking && rangePlan.bookings > 0 ? '#dc2626' : 'var(--border-color)'}`, fontSize: '0.84rem', color: 'var(--text-secondary)', lineHeight: 1.5 }}>
+                {checking
+                  ? `Checking existing bookings… (${rangePlan.done} of ${n})`
+                  : rangePlan.bookings > 0
+                    ? <><strong>{rangePlan.bookings} existing booking{rangePlan.bookings === 1 ? '' : 's'}</strong> in this range will be cancelled, and the affected students and faculty will be notified. Reopening the dates later does not restore them.</>
+                    : 'There are no bookings in this range.'}
+                {!checking && rangePlan.unknown > 0 && ` Couldn't check ${rangePlan.unknown} date${rangePlan.unknown === 1 ? '' : 's'}; any bookings on ${rangePlan.unknown === 1 ? 'it' : 'them'} will still be cancelled if you continue.`}
+              </p>
+            </div>
+            <div className="fcp-modal-footer">
+              <button className="fcp-modal-btn-cancel" onClick={cancelRangePlan} disabled={rangeSubmitting}>Cancel</button>
+              <button className="fcp-modal-btn-primary" style={{ background: '#dc2626', borderColor: '#dc2626' }} onClick={confirmCloseRange} disabled={rangeSubmitting || checking}>
+                {rangeSubmitting ? 'Closing…' : checking ? 'Checking…' : `Yes, close ${n} date${n === 1 ? '' : 's'}`}
+              </button>
+            </div>
+          </div>
+        </div>
+      );
+    })()}
+
     {/* ══════════════════════════════════════
         WEEKLY HOURS MODAL
     ══════════════════════════════════════ */}
@@ -1337,7 +1787,7 @@ const FacultyCalendarPage = ({ onTabChange, role, mode = 'institution' }) => {
               <p className="fcp-modal-title">Weekly Hours</p>
               <p className="fcp-modal-sub">Your recurring consultation schedule</p>
             </div>
-            <button className="fcp-modal-close" onClick={() => setModal(null)}><X size={18} /></button>
+            <button className="fcp-modal-close" onClick={() => setModal(null)} aria-label="Close"><X size={18} /></button>
           </div>
           <hr className="fcp-modal-divider" style={{ margin: '1rem 0 0' }} />
           <div className="fcp-modal-body">
@@ -1423,7 +1873,7 @@ const FacultyCalendarPage = ({ onTabChange, role, mode = 'institution' }) => {
               <p className="fcp-modal-title">Block dates</p>
               <p className="fcp-modal-sub">Students won't be able to book these dates.</p>
             </div>
-            <button className="fcp-modal-close" onClick={() => setModal(null)}><X size={18} /></button>
+            <button className="fcp-modal-close" onClick={() => setModal(null)} aria-label="Close"><X size={18} /></button>
           </div>
           <hr className="fcp-modal-divider" style={{ margin: '1rem 0 0' }} />
           <div className="fcp-modal-body">
@@ -1450,9 +1900,12 @@ const FacultyCalendarPage = ({ onTabChange, role, mode = 'institution' }) => {
             </div>
             {bdFrom && bdTo && (
               <div className={`fcp-bd-info${bdRequestsInRange.length > 0 ? ' warning' : ''}`}>
-                {bdRequestsInRange.length > 0
-                  ? `⚠ ${bdRequestsInRange.length} active booking${bdRequestsInRange.length > 1 ? 's' : ''} fall in this range.`
-                  : 'No bookings fall in this range.'}
+                {bdRequestsInRange.length > 0 ? (
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem' }}>
+                    <TriangleAlert size={14} aria-hidden="true" />
+                    {`${bdRequestsInRange.length} active booking${bdRequestsInRange.length > 1 ? 's' : ''} fall in this range.`}
+                  </span>
+                ) : 'No bookings fall in this range.'}
               </div>
             )}
           </div>
@@ -1508,7 +1961,7 @@ const FacultyCalendarPage = ({ onTabChange, role, mode = 'institution' }) => {
               <p className="fcp-modal-title">Activity log</p>
               <p className="fcp-modal-sub">{isPC ? 'Institution closed dates set by the Dean' : 'Schedule and availability updates'}</p>
             </div>
-            <button className="fcp-modal-close" onClick={() => setModal(null)}><X size={18} /></button>
+            <button className="fcp-modal-close" onClick={() => setModal(null)} aria-label="Close"><X size={18} /></button>
           </div>
           <hr className="fcp-modal-divider" style={{ margin: '1rem 0 0' }} />
           <div className="fcp-modal-body">

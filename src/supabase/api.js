@@ -1,6 +1,7 @@
 import { supabase } from './supabase';
 import { logError } from './ux';
 import { todayLocal, formatDate, formatSlotLabel } from '../utils/dateUtils';
+import { DEAN_CLOSE_RANGE_MAX_DAYS } from '../utils/constants';
 import { formatPersonName } from '../utils/authUtils';
 
 // Auto-complete Approved and auto-expire Pending requests whose date has passed.
@@ -707,6 +708,37 @@ export const deanCloseDate = async (date, reason) => {
   const { data, error } = await supabase.rpc('dean_close_date', { p_date: date, p_reason: reason });
   if (error) { logError('deanCloseDate', error); return null; }
   return typeof data === 'string' ? JSON.parse(data) : data;
+};
+
+export const deanCloseDateRange = async (dates, reason) => {
+  const closed = [];
+  const failed = [];
+  const unique = [...new Set(dates)].sort();
+  const batch = unique.slice(0, DEAN_CLOSE_RANGE_MAX_DAYS);
+  const skipped = unique.slice(DEAN_CLOSE_RANGE_MAX_DAYS);
+  let cancelled = 0;
+  if (!reason?.trim()) return { closed, skipped: unique, failed, cancelled };
+
+  const alreadyClosed = new Set((await getDeanBlockedDates()).map(d => d.date));
+  const today = todayLocal();
+  for (const date of batch) {
+    if (date < today || alreadyClosed.has(date)) { skipped.push(date); continue; }
+    let result = null;
+    try {
+      result = await deanCloseDate(date, reason.trim());
+    } catch (err) {
+      logError('deanCloseDateRange', err);
+    }
+    if (result) {
+      closed.push(result);
+      cancelled += Number(result.cancelled) || 0;
+    } else {
+      const latest = await getDeanBlockedDates();
+      if (latest.some(d => d.date === date)) skipped.push(date);
+      else failed.push(date);
+    }
+  }
+  return { closed, skipped: skipped.sort(), failed, cancelled };
 };
 
 export const removeDeanBlockedDate = async (id) => {

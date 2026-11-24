@@ -7,6 +7,8 @@ import { getFacultyRequests, updateRequestStatus, deleteRequest, markRequestSeen
 import { subscribeToRequests, subscribeToStudentProfiles } from '../../supabase/realtime';
 import { optimistic, toast } from '../../supabase/ux';
 import { fmt12 } from '../../utils/dateUtils';
+import { canExportToCalendar, buildGoogleCalendarUrl } from '../../utils/calendarExport';
+import GoogleCalendarButton from '../../components/GoogleCalendarButton';
 
 const requestStyles = `
 .frc-wrap { animation: fadeIn 0.3s ease; max-width: 1120px; margin: 0 auto; }
@@ -683,6 +685,9 @@ const FacultyRequestsContent = ({ initialFilter = 'All', focusRequestId = null, 
                     <button className="frc-btn frc-btn-archive" onClick={() => setDeleteModal({ open: true, reqId: req.id })}>
                       <Archive size={13} /> Archive
                     </button>
+                  )}
+                  {canExportToCalendar(req) && (
+                    <GoogleCalendarButton href={buildGoogleCalendarUrl(req, 'faculty')} label="Add to Calendar" compact />
                   )}
                 </div>
               </div>

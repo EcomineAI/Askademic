@@ -41,6 +41,7 @@ const dashStyles = `
   --sidebar-width:   270px;
 
   --main-bg:         #f0f2f8;
+  --header-h:        80px;
   --topbar-bg:       #ffffff;
   --topbar-border:   #e5e8f0;
   --card-bg:         #ffffff;
@@ -110,11 +111,11 @@ const dashStyles = `
 
 /* ── Sidebar collapsed (default) ── */
 .sd-sidebar .sd-brand {
-  padding: 1.2rem 0 1.2rem calc((68px - 36px) / 2); gap: 0.8rem;
+  padding: 0 0 0 calc((68px - 36px) / 2); gap: 0.8rem;
   transition: padding 0.28s cubic-bezier(0.4,0,0.2,1);
 }
 .sd-sidebar .sd-brand img { width: 36px; height: 36px; object-fit: contain; flex-shrink: 0; display: block; }
-.sd-sidebar:hover .sd-brand { padding: 1.4rem 1.3rem 1.1rem 1.3rem; }
+.sd-sidebar:hover .sd-brand { padding: 0 1.3rem; }
 
 .sd-sidebar .sd-brand-text,
 .sd-sidebar .sd-nav-label,
@@ -167,7 +168,8 @@ const dashStyles = `
 /* Brand row */
 .sd-brand {
   display: flex; align-items: center; gap: 0.8rem;
-  padding: 1.6rem 1.3rem 1.2rem 1.3rem;
+  height: var(--header-h); flex-shrink: 0;
+  padding: 0 1.3rem;
   border-bottom: 1px solid var(--sidebar-border);
   margin-bottom: 0.7rem;
 }
@@ -241,15 +243,29 @@ const dashStyles = `
 
 /* ── Main area ── */
 .sd-main {
+  position: relative; isolation: isolate;
   flex: 1; display: flex; flex-direction: column; overflow: hidden;
   padding-left: 68px;
+}
+.sd-main::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background-image: linear-gradient(rgba(255,255,255,0.72), rgba(255,255,255,0.72)), url('/BG.jpg');
+  background-size: cover;
+  background-position: center;
+  filter: blur(8px);
+  transform: scale(1.04);
+  z-index: -1;
+  pointer-events: none;
 }
 
 /* Topbar */
 .sd-topbar {
-  height: auto;
+  position: relative; z-index: 20;
+  height: var(--header-h);
   display: flex; align-items: center; justify-content: space-between;
-  padding: 1.4rem 2rem;
+  padding: 0 2rem;
   background: var(--topbar-bg);
   border-bottom: 1px solid var(--topbar-border);
   flex-shrink: 0;
@@ -309,27 +325,15 @@ const dashStyles = `
 
 /* ── Content ── */
 .sd-content {
-  position: relative; isolation: isolate;
   flex: 1; min-height: 0; overflow-y: auto; padding: 1.6rem 2rem;
   scrollbar-width: none; -ms-overflow-style: none;
   zoom: 1.18;
-}
-.sd-content::before {
-  content: '';
-  position: fixed;
-  inset: 0;
-  background-image: linear-gradient(rgba(255,255,255,0.72), rgba(255,255,255,0.72)), url('/BG.jpg');
-  background-size: cover;
-  background-position: center;
-  filter: blur(8px);
-  transform: scale(1.04);
-  z-index: -1;
-  pointer-events: none;
 }
 .sd-content::-webkit-scrollbar { display: none; }
 
 /* ── Mobile topbar (hidden on desktop) ── */
 .sd-mobile-bar {
+  position: relative; z-index: 20;
   display: none; align-items: center; justify-content: space-between;
   padding: 0.18rem 0.75rem;
   background: var(--topbar-bg); border-bottom: 1px solid var(--topbar-border);
@@ -436,7 +440,6 @@ const dashStyles = `
 /* Small laptop screens (1080p at 125% / 150% Windows scaling) */
 @media (pointer: fine) and (min-width: 769px) and (max-width: 1536px), (pointer: fine) and (min-width: 769px) and (max-height: 760px) {
   .sd-content { zoom: 1.08; }
-  .sd-topbar { padding-top: 0.7rem; padding-bottom: 0.7rem; }
   .sd-icon-btn { width: 40px; height: 40px; }
 }
 @media (pointer: fine) and (min-width: 769px) and (max-width: 1280px), (pointer: fine) and (min-width: 769px) and (max-height: 640px) {
@@ -444,7 +447,7 @@ const dashStyles = `
 }
 @media (pointer: fine) and (min-width: 769px) and (max-height: 760px) {
   .sd-sidebar .sd-nav-item { padding-top: 0.5rem; padding-bottom: 0.5rem; margin-top: 0.05rem; margin-bottom: 0.05rem; }
-  .sd-sidebar .sd-brand, .sd-sidebar:hover .sd-brand { padding-top: 0.8rem; padding-bottom: 0.7rem; margin-bottom: 0.35rem; }
+  .sd-sidebar .sd-brand, .sd-sidebar:hover .sd-brand { margin-bottom: 0.35rem; }
   .sd-sidebar:hover .sd-nav-item { margin-top: 0.05rem; margin-bottom: 0.05rem; }
   .sd-section-label { padding-top: 0.4rem; }
   .sd-user-chip { padding-top: 0.45rem; padding-bottom: 0.45rem; }

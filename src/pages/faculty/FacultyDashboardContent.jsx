@@ -6,6 +6,8 @@ import { useAuth } from '../../hooks/useAuth';
 import { getFacultyRequests, getProfile, updateRequestStatus } from '../../supabase/api';
 import { subscribeToRequests, subscribeToStudentProfiles } from '../../supabase/realtime';
 import { toast, prefetch, optimistic } from '../../supabase/ux';
+import { canExportToCalendar, buildGoogleCalendarUrl } from '../../utils/calendarExport';
+import GoogleCalendarButton from '../../components/GoogleCalendarButton';
 
 const AVATAR_COLORS = ['#2e4a87','#7c3aed','#0891b2','#0d9488','#d97706','#dc2626','#059669','#db2777'];
 const nameToAvatarColor = (name = '') => AVATAR_COLORS[(name.charCodeAt(0) || 0) % AVATAR_COLORS.length];
@@ -554,6 +556,9 @@ const FacultyDashboardContent = ({ onTabChange }) => {
             </div>
             <div className="fdc-req-actions">
               <span className="fdc-approved-badge">Approved</span>
+              {canExportToCalendar(req) && (
+                <GoogleCalendarButton href={buildGoogleCalendarUrl(req, 'faculty')} label="Add to Calendar" compact />
+              )}
               {req.date <= todayStr && (
                 <button className="fdc-cancel-btn" style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: '0.78rem', padding: '0.35rem 0.8rem', borderColor: '#1a2d5a', color: '#1a2d5a' }}
                   onClick={() => setCloseSessionModal({ open: true, req, outcome: 'completed', followupDate: '', note: '' })}>

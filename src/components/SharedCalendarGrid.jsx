@@ -110,6 +110,7 @@ export const calendarSharedStyles = `
 /* ── Filter bar ── */
 .sc-filter-bar {
   display: flex;
+  flex-wrap: wrap;
   gap: 0.5rem;
   padding: 0.7rem 1.4rem;
   border-bottom: 2px solid #94a3b8;
@@ -970,6 +971,7 @@ export const calendarSharedStyles = `
  *   cells (pre-built array of day elements),
  *   legendItems [{ color, label }],
  *   headerExtra (optional JSX slotted into the header, e.g. Google button),
+ *   filterExtra (optional JSX rendered below the status chips),
  *   onPrev, onNext, onToday, onFilterChange
  */
 const SharedCalendarGrid = ({
@@ -980,6 +982,7 @@ const SharedCalendarGrid = ({
   cells,
   legendItems,
   headerExtra,
+  filterExtra = null,
   onPrev,
   onNext,
   onToday,
@@ -1002,6 +1005,7 @@ const SharedCalendarGrid = ({
           <button
             key={f}
             className={`sc-filter-chip ${statusFilter === f ? 'active' : ''}`}
+            aria-pressed={statusFilter === f}
             onClick={() => onFilterChange(f)}
           >
             {f}
@@ -1009,6 +1013,8 @@ const SharedCalendarGrid = ({
         ))}
       </div>
     )}
+
+    {filterExtra}
 
     <div className="sc-grid">
       {WEEKDAYS.map(d => <div key={d} className="sc-weekday">{d}</div>)}

@@ -77,6 +77,7 @@ src/
                       #   COMPLETION_STATUSES, ALL_ROLES
     dateUtils.js      # formatTime, formatDate, formatDateTime, formatRelativeTime,
                       #   fmt12, getInitials, calculateStudentSlot, nextDateForDay
+    calendarExport.js # Zero-OAuth Google Calendar links & .ics file export helpers
 
 public/
   logo.png          # App icon (also used in index.html <link rel="icon">)

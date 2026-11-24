@@ -17,6 +17,8 @@ const friendlyError = (msg = '') => {
   return msg || 'Something went wrong. Please try again.';
 };
 
+const OUTRO_MS = 520;
+
 const detectRole = (val) => {
   const local = val.includes('@') ? val.split('@')[0] : val;
   if (!local) return null;
@@ -34,10 +36,13 @@ const LoginPage = () => {
   const [shake, setShake]       = useState(false);
   const [showTerms, setShowTerms]   = useState(false);
   const [pendingUser, setPendingUser] = useState(null); // { id, role } — waiting for TnC accept
+  const [leaving, setLeaving] = useState(false);
   const idRef = useRef(null);
+  const leaveTimer = useRef(null);
   const navigate = useNavigate();
 
   useEffect(() => { idRef.current?.focus(); }, []);
+  useEffect(() => () => clearTimeout(leaveTimer.current), []);
 
   const detectedRole = detectRole(identifier.trim());
 
@@ -48,10 +53,18 @@ const LoginPage = () => {
 
   const redirectByRole = (role) => {
     sessionStorage.setItem('askademic_role', role);
-    if (role === 'student') navigate('/student');
-    else if (role === 'dean') navigate('/dean');
-    else if (role === 'program_chair') navigate('/program-chair');
-    else navigate('/faculty');
+    const go = () => {
+      if (role === 'student') navigate('/student');
+      else if (role === 'dean') navigate('/dean');
+      else if (role === 'program_chair') navigate('/program-chair');
+      else navigate('/faculty');
+    };
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+      go();
+      return;
+    }
+    setLeaving(true);
+    leaveTimer.current = setTimeout(go, OUTRO_MS);
   };
 
   // Called by TermsModal after user accepts
@@ -75,6 +88,7 @@ const LoginPage = () => {
 
   const handleLogin = async (e) => {
     e.preventDefault();
+    if (leaving) return;
     const id = identifier.trim();
     if (!id || !password) {
       setError('Please fill in all fields.');
@@ -156,6 +170,55 @@ const LoginPage = () => {
           overflow-x: hidden; overflow-y: auto;
         }
 
+        .lp-shell { --lp-ease: cubic-bezier(0.22, 1, 0.36, 1); }
+        .lp-bg {
+          position: fixed; inset: 0; pointer-events: none;
+          animation: lpBgIn 800ms var(--lp-ease) backwards;
+        }
+        @keyframes lpBgIn {
+          from { opacity: 0; transform: scale(1.1); }
+          to   { opacity: 1; transform: scale(1); }
+        }
+        @keyframes lpBlobIn { from { opacity: 0; } }
+        @keyframes lpWaveIn {
+          from { opacity: 0; transform: translateY(32px); }
+          to   { opacity: 1; transform: translateY(0); }
+        }
+        .lp-wave { animation: lpWaveIn 900ms var(--lp-ease) 250ms backwards; }
+        .lp-wave-a, .lp-wave-b { transform-origin: 720px 320px; }
+        .lp-wave-a { animation: lpWaveSwayA 9s ease-in-out 1.2s infinite alternate; }
+        .lp-wave-b { animation: lpWaveSwayB 13s ease-in-out 1.2s infinite alternate; }
+        @keyframes lpWaveSwayA {
+          from { transform: translate(-56px, -12px) scaleX(1.16); }
+          to   { transform: translate(56px, 8px) scaleX(1.16); }
+        }
+        @keyframes lpWaveSwayB {
+          from { transform: translate(48px, 6px) scaleX(1.16); }
+          to   { transform: translate(-48px, -14px) scaleX(1.16); }
+        }
+
+        .lp-shell.is-leaving { animation: lpShellOut 200ms ease-in 320ms forwards; }
+        .lp-shell.is-leaving .lp-bg { animation: lpBgOut 520ms cubic-bezier(0.4, 0, 1, 1) forwards; }
+        .lp-shell.is-leaving .lp-wave { animation: lpWaveOut 420ms cubic-bezier(0.4, 0, 1, 1) forwards; }
+        .lp-shell.is-leaving .lp-card { animation: lpCardOut 360ms cubic-bezier(0.4, 0, 1, 1) forwards; pointer-events: none; }
+        @keyframes lpBgOut {
+          from { opacity: 1; transform: scale(1); }
+          to   { opacity: 0; transform: scale(1.2); }
+        }
+        @keyframes lpWaveOut {
+          from { opacity: 1; transform: translateY(0); }
+          to   { opacity: 0; transform: translateY(40px); }
+        }
+        @keyframes lpCardOut {
+          from { opacity: 1; transform: translateY(0) scale(1); }
+          to   { opacity: 0; transform: translateY(-14px) scale(0.98); }
+        }
+        @keyframes lpShellOut { to { opacity: 0; } }
+
+        @media (prefers-reduced-motion: reduce) {
+          .lp-bg, .lp-wave, .lp-wave-a, .lp-wave-b, .lp-blob, .lp-card, .lp-logo-wrap, .lp-logo-glint { animation: none !important; }
+        }
+
         .lp-blob {
           position: fixed;
           border-radius: 50%;
@@ -166,33 +229,33 @@ const LoginPage = () => {
           background: radial-gradient(circle, #c7d4ee 0%, #b8c8e8 40%, transparent 70%);
           top: -220px; left: -200px;
           filter: blur(70px); opacity: 0.9;
-          animation: blobDrift1 18s ease-in-out infinite alternate;
+          animation: blobDrift1 13s ease-in-out infinite alternate, lpBlobIn 900ms var(--lp-ease) backwards;
         }
         .lp-blob-2 {
           width: 560px; height: 560px;
           background: radial-gradient(circle, #d4c8ee 0%, #c2b8e8 40%, transparent 70%);
           bottom: -180px; right: -150px;
           filter: blur(80px); opacity: 0.75;
-          animation: blobDrift2 22s ease-in-out infinite alternate;
+          animation: blobDrift2 16s ease-in-out infinite alternate, lpBlobIn 900ms var(--lp-ease) 150ms backwards;
         }
         .lp-blob-3 {
           width: 380px; height: 380px;
           background: radial-gradient(circle, #bdd4f0 0%, #a8c4e8 50%, transparent 75%);
           top: 45%; left: 55%;
           filter: blur(60px); opacity: 0.6;
-          animation: blobDrift3 15s ease-in-out infinite alternate;
+          animation: blobDrift3 11s ease-in-out infinite alternate, lpBlobIn 900ms var(--lp-ease) 300ms backwards;
         }
         @keyframes blobDrift1 {
           from { transform: translate(0, 0) scale(1); }
-          to   { transform: translate(40px, 30px) scale(1.05); }
+          to   { transform: translate(110px, 70px) scale(1.14); }
         }
         @keyframes blobDrift2 {
           from { transform: translate(0, 0) scale(1); }
-          to   { transform: translate(-35px, -25px) scale(1.08); }
+          to   { transform: translate(-100px, -65px) scale(1.16); }
         }
         @keyframes blobDrift3 {
           from { transform: translate(0, 0) scale(1); }
-          to   { transform: translate(-20px, 30px) scale(0.95); }
+          to   { transform: translate(-80px, 90px) scale(0.88); }
         }
 
         /* ── Card ── */
@@ -473,7 +536,8 @@ const LoginPage = () => {
         }
       `}</style>
 
-      <div className="lp-shell">
+      <div className={`lp-shell${leaving ? ' is-leaving' : ''}`}>
+        <div className="lp-bg" aria-hidden="true">
         {/* Soft drifting blobs */}
         <div className="lp-blob lp-blob-1" />
         <div className="lp-blob lp-blob-2" />
@@ -481,22 +545,26 @@ const LoginPage = () => {
 
         {/* Subtle layered wave background */}
         <svg
+          className="lp-wave"
           viewBox="0 0 1440 320"
           preserveAspectRatio="none"
           aria-hidden="true"
-          style={{ position: 'fixed', bottom: 0, left: 0, width: '100%', height: '38vh', pointerEvents: 'none', zIndex: 0 }}
+          style={{ position: 'fixed', bottom: -16, left: 0, width: '100%', height: 'calc(38vh + 16px)', pointerEvents: 'none', zIndex: 0 }}
         >
           <path
+            className="lp-wave-a"
             fill="#1a2d5a"
-            fillOpacity="0.06"
+            fillOpacity="0.1"
             d="M0,192L60,181.3C120,171,240,149,360,154.7C480,160,600,192,720,197.3C840,203,960,181,1080,160C1200,139,1320,117,1380,106.7L1440,96L1440,320L1380,320C1320,320,1200,320,1080,320C960,320,840,320,720,320C600,320,480,320,360,320C240,320,120,320,60,320L0,320Z"
           />
           <path
+            className="lp-wave-b"
             fill="#3b5998"
-            fillOpacity="0.05"
+            fillOpacity="0.09"
             d="M0,256L80,240C160,224,320,192,480,197.3C640,203,800,245,960,250.7C1120,256,1280,224,1360,208L1440,192L1440,320L1360,320C1280,320,1120,320,960,320C800,320,640,320,480,320C320,320,160,320,80,320L0,320Z"
           />
         </svg>
+        </div>
 
         <div className={`lp-card${shake ? ' lp-shake' : ''}`}>
 
@@ -557,7 +625,7 @@ const LoginPage = () => {
               </div>
             </div>
 
-            <button type="submit" className="lp-btn" disabled={loading}>
+            <button type="submit" className="lp-btn" disabled={loading || leaving}>
               {loading ? 'Signing in…' : 'Sign In'}
             </button>
           </form>

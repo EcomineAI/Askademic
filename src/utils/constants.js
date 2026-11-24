@@ -62,6 +62,21 @@ export const STATUS_LABELS = {
 
 export const statusLabel = (status) => STATUS_LABELS[status]?.label || status;
 
+export const INSTITUTION_STATUS = Object.freeze({
+  PENDING: 'Pending',
+  APPROVED: 'Approved',
+  COMPLETED: 'Completed',
+  DECLINED: 'Declined',
+  CANCELLED: 'Cancelled',
+});
+export const INSTITUTION_BADGE_STATUSES = [INSTITUTION_STATUS.PENDING, INSTITUTION_STATUS.APPROVED, INSTITUTION_STATUS.COMPLETED];
+export const INSTITUTION_STATUS_FILTERS = ['All', ...Object.values(INSTITUTION_STATUS)];
+
+// Institution calendar uses "Completed" where STATUS_LABELS shows "Closed" (which collides with institution closures)
+export const institutionStatusLabel = (status) => (status === INSTITUTION_STATUS.COMPLETED ? 'Completed' : statusLabel(status));
+
+export const DEAN_CLOSE_RANGE_MAX_DAYS = 31;
+
 export const EVALUABLE_OUTCOMES = ['completed', 'no_show_faculty'];
 
 export const ACTIVE_REQUEST_STATUSES = ['Pending', 'Approved', 'Rescheduling'];
