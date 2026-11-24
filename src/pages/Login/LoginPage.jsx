@@ -533,6 +533,17 @@ const LoginPage = () => {
           .lp-terms-btn { font-size: 0.74rem; margin-top: 0.65rem; }
           .lp-footer { font-size: 0.63rem; margin-top: 0.4rem; }
           .lp-error { padding: 0.5rem 0.75rem; font-size: 0.78rem; margin-bottom: 0.7rem; border-radius: 9px; }
+          .lp-input { min-height: 48px; }
+          .lp-input.has-eye { padding-right: 3.2rem; }
+          .lp-btn { min-height: 48px; }
+          .lp-terms-btn { font-size: 0.85rem; min-height: 44px; color: #4f6492; }
+          .lp-eye { right: 2px; width: 44px; height: 44px; justify-content: center; color: #5b6b8a; }
+          .lp-sub { font-size: 0.78rem; color: #4f5f80; }
+          .lp-footer { font-size: 0.78rem; color: #5b6b8a; }
+          .lp-role-hint { font-size: 0.78rem; }
+          .lp-label { font-size: 0.82rem; }
+          .lp-input::placeholder { color: #6b7a99; }
+          .lp-error { color: #b91c1c; }
         }
       `}</style>
 
@@ -592,11 +603,12 @@ const LoginPage = () => {
 
           <form onSubmit={handleLogin}>
             <div className="lp-field">
-              <label className="lp-label">Student / Faculty ID or Email</label>
+              <label className="lp-label" htmlFor="lp-identifier">Student / Faculty ID or Email</label>
               <div className="lp-input-wrap">
                 <span className="lp-input-icon"><User size={16} /></span>
                 <input
                   ref={idRef}
+                  id="lp-identifier"
                   className="lp-input"
                   type="text"
                   placeholder="e.g. 202411561 or juan.dela.cruz"
@@ -608,10 +620,11 @@ const LoginPage = () => {
             </div>
 
             <div className="lp-field">
-              <label className="lp-label">Password</label>
+              <label className="lp-label" htmlFor="lp-password">Password</label>
               <div className="lp-input-wrap">
                 <span className="lp-input-icon"><Lock size={16} /></span>
                 <input
+                  id="lp-password"
                   className="lp-input has-eye"
                   type={showPassword ? 'text' : 'password'}
                   placeholder="Enter your password"
@@ -619,7 +632,7 @@ const LoginPage = () => {
                   onChange={e => { setPassword(e.target.value); setError(''); }}
                   autoComplete="current-password"
                 />
-                <button type="button" className="lp-eye" onClick={() => setShowPassword(s => !s)} tabIndex={-1}>
+                <button type="button" className="lp-eye" aria-label="Show password" aria-pressed={showPassword} onClick={() => setShowPassword(s => !s)}>
                   {showPassword ? <EyeOff size={17} /> : <Eye size={17} />}
                 </button>
               </div>

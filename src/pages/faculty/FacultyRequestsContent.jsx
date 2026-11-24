@@ -211,6 +211,7 @@ const requestStyles = `
   max-width: 420px; width: 100%;
   box-shadow: 0 20px 50px rgba(0,0,0,0.25);
   font-family: 'Outfit', sans-serif;
+  max-height: calc(100vh - 2rem); max-height: calc(100dvh - 2rem); overflow-y: auto;
 }
 .frc-modal-title {
   font-size: 1.15rem; font-weight: 800;
@@ -250,6 +251,11 @@ const requestStyles = `
 .frc-modal-confirm:hover { opacity: 0.88; }
 .frc-modal-confirm:disabled { opacity: 0.45; cursor: not-allowed; }
 .frc-modal-confirm.danger { background: #ef4444; }
+
+@media (pointer: coarse) {
+  .frc-btn, .frc-modal-cancel, .frc-modal-confirm, .frc-chip { min-height: 44px; }
+  .frc-actions, .frc-modal-footer { gap: 0.5rem; }
+}
 
 /* iPad / large phone */
 @media (max-width: 768px) {

@@ -121,6 +121,13 @@ const facultyStyles = `
   .fc-layout-btn-grid-only { display: none; }
 }
 
+@media (pointer: coarse) {
+  .fc-layout-btn { min-width: 44px; min-height: 44px; }
+  .fc-layout-btns { gap: 0.5rem; }
+  .request-btn, .bk-time-chip, .bk-slot-btn, .bk-submit-btn, .bk-cancel-btn, .bk-dropdown-trigger, .bk-dropdown-item { min-height: 44px; }
+  .bk-time-chips { gap: 0.5rem; }
+}
+
 @media (max-width: 600px) {
   .faculty-grid.mode-compact { grid-template-columns: repeat(2, 1fr); }
 }
@@ -140,11 +147,11 @@ const facultyStyles = `
   .faculty-ticket-main { padding: 0.6rem 0.75rem; gap: 0.22rem; }
   .faculty-avatar { width: 42px; height: 42px; }
   .faculty-name { font-size: 0.78rem; margin-bottom: 0.05rem; }
-  .faculty-dept { font-size: 0.63rem; margin-bottom: 0.2rem; }
-  .faculty-next-slot { font-size: 0.62rem; gap: 0.25rem; }
-  .faculty-status-row { font-size: 0.62rem; gap: 0.25rem; margin-bottom: 0.1rem; }
+  .faculty-dept, .faculty-grid.mode-compact .faculty-dept { font-size: 0.75rem; margin-bottom: 0.2rem; }
+  .faculty-next-slot { font-size: 0.75rem; gap: 0.25rem; }
+  .faculty-status-row { font-size: 0.75rem; gap: 0.25rem; margin-bottom: 0.1rem; }
   .faculty-status-dot { width: 6px; height: 6px; }
-  .request-btn { padding: 0.28rem 0.75rem; font-size: 0.68rem; border-radius: 7px; }
+  .request-btn, .faculty-grid.mode-compact .request-btn { padding: 0.28rem 0.75rem; font-size: 0.75rem; border-radius: 7px; }
   .faculty-grid.mode-list .faculty-ticket-stub { width: 72px; padding: 0.75rem 0; }
   .faculty-grid.mode-list .faculty-avatar { width: 44px; height: 44px; font-size: 1rem; }
   .faculty-grid.mode-list .faculty-name { font-size: 0.82rem; }
@@ -319,6 +326,7 @@ const facultyStyles = `
   width: 90%;
   max-width: 560px;
   max-height: 85vh;
+  max-height: 85dvh;
   overflow-y: auto;
   position: relative;
   box-shadow: 0 20px 60px rgba(0,0,0,0.25);
@@ -341,7 +349,7 @@ const facultyStyles = `
 }
 
 .bk-date-label {
-  font-size: 0.65rem;
+  font-size: 0.75rem;
   font-weight: 800;
   letter-spacing: 0.1em;
   color: var(--text-muted);
@@ -386,7 +394,7 @@ const facultyStyles = `
 .bk-date-cell.no-hours { opacity: 0.55; }
 
 .bk-date-cell-day {
-  font-size: 0.62rem;
+  font-size: 0.75rem;
   font-weight: 600;
   color: inherit;
   opacity: 0.7;
@@ -401,7 +409,7 @@ const facultyStyles = `
 }
 
 .bk-date-cell-sub {
-  font-size: 0.58rem;
+  font-size: 0.75rem;
   font-weight: 700;
   color: inherit;
   opacity: 0.7;
@@ -477,6 +485,9 @@ const facultyStyles = `
   padding: 0;
 }
 .bk-close-btn:hover { color: #fff; }
+@media (pointer: coarse) {
+  .bk-close-btn { min-width: 44px; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; top: 0.4rem; right: 0.5rem; }
+}
 
 .bk-day-sub {
   font-size: 0.75rem;
@@ -487,7 +498,7 @@ const facultyStyles = `
 }
 
 .bk-section-label {
-  font-size: 0.63rem;
+  font-size: 0.75rem;
   font-weight: 800;
   letter-spacing: 0.1em;
   color: var(--text-muted);
@@ -817,6 +828,8 @@ const facultyStyles = `
   justify-content: center;
   z-index: 1000;
   backdrop-filter: blur(4px);
+  padding: 1rem;
+  box-sizing: border-box;
 }
 
 .modal-card {
@@ -825,6 +838,9 @@ const facultyStyles = `
   padding: 2.5rem;
   max-width: 420px;
   width: 90%;
+  max-height: calc(100vh - 2rem);
+  max-height: calc(100dvh - 2rem);
+  overflow-y: auto;
   text-align: center;
   box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.3);
   border: 1px solid var(--card-border);
@@ -836,6 +852,9 @@ const facultyStyles = `
   padding: 2.5rem;
   max-width: 450px;
   width: 90%;
+  max-height: calc(100vh - 2rem);
+  max-height: calc(100dvh - 2rem);
+  overflow-y: auto;
   text-align: center;
   box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.3);
   border: 1px solid var(--card-border);
@@ -937,6 +956,7 @@ const facultyStyles = `
 }
 
 @media (max-width: 600px) {
+  .modal-card { padding: 1.2rem; }
   .faculty-header h1 {
     font-size: 1.5rem;
   }
@@ -970,12 +990,12 @@ const facultyStyles = `
   }
 
   .faculty-dept {
-    font-size: 0.65rem;
+    font-size: 0.75rem;
   }
 
   .consult-row {
     padding: 0.3rem 0.5rem;
-    font-size: 0.65rem;
+    font-size: 0.75rem;
   }
 
 .details-modal-card {

@@ -480,6 +480,9 @@ const DashboardContent = ({ onTabChange }) => {
           transition: opacity 0.15s;
         }
         .dc-eval-btn:hover { opacity: 0.85; }
+        @media (pointer: coarse) {
+          .dc-eval-btn { min-height: 44px; min-width: 44px; justify-content: center; }
+        }
 
         /* skeleton */
         .dc-skel {
@@ -496,14 +499,15 @@ const DashboardContent = ({ onTabChange }) => {
           .dc-stat-row { gap: 0.4rem; }
           .dc-stat-card { padding: 0.55rem 0.6rem 0.45rem; }
           .dc-stat-number { font-size: 1.35rem; }
-          .dc-stat-label { font-size: 0.66rem; }
-          .dc-stat-sub { font-size: 0.58rem; }
+          .dc-stat-label { font-size: 0.75rem; }
+          .dc-stat-sub { font-size: 0.75rem; }
+          .dc-eval-title { font-size: 0.75rem; }
           .dc-stat-icon { width: 26px; height: 26px; border-radius: 6px; }
           .dc-week-grid {
             display: flex; flex-direction: row; gap: 0.4rem;
             overflow-x: auto; overflow-y: hidden;
             -webkit-overflow-scrolling: touch;
-            touch-action: pan-x;
+            touch-action: pan-x pan-y;
             scrollbar-width: none;
             padding-bottom: 2px;
           }
@@ -545,8 +549,8 @@ const DashboardContent = ({ onTabChange }) => {
           .dc-stat-row { grid-template-columns: repeat(3, 1fr); gap: 0.4rem; }
           .dc-stat-card { padding: 0.6rem 0.65rem 0.5rem; }
           .dc-stat-number { font-size: 1.4rem; }
-          .dc-stat-label { font-size: 0.65rem; }
-          .dc-stat-sub { font-size: 0.58rem; }
+          .dc-stat-label { font-size: 0.75rem; }
+          .dc-stat-sub { font-size: 0.75rem; }
           .dc-stat-icon { width: 24px; height: 24px; border-radius: 6px; }
           .dc-day-col { flex: 0 0 76px; }
           .dc-avail-grid { grid-template-columns: 1fr; }

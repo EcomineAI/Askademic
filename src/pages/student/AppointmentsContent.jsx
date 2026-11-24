@@ -47,7 +47,7 @@ const STATUS_BADGE = {
 const OVERLAY = {
   position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.45)',
   display: 'flex', alignItems: 'center', justifyContent: 'center',
-  zIndex: 1000, backdropFilter: 'blur(3px)', padding: '1rem',
+  zIndex: 1000, backdropFilter: 'blur(3px)', padding: '1rem', boxSizing: 'border-box',
 };
 const PAD = { padding: '1.6rem 1.8rem' };
 
@@ -89,7 +89,7 @@ const STYLES = `
 /* ── Group label ── */
 .ac-group-label {
   font-size: 0.68rem; font-weight: 800; letter-spacing: 0.1em;
-  text-transform: uppercase; color: #9ca3af;
+  text-transform: uppercase; color: #6b7280;
   padding: 0.9rem 0 0.4rem;
 }
 .ac-group-label:first-child { padding-top: 0; }
@@ -103,7 +103,7 @@ const STYLES = `
   box-shadow: 0 2px 12px rgba(26,45,90,0.07);
   animation: acFadeIn 0.2s ease;
 }
-.ac-detail-ref { font-size: 0.72rem; font-weight: 700; color: #9ca3af; letter-spacing: 0.06em; text-transform: uppercase; margin-bottom: 0.5rem; }
+.ac-detail-ref { font-size: 0.72rem; font-weight: 700; color: #6b7280; letter-spacing: 0.06em; text-transform: uppercase; margin-bottom: 0.5rem; }
 .ac-detail-subject { font-size: 1.2rem; font-weight: 800; color: #1a2d5a; margin: 0 0 0.15rem; }
 .ac-detail-faculty { font-size: 0.84rem; color: #6b7280; margin-bottom: 1rem; }
 .ac-detail-info {
@@ -125,7 +125,7 @@ const STYLES = `
   border-radius: 0 8px 8px 0; padding: 0.65rem 0.9rem;
   font-size: 0.81rem; margin-bottom: 0.8rem; color: #b91c1c;
 }
-.ac-detail-hint { font-size: 0.76rem; color: #9ca3af; margin: 0 0 1rem; }
+.ac-detail-hint { font-size: 0.76rem; color: #6b7280; margin: 0 0 1rem; }
 .ac-detail-actions { display: flex; flex-direction: column; gap: 0.5rem; }
 .ac-action-btn {
   width: 100%; padding: 0.72rem; border-radius: 9px; font-family: inherit;
@@ -160,12 +160,12 @@ const STYLES = `
 
   /* Compact inline detail on mobile */
   .ac-inline-detail .ac-detail { padding: 0.75rem 0.9rem; border-radius: 10px; }
-  .ac-inline-detail .ac-detail-ref { font-size: 0.62rem; margin-bottom: 0.28rem; }
+  .ac-inline-detail .ac-detail-ref { font-size: 0.75rem; margin-bottom: 0.28rem; }
   .ac-inline-detail .ac-detail-subject { font-size: 0.95rem; margin-bottom: 0.06rem; }
   .ac-inline-detail .ac-detail-faculty { font-size: 0.74rem; margin-bottom: 0.55rem; }
   .ac-inline-detail .ac-detail-info { padding: 0.5rem 0.7rem; gap: 0.28rem; margin-bottom: 0.55rem; border-radius: 8px; }
   .ac-inline-detail .ac-detail-info-row { font-size: 0.73rem; gap: 0.32rem; }
-  .ac-inline-detail .ac-detail-hint { font-size: 0.67rem; margin-bottom: 0.55rem; }
+  .ac-inline-detail .ac-detail-hint { font-size: 0.75rem; margin-bottom: 0.55rem; }
   .ac-inline-detail .ac-detail-actions { gap: 0.3rem; }
   .ac-inline-detail .ac-action-btn { padding: 0.5rem; font-size: 0.76rem; border-radius: 8px; }
   .ac-inline-detail .ac-detail-note,
@@ -185,10 +185,19 @@ const STYLES = `
 .ac-chip:hover { border-color: #1a2d5a; color: #1a2d5a; }
 .ac-chip.active { background: #1a2d5a; border-color: #1a2d5a; color: #fff; }
 
+@media (pointer: coarse) {
+  .ac-chip, .ac-action-btn, .appt-dd-item { min-height: 44px; }
+  .ac-filter-row { gap: 0.5rem; }
+  .ac-detail-actions { gap: 0.5rem !important; }
+  .rs-date-cell, .rs-chip { min-height: 44px; }
+}
+
 /* ── Modal shared ── */
 .appt-modal {
   background: #fff; border-radius: 16px; width: 93%; max-width: 480px;
-  box-shadow: 0 24px 60px rgba(0,0,0,0.22); overflow: visible;
+  box-shadow: 0 24px 60px rgba(0,0,0,0.22); overflow-y: auto;
+  max-height: calc(100vh - 2rem); max-height: calc(100dvh - 2rem);
+  overscroll-behavior: contain;
   animation: apptPopIn 0.17s ease;
 }
 @keyframes apptPopIn {
@@ -627,7 +636,7 @@ const AppointmentsContent = ({ initialFilter = 'All', onResetFilter, focusAppoin
               </div>
             ))
           ) : filteredData.length === 0 ? (
-            <div style={{ textAlign: 'center', padding: '3rem 1.5rem', color: '#9ca3af', background: '#ffffff', borderRadius: 14, border: '1.5px solid #e5e8f0', boxShadow: '0 2px 12px rgba(26,45,90,0.07)' }}>
+            <div style={{ textAlign: 'center', padding: '3rem 1.5rem', color: '#6b7280', background: '#ffffff', borderRadius: 14, border: '1.5px solid #e5e8f0', boxShadow: '0 2px 12px rgba(26,45,90,0.07)' }}>
               <ClipboardList size={36} strokeWidth={1.5} style={{ marginBottom: '0.7rem', opacity: 0.4 }} />
               <p style={{ fontWeight: 600, color: '#374151', margin: '0 0 0.3rem' }}>No appointments found</p>
               <p style={{ fontSize: '0.84rem', margin: 0 }}>
@@ -720,7 +729,7 @@ const AppointmentsContent = ({ initialFilter = 'All', onResetFilter, focusAppoin
       {/* ── Faculty Evaluation Modal ── */}
       {ratingModal && (
         <div style={OVERLAY} onClick={() => setRatingModal(null)}>
-          <div className="appt-modal" style={{ width: 'clamp(300px, 70vw, 450px)', height: 'clamp(400px, 80vh, 85vh)', overflowY: 'auto' }} onClick={e => e.stopPropagation()}>
+          <div className="appt-modal" style={{ width: 'clamp(300px, 70vw, 450px)', maxWidth: '100%', minHeight: 'min(clamp(400px, 80vh, 85vh), calc(100dvh - 2rem))' }} onClick={e => e.stopPropagation()}>
             <div style={PAD}>
               {/* Header */}
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', marginBottom: '0.25rem' }}>
@@ -737,7 +746,7 @@ const AppointmentsContent = ({ initialFilter = 'All', onResetFilter, focusAppoin
                   <div key={n} style={{ display: 'flex', alignItems: 'center', gap: '0.25rem' }}>
                     <span style={{ fontSize: '0.72rem', fontWeight: 800, color: '#1f2937' }}>{n}</span>
                     <span style={{ fontSize: '0.72rem', fontWeight: 600, color: '#1f2937' }}>{RATING_LABELS[n]}</span>
-                    {n < 5 && <span style={{ color: '#9ca3af', marginLeft: '0.15rem' }}>·</span>}
+                    {n < 5 && <span style={{ color: '#6b7280', marginLeft: '0.15rem' }}>·</span>}
                   </div>
                 ))}
               </div>
@@ -753,7 +762,7 @@ const AppointmentsContent = ({ initialFilter = 'All', onResetFilter, focusAppoin
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '0.4rem' }}>
                         <div>
                           <div style={{ fontSize: '0.84rem', fontWeight: 700, color: '#1f2937' }}>{criterion.label}</div>
-                          <div style={{ fontSize: '0.72rem', color: '#9ca3af', lineHeight: 1.4 }}>{criterion.desc}</div>
+                          <div style={{ fontSize: '0.72rem', color: '#6b7280', lineHeight: 1.4 }}>{criterion.desc}</div>
                         </div>
                         {val > 0 && (
                           <span style={{ fontSize: '0.72rem', fontWeight: 700, color: '#1a2d5a', whiteSpace: 'nowrap', marginLeft: '0.5rem', marginTop: '0.1rem' }}>
@@ -792,7 +801,7 @@ const AppointmentsContent = ({ initialFilter = 'All', onResetFilter, focusAppoin
               })()}
 
               {/* Comments */}
-              <div style={{ fontSize: '0.68rem', fontWeight: 800, letterSpacing: '0.08em', textTransform: 'uppercase', color: '#9ca3af', marginBottom: '0.4rem' }}>Additional Comments (optional)</div>
+              <div style={{ fontSize: '0.68rem', fontWeight: 800, letterSpacing: '0.08em', textTransform: 'uppercase', color: '#6b7280', marginBottom: '0.4rem' }}>Additional Comments (optional)</div>
               <textarea
                 value={ratingNotes}
                 onChange={e => setRatingNotes(e.target.value)}
@@ -817,17 +826,17 @@ const AppointmentsContent = ({ initialFilter = 'All', onResetFilter, focusAppoin
         const { app } = cancelModal;
         return (
           <div style={OVERLAY} onClick={() => setCancelModal(null)}>
-            <div className="appt-modal" style={{ width: 'clamp(300px, 70vw, 450px)', height: 'clamp(300px, 70vh, 80vh)' }} onClick={e => e.stopPropagation()}>
+            <div className="appt-modal" style={{ width: 'clamp(300px, 70vw, 450px)', maxWidth: '100%', minHeight: 'min(clamp(300px, 70vh, 80vh), calc(100dvh - 2rem))' }} onClick={e => e.stopPropagation()}>
               <div style={PAD}>
                 <h2 style={{ fontSize: '1.25rem', fontWeight: 800, color: '#1f2937', margin: '0 0 0.8rem 0' }}>Cancel this request?</h2>
                 <p style={{ fontSize: '0.85rem', color: '#6b7280', marginBottom: '1.2rem', lineHeight: 1.5 }}>
                   You are about to cancel <strong style={{ color: '#1f2937' }}>{app.subject}</strong> with{' '}
                   <strong style={{ color: '#1a2d5a' }}>{app.name || app.facultyName}</strong> on {formatDate(app.date)}, {getDividedTime(app)}.
                 </p>
-                <div style={{ fontSize: '0.68rem', fontWeight: 800, letterSpacing: '0.08em', textTransform: 'uppercase', color: '#9ca3af', marginBottom: '0.5rem' }}>Reason for cancelling</div>
+                <div style={{ fontSize: '0.68rem', fontWeight: 800, letterSpacing: '0.08em', textTransform: 'uppercase', color: '#6b7280', marginBottom: '0.5rem' }}>Reason for cancelling</div>
                 <div className="appt-dd-wrap">
                   <button type="button" onClick={() => setCancelDropOpen(v => !v)}
-                    style={{ width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0.7rem 1rem', borderRadius: 10, border: '1.5px solid #e5e8f0', background: '#fff', color: cancelReason ? '#1f2937' : '#9ca3af', fontSize: '0.85rem', fontFamily: 'inherit', cursor: 'pointer' }}>
+                    style={{ width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0.7rem 1rem', borderRadius: 10, border: '1.5px solid #e5e8f0', background: '#fff', color: cancelReason ? '#1f2937' : '#6b7280', fontSize: '0.85rem', fontFamily: 'inherit', cursor: 'pointer' }}>
                     <span>{cancelReason || 'Select a reason'}</span><span>▾</span>
                   </button>
                   {cancelDropOpen && (
@@ -854,15 +863,15 @@ const AppointmentsContent = ({ initialFilter = 'All', onResetFilter, focusAppoin
         const { app } = reschedModal;
         return (
           <div style={OVERLAY} onClick={() => setReschedModal(null)}>
-            <div className="appt-modal" style={{ width: 'clamp(300px, 70vw, 450px)', height: 'clamp(400px, 80vh, 90vh)' }} onClick={e => e.stopPropagation()}>
+            <div className="appt-modal" style={{ width: 'clamp(300px, 70vw, 450px)', maxWidth: '100%', minHeight: 'min(clamp(400px, 80vh, 90vh), calc(100dvh - 2rem))' }} onClick={e => e.stopPropagation()}>
               <div style={PAD}>
                 <h2 style={{ fontSize: '1.2rem', fontWeight: 800, color: '#1f2937', margin: '0 0 0.6rem 0' }}>Re-schedule appointment</h2>
                 <p style={{ fontSize: '0.83rem', color: '#6b7280', marginBottom: '1.1rem', lineHeight: 1.5 }}>
                   Pick a new date and time for <strong style={{ color: '#1a2d5a' }}>{app.subject}</strong>. The request goes back to pending until {app.name || app.facultyName} approves it.
                 </p>
-                <div style={{ fontSize: '0.65rem', fontWeight: 800, letterSpacing: '0.09em', textTransform: 'uppercase', color: '#9ca3af', marginBottom: '0.5rem' }}>Select Date</div>
+                <div style={{ fontSize: '0.65rem', fontWeight: 800, letterSpacing: '0.09em', textTransform: 'uppercase', color: '#6b7280', marginBottom: '0.5rem' }}>Select Date</div>
                 {reschedLoading ? (
-                  <div style={{ fontSize: '0.83rem', color: '#9ca3af', padding: '0.5rem 0' }}>Loading schedules…</div>
+                  <div style={{ fontSize: '0.83rem', color: '#6b7280', padding: '0.5rem 0' }}>Loading schedules…</div>
                 ) : (
                   <>
                     <div className="rs-date-strip">
@@ -872,16 +881,16 @@ const AppointmentsContent = ({ initialFilter = 'All', onResetFilter, focusAppoin
                         return (
                           <button key={i} className={`rs-date-cell${i === reschedDateIdx ? ' sel' : ''}${unavailable ? ' nohours' : ''}`}
                             onClick={() => { if (!unavailable) { setReschedDateIdx(i); setReschedSlotIdx(null); } }}>
-                            <span style={{ fontSize: '0.58rem', fontWeight: 600, opacity: 0.75 }}>{cell.isToday ? 'Today' : cell.dayName.slice(0,3)}</span>
+                            <span style={{ fontSize: '0.75rem', fontWeight: 600, opacity: 0.85 }}>{cell.isToday ? 'Today' : cell.dayName.slice(0,3)}</span>
                             <span style={{ fontSize: '1rem', fontWeight: 800, lineHeight: 1 }}>{cell.d.getDate()}</span>
-                            <span style={{ fontSize: '0.56rem', fontWeight: 700, opacity: 0.75 }}>{sub}</span>
+                            <span style={{ fontSize: '0.75rem', fontWeight: 700, opacity: 0.85 }}>{sub}</span>
                           </button>
                         );
                       })}
                     </div>
                     {selectedCell && selectedCell.allSlots.length > 0 && (
                       <>
-                        <div style={{ fontSize: '0.65rem', fontWeight: 800, letterSpacing: '0.09em', textTransform: 'uppercase', color: '#9ca3af', margin: '1rem 0 0.5rem' }}>Select Time Slot</div>
+                        <div style={{ fontSize: '0.65rem', fontWeight: 800, letterSpacing: '0.09em', textTransform: 'uppercase', color: '#6b7280', margin: '1rem 0 0.5rem' }}>Select Time Slot</div>
                         <div className="rs-chips">
                           {selectedCell.allSlots.map((slot, i) => {
                             const isFull = (slot.filledByDate?.[selectedCell.dateStr] || 0) >= slot.max_slots;
@@ -891,7 +900,7 @@ const AppointmentsContent = ({ initialFilter = 'All', onResetFilter, focusAppoin
                               <button key={i} type="button" className={`rs-chip${reschedSlotIdx === i ? ' sel' : ''}`}
                                 disabled={isSlotDisabled} title={isExpired ? 'Time slot has ended' : isFull ? 'Fully booked' : undefined} onClick={() => !isSlotDisabled && setReschedSlotIdx(i)}>
                                 <span style={{ fontSize: '0.8rem', fontWeight: 700, color: '#1f2937' }}>{formatTimeRange(slot.start_time, slot.end_time)}</span>
-                                {isExpired ? <span style={{ fontSize: '0.67rem', color: '#9ca3af' }}>Ended</span> : slot.room && <span style={{ fontSize: '0.67rem', color: '#9ca3af' }}>Rm. {slot.room}</span>}
+                                {isExpired ? <span style={{ fontSize: '0.67rem', color: '#6b7280' }}>Ended</span> : slot.room && <span style={{ fontSize: '0.67rem', color: '#6b7280' }}>Rm. {slot.room}</span>}
                               </button>
                             );
                           })}
@@ -900,7 +909,7 @@ const AppointmentsContent = ({ initialFilter = 'All', onResetFilter, focusAppoin
                     )}
                   </>
                 )}
-                <p style={{ fontSize: '0.8rem', color: '#9ca3af', margin: '0.8rem 0 1.1rem' }}>You can reschedule or cancel as long as it has not started yet.</p>
+                <p style={{ fontSize: '0.8rem', color: '#6b7280', margin: '0.8rem 0 1.1rem' }}>You can reschedule or cancel as long as it has not started yet.</p>
                 <div style={{ display: 'flex', gap: '0.7rem' }}>
                   <button onClick={executeResched} disabled={reschedSlotIdx === null}
                     style={{ flex: 1, padding: '0.72rem', borderRadius: 9, border: 'none', background: '#1a2d5a', color: '#fff', fontWeight: 700, fontSize: '0.85rem', cursor: reschedSlotIdx === null ? 'not-allowed' : 'pointer', opacity: reschedSlotIdx === null ? 0.5 : 1, fontFamily: 'inherit' }}>
@@ -920,7 +929,7 @@ const AppointmentsContent = ({ initialFilter = 'All', onResetFilter, focusAppoin
       {/* ── Archive Modal ── */}
       {deleteModal && (
         <div style={OVERLAY} onClick={() => setDeleteModal(null)}>
-          <div className="appt-modal" style={{ width: 'clamp(300px, 70vw, 450px)', height: 'clamp(250px, 60vh, 75vh)' }} onClick={e => e.stopPropagation()}>
+          <div className="appt-modal" style={{ width: 'clamp(300px, 70vw, 450px)', maxWidth: '100%', minHeight: 'min(clamp(250px, 60vh, 75vh), calc(100dvh - 2rem))' }} onClick={e => e.stopPropagation()}>
             <div style={PAD}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.7rem', marginBottom: '0.8rem' }}>
                 <Archive size={22} style={{ color: '#1a2d5a' }} />

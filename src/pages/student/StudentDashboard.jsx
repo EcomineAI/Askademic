@@ -335,14 +335,19 @@ const dashStyles = `
 .sd-mobile-bar {
   position: relative; z-index: 20;
   display: none; align-items: center; justify-content: space-between;
-  padding: 0.18rem 0.75rem;
+  padding: calc(0.18rem + env(safe-area-inset-top, 0px)) 0.75rem 0.18rem;
   background: var(--topbar-bg); border-bottom: 1px solid var(--topbar-border);
   flex-shrink: 0;
 }
 .sd-mobile-brand { font-weight: 900; font-size: 0.88rem; color: var(--accent); }
 @media (max-width: 768px) {
   .sd-mobile-bar .sd-icon-btn { width: 34px; height: 34px; }
-  .sd-notif-badge { top: 0px; right: 0px; width: 14px; height: 14px; font-size: 0.52rem; }
+  .sd-notif-badge { top: 0px; right: 0px; width: auto; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px; font-size: 0.75rem; line-height: 1; }
+}
+@media (pointer: coarse) {
+  .sd-icon-btn, .sd-mobile-bar .sd-icon-btn { min-width: 44px; min-height: 44px; }
+  .sd-mobile-bar .mobile-menu-btn, .sd-drawer-close { min-width: 44px; min-height: 44px; align-items: center; justify-content: center; }
+  .sd-mobile-bar { gap: 0.5rem; }
 }
 
 /* ── Bottom nav (mobile) ── */
@@ -363,7 +368,7 @@ const dashStyles = `
   transition: color 0.2s; font-family: 'Outfit', sans-serif;
 }
 .sd-bottom-nav-item.active { color: var(--accent); }
-.sd-bottom-nav-text { font-size: 0.62rem; font-weight: 600; }
+.sd-bottom-nav-text { font-size: 0.75rem; font-weight: 600; }
 
 /* ── Mobile drawer ── */
 @keyframes sdOverlayIn  { from { opacity: 0; } to { opacity: 1; } }
@@ -386,7 +391,7 @@ const dashStyles = `
   background: var(--sidebar-bg);
   z-index: 2001;
   display: flex; flex-direction: column;
-  padding: 1.5rem;
+  padding: calc(1.5rem + env(safe-area-inset-top, 0px)) 1.5rem calc(1.5rem + env(safe-area-inset-bottom, 0px));
   overflow-y: auto; scrollbar-width: none;
   animation: sdPanelIn 0.28s cubic-bezier(0.4,0,0.2,1);
   box-shadow: 4px 0 24px rgba(0,0,0,0.35);
@@ -434,7 +439,7 @@ const dashStyles = `
 .sd-modal-card {
   background: var(--card-bg); border: 1px solid var(--card-border);
   border-radius: 16px; padding: 1.6rem;
-  width: 95%; max-width: 440px; max-height: 90vh; overflow-y: auto;
+  width: 95%; max-width: 440px; max-height: 90vh; max-height: 90dvh; overflow-y: auto;
   box-shadow: 0 20px 40px rgba(0,0,0,0.2);
 }
 /* Small laptop screens (1080p at 125% / 150% Windows scaling) */
@@ -700,7 +705,7 @@ const StudentDashboard = () => {
             </div>
             <div className="sd-topbar-actions">
               {/* Notification bell */}
-              <button className="sd-icon-btn" onClick={() => setIsNotifOpen(v => !v)} title="Notifications">
+              <button className="sd-icon-btn" aria-label="Notifications" onClick={() => setIsNotifOpen(v => !v)} title="Notifications">
                 <Bell size={24} />
                 {unreadCount > 0 && <span className="sd-notif-badge">{unreadCount > 9 ? '9+' : unreadCount}</span>}
               </button>
@@ -710,6 +715,8 @@ const StudentDashboard = () => {
           {/* Mobile topbar */}
           <div className="sd-mobile-bar">
             <button
+              className="mobile-menu-btn"
+              aria-label="Open menu"
               style={{ background: 'none', border: 'none', color: 'var(--text-primary)', cursor: 'pointer', display: 'flex', padding: '0.2rem' }}
               onClick={() => setIsMobileMenuOpen(true)}
             >
@@ -717,7 +724,7 @@ const StudentDashboard = () => {
             </button>
             <span className="sd-mobile-brand">Askademic</span>
             <div style={{ display: 'flex', gap: '0.2rem', alignItems: 'center' }}>
-              <button className="sd-icon-btn" onClick={() => setIsNotifOpen(v => !v)}>
+              <button className="sd-icon-btn" aria-label="Notifications" onClick={() => setIsNotifOpen(v => !v)}>
                 <Bell size={16} />
                 {unreadCount > 0 && <span className="sd-notif-badge">{unreadCount > 9 ? '9+' : unreadCount}</span>}
               </button>
@@ -805,7 +812,7 @@ const StudentDashboard = () => {
                 <img src={logo} alt="Askademic" style={{ width: 32, height: 32, objectFit: 'contain' }} />
                 <span style={{ fontWeight: 900, fontSize: '1.2rem', color: '#fff' }}>Askademic</span>
               </div>
-              <button onClick={closeDrawer} style={{ background: 'none', border: 'none', color: 'rgba(255,255,255,0.7)', cursor: 'pointer' }}>
+              <button className="sd-drawer-close" aria-label="Close menu" onClick={closeDrawer} style={{ background: 'none', border: 'none', color: 'rgba(255,255,255,0.7)', cursor: 'pointer' }}>
                 <CloseIcon size={26} />
               </button>
             </div>

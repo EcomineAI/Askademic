@@ -775,14 +775,21 @@ const facultyDashStyles = `
   display: none;
   align-items: center;
   justify-content: space-between;
-  padding: 0.18rem 0.75rem;
+  padding: calc(0.18rem + env(safe-area-inset-top, 0px)) 0.75rem 0.18rem;
   background: var(--nav-bg);
   border-bottom: 1px solid var(--border-color);
   flex-shrink: 0;
 }
 .mobile-menu-btn { display: none; background: none; border: none; color: var(--text-primary); cursor: pointer; padding: 0.2rem; align-items: center; justify-content: center; }
+.fac-notif-badge { position: absolute; background: #ef4444; color: #fff; font-size: 0.55rem; font-weight: 700; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; display: inline-flex; align-items: center; justify-content: center; line-height: 1; box-sizing: border-box; }
 @media (max-width: 768px) {
   .fac-topbar-icon-btn { width: 34px; height: 34px; display: flex; align-items: center; justify-content: center; }
+  .fac-notif-badge { font-size: 0.75rem; min-width: 18px; height: 18px; border-radius: 9px; }
+}
+@media (pointer: coarse) {
+  .fac-topbar-icon-btn { min-width: 44px; min-height: 44px; }
+  .fac-mobile-topbar .mobile-menu-btn, .mobile-drawer-close { min-width: 44px; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; }
+  .fac-mobile-topbar { gap: 0.5rem; }
 }
 @keyframes facOverlayIn  { from { opacity: 0; } to { opacity: 1; } }
 @keyframes drawerInFac   { from { transform: translateX(-100%); } to { transform: translateX(0); } }
@@ -791,7 +798,7 @@ const facultyDashStyles = `
 .mobile-drawer.closing { animation: drawerOutFac 0.28s cubic-bezier(0.4,0,0.2,1) forwards; }
 @keyframes facOverlayOut { from { opacity: 1; } to { opacity: 0; } }
 .mobile-drawer-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.45); backdrop-filter: blur(3px); z-index: 1000; animation: facOverlayIn 0.2s ease; }
-.mobile-drawer { position: fixed; top: 0; left: 0; bottom: 0; width: 300px; max-width: 82vw; background: #00004e; z-index: 1001; display: flex; flex-direction: column; padding: 1.5rem; overflow-y: auto; scrollbar-width: none; animation: drawerInFac 0.28s cubic-bezier(0.4,0,0.2,1); box-shadow: 4px 0 24px rgba(0,0,0,0.35); }
+.mobile-drawer { position: fixed; top: 0; left: 0; bottom: 0; width: 300px; max-width: 82vw; background: #00004e; z-index: 1001; display: flex; flex-direction: column; padding: calc(1.5rem + env(safe-area-inset-top, 0px)) 1.5rem calc(1.5rem + env(safe-area-inset-bottom, 0px)); overflow-y: auto; scrollbar-width: none; animation: drawerInFac 0.28s cubic-bezier(0.4,0,0.2,1); box-shadow: 4px 0 24px rgba(0,0,0,0.35); }
 .mobile-drawer::-webkit-scrollbar { display: none; }
 .drawer-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 2rem; }
 .drawer-links { display: flex; flex-direction: column; gap: 0; }
@@ -803,7 +810,7 @@ const facultyDashStyles = `
 .bottom-nav { display: none; flex-shrink: 0; margin: 0 12px calc(12px + env(safe-area-inset-bottom, 0px)) 12px; background: var(--card-bg, #fff); border: 1px solid var(--border-color, #e5e8f0); border-radius: 22px; padding: 0.4rem 0.5rem; justify-content: space-around; align-items: center; box-shadow: 0 4px 20px rgba(0,0,0,0.12); }
 .bottom-nav-item { display: flex; flex-direction: column; align-items: center; gap: 0.15rem; background: none; border: none; color: var(--text-muted); cursor: pointer; padding: 0.4rem; flex: 1; transition: color 0.15s; font-family: 'Outfit', sans-serif; }
 .bottom-nav-item.active { color: var(--accent, #2e4a87); }
-.bottom-nav-text { font-size: 0.62rem; font-weight: 600; }
+.bottom-nav-text { font-size: 0.75rem; font-weight: 600; }
 
 /* iPad landscape + small laptops */
 @media (max-width: 1024px) {
@@ -1218,10 +1225,10 @@ const FacultyDashboard = () => {
             </div>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
-            <button className="fac-topbar-icon-btn" onClick={() => setIsNotifOpen(!isNotifOpen)} title="Notifications" style={{ position: 'relative' }}>
+            <button className="fac-topbar-icon-btn" aria-label="Notifications" onClick={() => setIsNotifOpen(!isNotifOpen)} title="Notifications" style={{ position: 'relative' }}>
               <Bell size={24} />
               {unreadCount > 0 && (
-                <span style={{ position: 'absolute', top: 2, right: 2, background: '#ef4444', color: 'white', fontSize: '0.55rem', padding: '1px 4px', borderRadius: '50%', fontWeight: 700 }}>{unreadCount}</span>
+                <span className="fac-notif-badge" style={{ top: 2, right: 2 }}>{unreadCount}</span>
               )}
             </button>
             {!inPortalMode && <div style={{ position: 'relative' }}>
@@ -1335,14 +1342,14 @@ const FacultyDashboard = () => {
 
         {/* Mobile topbar */}
         <div className="fac-mobile-topbar">
-          <button className="mobile-menu-btn" onClick={() => setIsMobileMenuOpen(true)} style={{ display: 'flex', padding: '0.2rem' }}>
+          <button className="mobile-menu-btn" aria-label="Open menu" onClick={() => setIsMobileMenuOpen(true)} style={{ display: 'flex', padding: '0.2rem' }}>
             <Menu size={18} />
           </button>
           <span style={{ fontWeight: 900, fontSize: '0.88rem', color: 'var(--accent, #2e4a87)' }}>Askademic</span>
           <div style={{ display: 'flex', gap: '0.2rem', alignItems: 'center' }}>
-            <button className="fac-topbar-icon-btn" onClick={() => setIsNotifOpen(!isNotifOpen)} style={{ position: 'relative' }}>
+            <button className="fac-topbar-icon-btn" aria-label="Notifications" onClick={() => setIsNotifOpen(!isNotifOpen)} style={{ position: 'relative' }}>
               <Bell size={16} />
-              {unreadCount > 0 && <span style={{ position: 'absolute', top: 0, right: 0, background: '#ef4444', color: 'white', fontSize: '0.5rem', padding: '1px 3px', borderRadius: '50%', fontWeight: 700 }}>{unreadCount}</span>}
+              {unreadCount > 0 && <span className="fac-notif-badge" style={{ top: 0, right: 0 }}>{unreadCount}</span>}
             </button>
           </div>
         </div>
@@ -1436,7 +1443,7 @@ const FacultyDashboard = () => {
                 <img src={logo} alt="Askademic" style={{ width: 32, height: 32, objectFit: 'contain' }} />
                 <span style={{ fontWeight: 900, fontSize: '1.2rem', color: '#fff' }}>Askademic</span>
               </div>
-              <button onClick={closeDrawer} style={{ background: 'none', border: 'none', color: 'rgba(255,255,255,0.7)', cursor: 'pointer' }}>
+              <button className="mobile-drawer-close" aria-label="Close menu" onClick={closeDrawer} style={{ background: 'none', border: 'none', color: 'rgba(255,255,255,0.7)', cursor: 'pointer' }}>
                 <CloseIcon size={26} />
               </button>
             </div>

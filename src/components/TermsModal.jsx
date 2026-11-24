@@ -17,7 +17,7 @@ const termsModalStyles = `
   max-width: 560px; width: 100%;
   box-shadow: 0 20px 50px rgba(0,0,0,0.25);
   display: flex; flex-direction: column;
-  height: 88vh; max-height: 640px;
+  height: 88vh; height: 88dvh; max-height: 640px;
 }
 
 .terms-card-header { flex-shrink: 0; margin-bottom: 0.25rem; }

@@ -41,7 +41,13 @@ const styles = `
 
 /* Toggle switch */
 .ss-switch { position: relative; display: inline-block; width: 44px; height: 24px; flex-shrink: 0; }
-.ss-switch input { opacity: 0; width: 0; height: 0; }
+.ss-switch input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; z-index: 1; }
+.ss-switch input:disabled { cursor: not-allowed; }
+.ss-switch input:focus-visible + .ss-slider { outline: 2px solid #1a2d5a; outline-offset: 2px; }
+@media (pointer: coarse) {
+  .ss-switch { height: 44px; }
+  .ss-slider { top: 10px; bottom: 10px; }
+}
 .ss-slider {
   position: absolute; cursor: pointer; inset: 0;
   background: var(--border-color, #d1d5db); border-radius: 24px; transition: 0.22s;
@@ -68,7 +74,7 @@ const styles = `
 .ss-size-card:hover { border-color: #1a2d5a; color: #1a2d5a; }
 .ss-size-card.active { background: #1a2d5a; border-color: #1a2d5a; color: #fff; box-shadow: 0 4px 12px rgba(0,0,0,0.14); }
 .ss-size-label { font-size: 0.75rem; font-weight: 800; }
-.ss-size-px    { font-size: 0.63rem; opacity: 0.6; }
+.ss-size-px    { font-size: 0.75rem; opacity: 0.6; }
 .ss-size-check { position: absolute; top: 6px; right: 6px; opacity: 0; }
 .ss-size-card.active .ss-size-check { opacity: 1; }
 

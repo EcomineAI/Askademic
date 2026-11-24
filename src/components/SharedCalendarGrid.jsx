@@ -504,12 +504,12 @@ export const calendarSharedStyles = `
 
 @media (max-width: 768px) {
   .sc-section { border-radius: 10px; padding: 0.65rem 0.75rem; }
-  .sc-section-title { font-size: 0.6rem; margin-bottom: 0.4rem; }
+  .sc-section-title { font-size: 0.75rem; margin-bottom: 0.4rem; }
   .sc-activity-card { padding: 0.3rem 0.4rem; margin-bottom: 0.15rem; border-radius: 6px; }
-  .sc-activity-label { gap: 0.4rem; font-size: 0.7rem; }
+  .sc-activity-label { gap: 0.4rem; font-size: 0.75rem; }
   .sc-activity-dot { width: 6px; height: 6px; }
-  .sc-count-badge { font-size: 0.65rem; padding: 1px 7px; border-radius: 8px; min-width: 22px; }
-  .sc-activity-loading { font-size: 0.7rem; }
+  .sc-count-badge { font-size: 0.75rem; padding: 1px 7px; border-radius: 8px; min-width: 22px; }
+  .sc-activity-loading { font-size: 0.75rem; }
 }
 
 /* Upcoming */
@@ -899,7 +899,7 @@ export const calendarSharedStyles = `
   .sc-nav-btn { width: 28px; height: 28px; }
   .sc-filter-bar { padding: 0.5rem 0.95rem; gap: 0.35rem; }
   .sc-filter-chip { padding: 0.3rem 0.75rem; font-size: 0.78rem; }
-  .sc-weekday { font-size: 0.7rem; padding: 0.4rem 0; }
+  .sc-weekday { font-size: 0.75rem; padding: 0.4rem 0; }
   .sc-day { padding: 0.35rem 0.28rem; min-height: 64px; }
   .sc-day-empty { min-height: 64px; }
   .sc-day-num { width: 24px; height: 24px; font-size: 0.85rem; font-weight: 700; }
@@ -908,8 +908,9 @@ export const calendarSharedStyles = `
   .sc-popover {
     position: fixed;
     left: 0.75rem !important; right: 0.75rem !important;
-    bottom: 5.5rem !important; top: auto !important;
+    bottom: calc(5.5rem + env(safe-area-inset-bottom, 0px)) !important; top: auto !important;
     max-width: unset; width: auto; border-radius: 18px;
+    max-height: 60vh; max-height: 60dvh; overflow-y: auto;
   }
 }
 
@@ -923,8 +924,8 @@ export const calendarSharedStyles = `
   .sc-filter-chip { padding: 0.28rem 0.7rem; font-size: 0.76rem; }
   .sc-day { min-height: 58px; padding: 0.3rem 0.22rem; }
   .sc-day-empty { min-height: 58px; }
-  .sc-day-num { width: 22px; height: 22px; font-size: 0.82rem; font-weight: 700; }
-  .sc-weekday { font-size: 0.68rem; }
+  .sc-day-num { width: 22px; height: 22px; font-size: 0.85rem; font-weight: 700; }
+  .sc-weekday { font-size: 0.75rem; }
   .sc-legend { gap: 0.55rem; padding: 0.5rem 0.8rem; }
   .sc-legend-item { font-size: 0.74rem; }
 }
@@ -935,7 +936,7 @@ export const calendarSharedStyles = `
 }
 
 /* Small laptops (<=1280px) */
-@media (max-width: 1280px) {
+@media (min-width: 601px) and (max-width: 1280px) {
   .sc-layout { gap: 0.75rem; }
   .sc-right { flex: 0 0 clamp(170px, 18vw, 240px); }
   .sc-month-label { font-size: 1rem; }
@@ -961,6 +962,18 @@ export const calendarSharedStyles = `
   .sc-day, .sc-day-empty { min-height: clamp(48px, 8vh, 64px); }
   .sc-cal-header { padding-top: 0.55rem; padding-bottom: 0.55rem; }
   .sc-legend, .sc-filter-bar { padding-top: 0.35rem; padding-bottom: 0.35rem; }
+}
+
+@media (max-width: 768px) {
+  .sc-detail-sub, .sc-appt-badge, .sc-multi-label, .sc-popover-badge { font-size: 0.75rem; }
+}
+
+@media (pointer: coarse) {
+  .sc-nav-btn { min-width: 44px; min-height: 44px; }
+  .sc-today-btn, .sc-filter-chip, .sc-popover-action { min-height: 44px; }
+  .sc-popover-close { min-width: 44px; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; margin: -0.6rem -0.7rem 0 0; }
+  .sc-nav-group { gap: 0.5rem; }
+  .sc-filter-bar { gap: 0.5rem; }
 }
 `;
 

@@ -173,7 +173,7 @@ const facultyCalStyles = `
 .fcp-slot-bar { width: 4px; border-radius: 3px; background: #2e4a87; align-self: stretch; flex-shrink: 0; min-height: 32px; }
 .fcp-slot-info { flex: 1; min-width: 0; }
 .fcp-slot-time-label { font-size: 0.82rem; font-weight: 700; color: var(--text-primary); }
-.fcp-slot-meta-row { font-size: 0.68rem; color: var(--text-muted); margin-top: 1px; display: flex; align-items: center; gap: 0.3rem; }
+.fcp-slot-meta-row { font-size: 0.75rem; color: var(--text-muted); margin-top: 1px; display: flex; align-items: center; gap: 0.3rem; }
 
 /* Student row */
 .fcp-student-row {
@@ -190,7 +190,7 @@ const facultyCalStyles = `
 }
 .fcp-student-avatar img { width: 100%; height: 100%; object-fit: cover; }
 .fcp-student-name { flex: 1; min-width: 0; font-size: 0.8rem; font-weight: 600; color: var(--text-primary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.fcp-appt-badge { font-size: 0.6rem; font-weight: 700; padding: 2px 6px; border-radius: 8px; border: 1px solid; flex-shrink: 0; }
+.fcp-appt-badge { font-size: 0.75rem; font-weight: 700; padding: 2px 6px; border-radius: 8px; border: 1px solid; flex-shrink: 0; }
 .fcp-view-btn {
   font-size: 0.68rem; font-weight: 600; padding: 0.22rem 0.6rem;
   border-radius: 6px; border: 1px solid var(--border-color, #d1d5db);
@@ -253,7 +253,7 @@ const facultyCalStyles = `
 .fcp-modal {
   background: var(--card-bg, #fff); border-radius: 16px;
   box-shadow: 0 24px 60px rgba(0,0,0,0.22);
-  width: 100%; max-width: 520px; max-height: 88vh;
+  width: 100%; max-width: 520px; max-height: 88vh; max-height: 88dvh;
   overflow-y: auto; scrollbar-width: none;
   animation: fcpModalIn 0.2s ease; font-family: 'Outfit', sans-serif;
 }
@@ -487,6 +487,12 @@ const fcpBlockedStyles = `
 @media (max-width: 480px) {
   .fcp-blocked-form input[type="date"], .fcp-blocked-form input[type="text"] { flex: 1 1 100%; }
   .fcp-blocked-add-btn { flex: 1 1 100%; }
+}
+@media (pointer: coarse) {
+  .fcp-slot-icon-btn, .fcp-blocked-del-btn { min-width: 44px; min-height: 44px; }
+  .fcp-wh-icon-btn { min-width: 44px; min-height: 44px; justify-content: center; }
+  .fcp-action-btn, .fcp-view-btn { min-height: 44px; }
+  .fcp-slot-actions { gap: 8px; }
 }
 `;
 

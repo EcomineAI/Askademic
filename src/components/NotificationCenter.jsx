@@ -161,8 +161,8 @@ const NotificationCenter = ({ userId, isOpen, onClose, role = 'Student', onNotif
         /* ── Panel (mobile-first) ── */
         .nc-panel {
           position: fixed;
-          top: 58px; right: 10px;
-          width: 260px; max-height: 310px;
+          top: calc(58px + env(safe-area-inset-top, 0px)); left: 0.75rem; right: 0.75rem;
+          width: auto; max-height: 310px; max-height: min(70dvh, 480px);
           background: var(--card-bg, #fff);
           border: 1px solid var(--border-color, #e5e8f0);
           border-radius: 14px;
@@ -183,7 +183,7 @@ const NotificationCenter = ({ userId, isOpen, onClose, role = 'Student', onNotif
         .nc-tabs { display: flex; align-items: center; gap: 0.3rem; padding-bottom: 0.4rem; border-bottom: 1px solid var(--border-color, #e5e8f0); }
         .nc-mark-all-top { margin-left: auto; color: #2e4a87; }
         .dark .nc-mark-all-top { color: #7ba4e0; }
-        .nc-tab { padding: 0.12rem 0.55rem; border-radius: 20px; font-size: 0.62rem; font-weight: 700; cursor: pointer; border: 1.5px solid transparent; font-family: inherit; transition: all 0.15s; }
+        .nc-tab { padding: 0.12rem 0.55rem; border-radius: 20px; font-size: 0.75rem; font-weight: 700; cursor: pointer; border: 1.5px solid transparent; font-family: inherit; transition: all 0.15s; }
         .nc-tab.active { background: #1a2d5a; color: #fff; border-color: #1a2d5a; }
         .nc-tab.inactive { background: transparent; color: var(--text-primary, #1a2d5a); border-color: var(--border-color, #d1d5db); }
         .nc-tab.inactive:hover { border-color: #1a2d5a; }
@@ -209,9 +209,9 @@ const NotificationCenter = ({ userId, isOpen, onClose, role = 'Student', onNotif
 
         /* Content */
         .nc-body { flex: 1; min-width: 0; }
-        .nc-label { font-size: 0.65rem; font-weight: 700; color: var(--text-primary, #1a2d5a); margin: 0 0 0.08rem 0; }
-        .nc-msg { font-size: 0.58rem; color: var(--text-secondary, #4b5563); line-height: 1.25; margin: 0 0 0.08rem 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-        .nc-time { font-size: 0.54rem; color: var(--text-muted, #9ca3af); margin: 0; }
+        .nc-label { font-size: 0.75rem; font-weight: 700; color: var(--text-primary, #1a2d5a); margin: 0 0 0.08rem 0; }
+        .nc-msg { font-size: 0.75rem; color: var(--text-secondary, #4b5563); line-height: 1.35; margin: 0 0 0.08rem 0; white-space: normal; overflow-wrap: anywhere; }
+        .nc-time { font-size: 0.75rem; color: var(--text-muted, #9ca3af); margin: 0; }
 
         /* Unread dot */
         .nc-dot { width: 6px; height: 6px; border-radius: 50%; background: #1a2d5a; flex-shrink: 0; }
@@ -225,19 +225,25 @@ const NotificationCenter = ({ userId, isOpen, onClose, role = 'Student', onNotif
           display: flex; align-items: center; justify-content: center;
           gap: 1rem;
         }
-        .nc-view-all { font-size: 0.62rem; font-weight: 700; color: #1a2d5a; background: none; border: none; cursor: pointer; font-family: inherit; text-decoration: none; }
+        .nc-view-all { font-size: 0.75rem; font-weight: 700; color: #1a2d5a; background: none; border: none; cursor: pointer; font-family: inherit; text-decoration: none; }
         .dark .nc-view-all { color: #7ba4e0; }
         .nc-view-all:hover { text-decoration: underline; }
-        .nc-mark-all { font-size: 0.6rem; font-weight: 600; color: var(--text-muted, #9ca3af); background: none; border: none; cursor: pointer; font-family: inherit; }
+        .nc-mark-all { font-size: 0.75rem; font-weight: 600; color: var(--text-muted, #9ca3af); background: none; border: none; cursor: pointer; font-family: inherit; }
         .nc-mark-all:hover { color: var(--text-primary, #1a2d5a); }
-        .nc-clear-confirm { font-size: 0.6rem; font-weight: 600; color: var(--text-secondary, #6b7280); }
-        .nc-clear-yes { font-size: 0.6rem; font-weight: 700; color: #dc2626; background: none; border: none; cursor: pointer; font-family: inherit; }
+        .nc-clear-confirm { font-size: 0.75rem; font-weight: 600; color: var(--text-secondary, #6b7280); }
+        .nc-clear-yes { font-size: 0.75rem; font-weight: 700; color: #dc2626; background: none; border: none; cursor: pointer; font-family: inherit; }
         .nc-clear-yes:disabled { opacity: 0.5; cursor: default; }
-        .nc-empty { padding: 1.5rem 1rem; text-align: center; color: var(--text-muted, #9ca3af); font-size: 0.65rem; }
+        .nc-empty { padding: 1.5rem 1rem; text-align: center; color: var(--text-muted, #6b7280); font-size: 0.75rem; }
+        @media (pointer: coarse) {
+          .nc-icon-btn { min-width: 44px; min-height: 44px; margin: -0.5rem -0.5rem 0 0; }
+          .nc-tab, .nc-mark-all, .nc-clear-yes, .nc-view-all { min-height: 44px; }
+          .nc-tab, .nc-mark-all, .nc-clear-yes { padding-left: 0.9rem; padding-right: 0.9rem; }
+          .nc-tabs, .nc-confirm-bar, .nc-footer { gap: 0.5rem; }
+        }
 
         /* ── Desktop overrides ── */
         @media (min-width: 769px) {
-          .nc-panel { top: 72px; right: 80px; width: 380px; max-height: 560px; border-radius: 18px; }
+          .nc-panel { top: 72px; left: auto; right: 80px; width: 380px; max-height: 560px; border-radius: 18px; }
           .nc-header { padding: 1.1rem 1.2rem 0 1.2rem; }
           .nc-title { font-size: 1.15rem; margin-bottom: 0.8rem; }
           .nc-tabs { padding-bottom: 0.85rem; gap: 0.5rem; }

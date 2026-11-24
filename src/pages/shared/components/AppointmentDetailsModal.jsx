@@ -23,7 +23,7 @@ const OVERLAY = {
 };
 const CARD = {
   background: '#fff', borderRadius: 14, maxWidth: 480, width: '92%',
-  maxHeight: '90vh', overflowY: 'auto', boxShadow: '0 20px 50px rgba(0,0,0,0.3)',
+  maxHeight: '90dvh', overflowY: 'auto', boxShadow: '0 20px 50px rgba(0,0,0,0.3)',
 };
 const PAD = { padding: '1.5rem 1.6rem 1.4rem' };
 

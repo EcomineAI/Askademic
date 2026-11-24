@@ -102,7 +102,7 @@ const S = `
 .fdc-req-info { flex: 1; min-width: 0; }
 .fdc-req-name { font-size: 0.88rem; font-weight: 700; color: #1a2d5a; display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
 .fdc-req-section { font-size: 0.75rem; color: #6b7280; font-weight: 500; }
-.fdc-student-no { font-size: 0.68rem; font-weight: 700; font-family: ui-monospace, monospace; color: #9ca3af; white-space: nowrap; }
+.fdc-student-no { font-size: 0.68rem; font-weight: 700; font-family: ui-monospace, monospace; color: #6b7280; white-space: nowrap; }
 .fdc-req-detail { font-size: 0.78rem; color: #374151; margin-top: 0.2rem; display: flex; flex-direction: column; gap: 0.1rem; }
 .fdc-req-detail-sub { font-size: 0.72rem; color: #6b7280; }
 .fdc-req-note { font-size: 0.76rem; color: #6b7280; font-style: italic; margin-top: 0.15rem; }
@@ -145,7 +145,7 @@ const S = `
 .fdc-cancel-btn:hover { background: #fee2e2; border-color: #fca5a5; color: #dc2626; }
 
 .fdc-empty {
-  text-align: center; padding: 2rem 1rem; color: #9ca3af;
+  text-align: center; padding: 2rem 1rem; color: #6b7280;
   display: flex; flex-direction: column; align-items: center; gap: 0.6rem;
 }
 
@@ -156,9 +156,9 @@ const S = `
   .fdc-metric { padding: 0.75rem 0.9rem; gap: 0.1rem; }
   .fdc-metric-num { font-size: 1.5rem; }
   .fdc-metric-label { font-size: 0.7rem; }
-  .fdc-metric-sub { font-size: 0.67rem; }
+  .fdc-metric-sub { font-size: 0.75rem; }
   .fdc-metric-date { font-size: 1rem; }
-  .fdc-metric-who { font-size: 0.67rem; }
+  .fdc-metric-who { font-size: 0.75rem; }
   .fdc-metric--next { grid-column: 1 / -1; padding-top: calc(0.75rem + 15px); padding-bottom: calc(0.75rem + 15px); }
 }
 /* Large phones */
@@ -195,12 +195,13 @@ const S = `
   box-shadow: 0 24px 60px rgba(0,0,0,0.22);
   animation: fdc-popIn 0.2s cubic-bezier(0.16,1,0.3,1);
   position: relative;
+  max-height: calc(100vh - 2rem); max-height: calc(100dvh - 2rem); overflow-y: auto;
 }
 @keyframes fdc-popIn { from { transform:scale(0.96) translateY(8px); opacity:0 } to { transform:scale(1) translateY(0); opacity:1 } }
 .fdc-modal-close {
   position: absolute; top: 1.1rem; right: 1.1rem;
   background: none; border: none; cursor: pointer;
-  color: #9ca3af; font-size: 1.2rem; line-height: 1; padding: 0;
+  color: #6b7280; font-size: 1.2rem; line-height: 1; padding: 0;
   transition: color 0.15s;
 }
 .fdc-modal-close:hover { color: #374151; }
@@ -247,6 +248,12 @@ const S = `
 }
 .fdc-modal-confirm:hover { background: #152348; }
 .fdc-modal-confirm:disabled { opacity: 0.6; cursor: not-allowed; }
+@media (pointer: coarse) {
+  .fdc-approve-btn, .fdc-decline-btn, .fdc-cancel-btn, .fdc-view-btn, .fdc-modal-keep, .fdc-modal-confirm { min-height: 44px; }
+  .fdc-req-actions { gap: 0.5rem; }
+  .fdc-modal-footer { gap: 0.5rem; }
+  .fdc-modal-close { min-width: 44px; min-height: 44px; display: flex; align-items: center; justify-content: center; top: 0.5rem; right: 0.5rem; }
+}
 /* Short laptop screens: keep dialogs inside the window (zoom of the content area is 1.08, then 1) */
 @media (pointer: fine) and (min-width: 769px) and (max-width: 1536px), (pointer: fine) and (min-width: 769px) and (max-height: 760px) {
   .fdc-modal { max-height: calc((100vh - 2rem) / 1.08); overflow-y: auto; }
