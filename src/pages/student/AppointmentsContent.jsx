@@ -29,19 +29,19 @@ const isSlotExpiredToday = (slot, dateStr) => {
 };
 
 const STATUS_BAR = {
-  Approved:  '#00c853',
-  Pending:   '#ffab00',
-  Declined:  '#ff1744',
-  Cancelled: '#78909c',
-  Completed: '#00b0ff',
+  Approved:  '#16a34a',
+  Pending:   '#d97706',
+  Declined:  '#dc2626',
+  Cancelled: '#94a3b8',
+  Completed: '#64748b',
 };
 
 const STATUS_BADGE = {
   Approved:  { bg: '#dcfce7', color: '#14532d' },
   Pending:   { bg: '#fef9c3', color: '#713f12' },
   Declined:  { bg: '#fee2e2', color: '#7f1d1d' },
-  Cancelled: { bg: '#f1f5f9', color: '#334155' },
-  Completed: { bg: '#e0f2fe', color: '#0c4a6e' },
+  Cancelled: { bg: '#f1f5f9', color: '#475569' },
+  Completed: { bg: '#e2e8f0', color: '#334155' },
 };
 
 const OVERLAY = {
@@ -52,6 +52,27 @@ const OVERLAY = {
 const PAD = { padding: '1.6rem 1.8rem' };
 
 const STYLES = `
+.appt-btn-secondary {
+  padding: 0.72rem 1.2rem; border-radius: 9px;
+  border: 1.5px solid #cbd5e1; background: #fff; color: #1e293b;
+  font-weight: 700; font-size: 0.85rem; cursor: pointer; font-family: inherit;
+  transition: background-color 0.15s, border-color 0.15s, color 0.15s;
+}
+.appt-btn-secondary:hover { background: #f1f5f9; border-color: #94a3b8; color: #0f172a; }
+.ac-hist-wrap { position: relative; display: inline-flex; }
+.ac-hist-menu {
+  position: absolute; top: calc(100% + 6px); left: 0; z-index: 40;
+  min-width: 150px; background: #fff; border: 1px solid #cbd5e1;
+  border-radius: 10px; box-shadow: 0 10px 25px rgba(15,23,42,0.12);
+  padding: 4px; display: flex; flex-direction: column; gap: 2px;
+}
+.ac-hist-opt {
+  text-align: left; border: none; background: transparent; color: #1e293b;
+  font-family: inherit; font-size: 0.78rem; font-weight: 600;
+  padding: 0.45rem 0.65rem; border-radius: 7px; cursor: pointer;
+}
+.ac-hist-opt:hover { background: #f1f5f9; }
+.ac-hist-opt.active { background: #eff6ff; color: #1d4ed8; font-weight: 700; }
 @keyframes apptShim { 0%{background-position:200% 0} 100%{background-position:-200% 0} }
 .appt-skel {
   background: linear-gradient(90deg,#eef0f6 25%,#dde1ec 50%,#eef0f6 75%);
@@ -276,9 +297,11 @@ const AppointmentsContent = ({ initialFilter = 'All', onResetFilter, focusAppoin
   const [reschedBlockedDates, setReschedBlockedDates] = useState(new Set());
   const [reschedDeanBlocked, setReschedDeanBlocked] = useState({});
   const [deleteModal, setDeleteModal] = useState(null);
+  const [historyRange, setHistoryRange] = useState('all');
+  const [historyMenuOpen, setHistoryMenuOpen] = useState(false);
   const [page, setPage] = useState(1);
   const PAGE_SIZE = 15;
-  useEffect(() => { setPage(1); }, [activeFilter]);
+  useEffect(() => { setPage(1); }, [activeFilter, historyRange]);
 
   useEffect(() => {
     if (!user) return;
@@ -317,10 +340,23 @@ const AppointmentsContent = ({ initialFilter = 'All', onResetFilter, focusAppoin
     return new Date(y, m - 1, d).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
   };
 
+  const cutoff30d = (() => {
+    const d = new Date();
+    d.setDate(d.getDate() - 30);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  })();
+
   const HISTORY_STATUSES = ['Completed','Declined','Cancelled','Expired'];
   const filteredData = requests.filter(app => {
     if (activeFilter === 'All') return true;
-    if (activeFilter === 'History') return HISTORY_STATUSES.includes(app.status);
+    if (activeFilter === 'History') {
+      if (!HISTORY_STATUSES.includes(app.status)) return false;
+      if (historyRange === '30d') {
+        const d = app.date || app.created_at?.slice(0, 10) || '';
+        return d >= cutoff30d;
+      }
+      return true;
+    }
     return app.status === activeFilter;
   });
 
@@ -605,10 +641,41 @@ const AppointmentsContent = ({ initialFilter = 'All', onResetFilter, focusAppoin
           { key: 'All', label: 'All' },
           { key: 'Pending', label: 'Pending' },
           { key: 'Approved', label: 'Approved' },
-          { key: 'History', label: 'History' },
         ].map(({ key, label }) => (
-          <button key={key} className={`ac-chip${activeFilter === key ? ' active' : ''}`} onClick={() => handleFilterClick(key)}>{label}</button>
+          <button key={key} className={`ac-chip${activeFilter === key ? ' active' : ''}`} onClick={() => { setHistoryMenuOpen(false); handleFilterClick(key); }}>{label}</button>
         ))}
+        <div className="ac-hist-wrap">
+          <button
+            type="button"
+            className={`ac-chip${activeFilter === 'History' ? ' active' : ''}`}
+            aria-expanded={historyMenuOpen}
+            onClick={() => {
+              if (activeFilter !== 'History') {
+                handleFilterClick('History');
+                setHistoryMenuOpen(true);
+              } else {
+                setHistoryMenuOpen(v => !v);
+              }
+            }}
+          >
+            {historyRange === '30d' && activeFilter === 'History' ? 'History (30d) ▾' : 'History ▾'}
+          </button>
+          {historyMenuOpen && (
+            <div className="ac-hist-menu" role="menu">
+              {[['all', 'All time'], ['30d', 'Last 30 days']].map(([val, lbl]) => (
+                <button
+                  key={val}
+                  type="button"
+                  role="menuitem"
+                  className={`ac-hist-opt${historyRange === val ? ' active' : ''}`}
+                  onClick={() => { setHistoryRange(val); handleFilterClick('History'); setHistoryMenuOpen(false); }}
+                >
+                  {lbl}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
       </div>
 
       {/* Split layout */}
@@ -876,7 +943,7 @@ const AppointmentsContent = ({ initialFilter = 'All', onResetFilter, focusAppoin
                           : cell.isBlocked ? 'Blocked'
                           : !cell.hasSlots ? 'No Hours'
                           : cell.allExpired ? 'Ended'
-                          : cell.onlyCurrent ? 'Current'
+                          : cell.onlyCurrent ? 'Your slot'
                           : cell.totalLeft === 0 ? 'Full'
                           : `${cell.totalLeft} Left`;
                         return (
@@ -902,7 +969,7 @@ const AppointmentsContent = ({ initialFilter = 'All', onResetFilter, focusAppoin
                               <button key={i} type="button" className={`rs-chip${reschedSlotIdx === i ? ' sel' : ''}`}
                                 disabled={isSlotDisabled} title={isCurrent ? 'Your current appointment slot' : isExpired ? 'Time slot has ended' : isFull ? 'Fully booked' : undefined} onClick={() => !isSlotDisabled && setReschedSlotIdx(i)}>
                                 <span style={{ fontSize: '0.8rem', fontWeight: 700, color: '#1f2937' }}>{formatTimeRange(slot.start_time, slot.end_time)}</span>
-                                {isCurrent ? <span style={{ fontSize: '0.67rem', color: '#1d4ed8', fontWeight: 700 }}>Current</span>
+                                {isCurrent ? <span style={{ fontSize: '0.67rem', color: '#1d4ed8', fontWeight: 700 }}>Your slot</span>
                                   : isExpired ? <span style={{ fontSize: '0.67rem', color: '#6b7280' }}>Ended</span>
                                   : isFull ? <span style={{ fontSize: '0.67rem', color: '#dc2626' }}>Full</span>
                                   : slot.room && <span style={{ fontSize: '0.67rem', color: '#6b7280' }}>Rm. {slot.room}</span>}
@@ -920,8 +987,7 @@ const AppointmentsContent = ({ initialFilter = 'All', onResetFilter, focusAppoin
                     style={{ flex: 1, padding: '0.72rem', borderRadius: 9, border: 'none', background: '#1a2d5a', color: '#fff', fontWeight: 700, fontSize: '0.85rem', cursor: reschedSlotIdx === null ? 'not-allowed' : 'pointer', opacity: reschedSlotIdx === null ? 0.5 : 1, fontFamily: 'inherit' }}>
                     Confirm new schedule
                   </button>
-                  <button onClick={() => setReschedModal(null)}
-                    style={{ padding: '0.72rem 1.2rem', borderRadius: 9, border: '1.5px solid #e5e8f0', background: '#fff', color: '#6b7280', fontWeight: 700, fontSize: '0.85rem', cursor: 'pointer', fontFamily: 'inherit' }}>
+                  <button type="button" className="appt-btn-secondary" onClick={() => setReschedModal(null)}>
                     Cancel
                   </button>
                 </div>

@@ -104,15 +104,6 @@ const CalendarPage = ({ onTabChange, focusAppointmentId = null, focusDate = null
   const today = new Date();
   const todayStr = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
 
-  const counts = {
-    Approved:  requests.filter(r => r.status === 'Approved').length,
-    Pending:   requests.filter(r => r.status === 'Pending').length,
-    Declined:  requests.filter(r => r.status === 'Declined').length,
-    Cancelled: requests.filter(r => r.status === 'Cancelled').length,
-    Completed: requests.filter(r => r.status === 'Completed').length,
-    'Follow-up': requests.filter(r => r.status === 'Follow-up').length,
-  };
-
   const filteredRequests = statusFilter === 'All'
     ? requests
     : requests.filter(r => r.status === statusFilter);
@@ -204,7 +195,7 @@ const CalendarPage = ({ onTabChange, focusAppointmentId = null, focusDate = null
       >
         <span className="sc-day-num">{d}</span>
         {dayReqs.length > 0 && (() => {
-          const statusColors = { Approved: '#00c853', Pending: '#ffab00', Declined: '#ff1744', Cancelled: '#78909c', Completed: '#38bdf8', 'Follow-up': STATUS_STYLES['Follow-up'].border };
+          const statusColors = { Approved: '#16a34a', Declined: '#dc2626', Cancelled: '#94a3b8', Completed: '#64748b', 'Follow-up': STATUS_STYLES['Follow-up'].border };
           const visible = dayReqs.slice(0, 2);
           const extra = dayReqs.length - visible.length;
           return (
@@ -239,21 +230,13 @@ const CalendarPage = ({ onTabChange, focusAppointmentId = null, focusDate = null
     );
   }
 
-  const activityItems = [
-    { label: 'Approved',  key: 'Approved',  dotColor: '#00c853', badgeBg: '#dcfce7', badgeColor: '#14532d', filter: 'Approved' },
-    { label: 'Declined',  key: 'Declined',  dotColor: '#f87171', badgeBg: '#fee2e2', badgeColor: '#b91c1c', filter: 'History' },
-    { label: 'Closed', key: 'Completed', dotColor: '#38bdf8', badgeBg: '#e0f2fe', badgeColor: '#0369a1', filter: 'History' },
-    { label: 'Cancelled', key: 'Cancelled', dotColor: '#9ca3af', badgeBg: '#f3f4f6', badgeColor: '#374151', filter: 'History' },
-    { label: 'Follow-up', key: 'Follow-up', dotColor: '#8b5cf6', badgeBg: '#ede9fe', badgeColor: '#5b21b6', filter: 'History' },
-  ];
-
   const legendItems = [
-    { color: '#00c853', label: 'Approved' },
-    { color: '#ff1744', label: 'Declined' },
-    { color: '#38bdf8', label: 'Closed' },
+    { color: '#16a34a', label: 'Approved' },
+    { color: '#dc2626', label: 'Declined' },
+    { color: '#64748b', label: 'Completed' },
     { color: '#8b5cf6', label: 'Follow-up' },
-    { color: '#78909c', label: 'Cancelled' },
-    { color: '#dc2626', label: 'Institution Closed' },
+    { color: '#94a3b8', label: 'Cancelled' },
+    { color: '#b91c1c', label: 'Institution Closed' },
   ];
 
   return (
@@ -334,36 +317,6 @@ const CalendarPage = ({ onTabChange, focusAppointmentId = null, focusDate = null
           <button className="sc-cta-btn" onClick={() => onTabChange('Faculty')}>
             + Book Appointment
           </button>
-
-          {/* Activity */}
-          <div className="sc-section">
-            <div className="sc-section-title">Activity</div>
-            {loading ? (
-              Array.from({ length: 5 }, (_, i) => (
-                <div key={i} className="sc-skel-activity-row">
-                  <div className="sc-skel sc-skel-dot" />
-                  <div className="sc-skel sc-skel-label" />
-                  <div className="sc-skel sc-skel-badge" />
-                </div>
-              ))
-            ) : (
-              activityItems.map(({ label, key, dotColor, badgeBg, badgeColor, filter }) => (
-                <button
-                  key={key}
-                  className="sc-activity-card"
-                  onClick={() => onTabChange('Appointments', filter)}
-                >
-                  <div className="sc-activity-label">
-                    <span className="sc-activity-dot" style={{ background: dotColor }} />
-                    {label}
-                  </div>
-                  <span className="sc-count-badge" style={{ background: badgeBg, color: badgeColor }}>
-                    {counts[key]}
-                  </span>
-                </button>
-              ))
-            )}
-          </div>
 
           {/* Day detail */}
           {selectedDate && (

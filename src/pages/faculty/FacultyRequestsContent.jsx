@@ -289,8 +289,8 @@ const STATUS_COLORS = {
   Approved:  { bg: '#dcfce7', color: '#166534', border: '#bbf7d0' },
   Pending:   { bg: '#fef3c7', color: '#7c5200', border: '#fde68a' },
   Declined:  { bg: '#fee2e2', color: '#b91c1c', border: '#fecaca' },
-  Cancelled: { bg: '#f1f5f9', color: '#374151', border: '#cbd5e1' },
-  Completed: { bg: '#ede9fe', color: '#3730a3', border: '#c4b5fd' },
+  Cancelled: { bg: '#f1f5f9', color: '#475569', border: '#cbd5e1' },
+  Completed: { bg: '#e2e8f0', color: '#334155', border: '#94a3b8' },
   Expired:   { bg: '#f3f4f6', color: '#6b7280', border: '#e5e7eb' },
 };
 
@@ -340,11 +340,13 @@ const FacultyRequestsContent = ({ initialFilter = 'All', focusRequestId = null, 
   const [cancelModal,  setCancelModal]  = useState({ open: false, req: null, reason: '', note: '' });
   const [closeSessionModal, setCloseSessionModal] = useState({ open: false, req: null, outcome: 'completed', followupDate: '', note: '' });
   const [deleteModal, setDeleteModal]   = useState({ open: false, reqId: null });
+  const [historyRange, setHistoryRange] = useState('all');
+  const [historyMenuOpen, setHistoryMenuOpen] = useState(false);
   const [page, setPage] = useState(1);
   const PAGE_SIZE = 15;
 
   useEffect(() => { setFilter(initialFilter); }, [initialFilter]);
-  useEffect(() => { setPage(1); }, [filter, searchTerm]);
+  useEffect(() => { setPage(1); }, [filter, searchTerm, historyRange]);
 
   // Deep-link from a notification click → open the details modal
   useEffect(() => {
@@ -390,13 +392,22 @@ const FacultyRequestsContent = ({ initialFilter = 'All', focusRequestId = null, 
     return requests.filter(r => r.status === f).length;
   };
 
+  const cutoff30d = (() => {
+    const d = new Date();
+    d.setDate(d.getDate() - 30);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  })();
+
   const filtered = requests.filter(r => {
     const matchFilter = filter === 'All' ? true
       : filter === 'History' ? ['Completed','Cancelled','Declined','Expired'].includes(r.status)
       : r.status === filter;
+    const matchRange = (filter === 'History' && historyRange === '30d')
+      ? ((r.date || r.created_at?.slice(0, 10) || '') >= cutoff30d)
+      : true;
     const q = searchTerm.toLowerCase();
     const matchSearch = !q || (r.name || '').toLowerCase().includes(q) || (r.subject || '').toLowerCase().includes(q) || (r.details || '').toLowerCase().includes(q);
-    return matchFilter && matchSearch;
+    return matchFilter && matchRange && matchSearch;
   });
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const paginated = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
@@ -503,15 +514,47 @@ const FacultyRequestsContent = ({ initialFilter = 'All', focusRequestId = null, 
       {/* Toolbar */}
       <div className="frc-toolbar">
         <div className="frc-chips">
-          {['All', 'Pending', 'Approved', 'History'].map(f => (
+          {['All', 'Pending', 'Approved'].map(f => (
             <button
               key={f}
               className={`frc-chip${filter === f ? ' active' : ''}`}
-              onClick={() => setFilter(f)}
+              onClick={() => { setHistoryMenuOpen(false); setFilter(f); }}
             >
               {f === 'All' ? `All (${getCount('All')})` : `${f} (${getCount(f)})`}
             </button>
           ))}
+          <div style={{ position: 'relative', display: 'inline-flex' }}>
+            <button
+              type="button"
+              className={`frc-chip${filter === 'History' ? ' active' : ''}`}
+              aria-expanded={historyMenuOpen}
+              onClick={() => {
+                if (filter !== 'History') {
+                  setFilter('History');
+                  setHistoryMenuOpen(true);
+                } else {
+                  setHistoryMenuOpen(v => !v);
+                }
+              }}
+            >
+              {`History${filter === 'History' && historyRange === '30d' ? ' (30d)' : ''} (${getCount('History')}) ▾`}
+            </button>
+            {historyMenuOpen && (
+              <div style={{ position: 'absolute', top: 'calc(100% + 6px)', left: 0, zIndex: 40, minWidth: 150, background: '#fff', border: '1px solid #cbd5e1', borderRadius: 10, boxShadow: '0 10px 25px rgba(15,23,42,0.12)', padding: 4, display: 'flex', flexDirection: 'column', gap: 2 }} role="menu">
+                {[['all', 'All time'], ['30d', 'Last 30 days']].map(([val, lbl]) => (
+                  <button
+                    key={val}
+                    type="button"
+                    role="menuitem"
+                    onClick={() => { setHistoryRange(val); setFilter('History'); setHistoryMenuOpen(false); }}
+                    style={{ textAlign: 'left', border: 'none', background: historyRange === val ? '#eff6ff' : 'transparent', color: historyRange === val ? '#1d4ed8' : '#1e293b', fontFamily: 'inherit', fontSize: '0.78rem', fontWeight: historyRange === val ? 700 : 600, padding: '0.45rem 0.65rem', borderRadius: 7, cursor: 'pointer' }}
+                  >
+                    {lbl}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
         </div>
         <div className="frc-search">
           <Search size={15} className="frc-search-icon" />

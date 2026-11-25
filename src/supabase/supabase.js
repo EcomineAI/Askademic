@@ -9,7 +9,13 @@ if (!supabaseUrl || !supabaseAnonKey) {
   console.warn('Supabase URL or Anon Key is missing. Check your .env file.');
 }
 
-export const supabase = createClient(supabaseUrl, supabaseAnonKey);
+export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
+  auth: {
+    persistSession: true,
+    autoRefreshToken: true,
+    detectSessionInUrl: true,
+  },
+});
 
 // Auth helper
 export const auth = supabase.auth;
@@ -19,59 +25,64 @@ export const auth = supabase.auth;
  * Handles users who signed up before the DB trigger was created.
  */
 export const ensureProfile = async () => {
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) return null;
+  try {
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) return null;
 
-  // Check if profile exists
-  const detectedRole = detectRoleFromEmail(user.email);
+    // Check if profile exists
+    const detectedRole = detectRoleFromEmail(user.email);
 
-  const { data: existing } = await supabase
-    .from('profiles')
-    .select('id, role')
-    .eq('id', user.id)
-    .single();
+    const { data: existing } = await supabase
+      .from('profiles')
+      .select('id, role')
+      .eq('id', user.id)
+      .single();
 
-  if (existing) {
-    if (existing.role) return existing;
+    if (existing) {
+      if (existing.role) return existing;
+      const { data, error } = await supabase
+        .from('profiles')
+        .update({ role: detectedRole })
+        .eq('id', user.id)
+        .is('role', null)
+        .select()
+        .single();
+      if (error) {
+        logError('Failed to assign role to existing profile:', error);
+        return existing;
+      }
+      return data;
+    }
+
+    const localPart = user.email.split('@')[0];
+    const isStudent = detectedRole === 'student';
+
+    const profile = {
+      id: user.id,
+      email: user.email,
+      full_name: isStudent
+        ? localPart
+        : localPart.split(/[._-]/).map(w => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()).join(' '),
+      role: detectedRole,
+      avatar_url: null,
+      status: 'Available'
+    };
+
     const { data, error } = await supabase
       .from('profiles')
-      .update({ role: detectedRole })
-      .eq('id', user.id)
-      .is('role', null)
+      .upsert([profile], { onConflict: 'id' })
       .select()
       .single();
+
     if (error) {
-      logError('Failed to assign role to existing profile:', error);
-      return existing;
+      logError('Failed to ensure profile:', error);
+      return null;
     }
     return data;
-  }
-
-  const localPart = user.email.split('@')[0];
-  const isStudent = detectedRole === 'student';
-
-  const profile = {
-    id: user.id,
-    email: user.email,
-    full_name: isStudent
-      ? localPart
-      : localPart.split(/[._-]/).map(w => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()).join(' '),
-    role: detectedRole,
-    avatar_url: null,
-    status: 'Available'
-  };
-
-  const { data, error } = await supabase
-    .from('profiles')
-    .upsert([profile], { onConflict: 'id' })
-    .select()
-    .single();
-
-  if (error) {
-    logError('Failed to ensure profile:', error);
+  } catch (err) {
+    logError('ensureProfile network/auth error:', err);
     return null;
   }
-  return data;
 };
 
 

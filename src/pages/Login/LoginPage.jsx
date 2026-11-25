@@ -11,6 +11,9 @@ const ERROR_MAP = {
 };
 
 const friendlyError = (msg = '') => {
+  if (!navigator.onLine || /failed to fetch|networkerror|load failed|timeout|network request/i.test(msg)) {
+    return 'Cannot reach the server. Please check your internet connection and try again.';
+  }
   for (const [key, val] of Object.entries(ERROR_MAP)) {
     if (msg.includes(key)) return val;
   }
@@ -33,6 +36,7 @@ const LoginPage = () => {
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading]   = useState(false);
   const [error, setError]       = useState('');
+  const [sessionNotice, setSessionNotice] = useState('');
   const [shake, setShake]       = useState(false);
   const [showTerms, setShowTerms]   = useState(false);
   const [pendingUser, setPendingUser] = useState(null); // { id, role } — waiting for TnC accept
@@ -41,7 +45,16 @@ const LoginPage = () => {
   const leaveTimer = useRef(null);
   const navigate = useNavigate();
 
-  useEffect(() => { idRef.current?.focus(); }, []);
+  useEffect(() => {
+    idRef.current?.focus();
+    try {
+      const reason = sessionStorage.getItem('askademic_logout_reason');
+      if (reason === 'session_expired') {
+        setSessionNotice('Your session expired or was signed out from another tab. Please sign in again.');
+      }
+      sessionStorage.removeItem('askademic_logout_reason');
+    } catch { /* ignore */ }
+  }, []);
   useEffect(() => () => clearTimeout(leaveTimer.current), []);
 
   const detectedRole = detectRole(identifier.trim());
@@ -595,6 +608,20 @@ const LoginPage = () => {
             {detectedRole === 'faculty' && <><BookOpen size={13} /> Faculty account</>}
             {!detectedRole && <span>&nbsp;</span>}
           </div>
+
+          {/* Session expired notice */}
+          {sessionNotice && !error && (
+            <div style={{
+              display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem',
+              padding: '0.65rem 0.85rem', borderRadius: 10, marginBottom: '0.9rem',
+              background: '#fef3c7', border: '1px solid #fde68a', color: '#92400e',
+              fontSize: '0.82rem', fontWeight: 600, lineHeight: 1.4,
+            }}>
+              <span>{sessionNotice}</span>
+              <button type="button" onClick={() => setSessionNotice('')} aria-label="Dismiss notice"
+                style={{ background: 'none', border: 'none', color: '#92400e', cursor: 'pointer', fontWeight: 800, fontSize: '0.95rem', lineHeight: 1, padding: '0 2px' }}>×</button>
+            </div>
+          )}
 
           {/* Error */}
           {error && (

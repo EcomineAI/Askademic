@@ -659,15 +659,6 @@ const FacultyCalendarPage = ({ onTabChange, role, mode = 'institution', openBloc
     setNewBlockDate(selectedDate >= todayStr && !alreadyBlocked ? selectedDate : '');
   }, [isDean, selectedDate, deanBlockedList, todayStr]);
 
-  const counts = {
-    Approved:  requests.filter(r => r.status === 'Approved').length,
-    Pending:   requests.filter(r => r.status === 'Pending').length,
-    Declined:  requests.filter(r => r.status === 'Declined').length,
-    Cancelled: requests.filter(r => r.status === 'Cancelled').length,
-    Completed: requests.filter(r => r.status === 'Completed').length,
-    'Follow-up': requests.filter(r => r.status === 'Follow-up').length,
-  };
-
   const filteredRequests = statusFilter === 'All' ? requests : requests.filter(r => r.status === statusFilter);
 
   const getEventsForDate = (dateStr) => {
@@ -1244,14 +1235,6 @@ const FacultyCalendarPage = ({ onTabChange, role, mode = 'institution', openBloc
     );
   }
 
-  const activityItems = [
-    { label: 'Approved',  key: 'Approved',  dotColor: '#00c853', badgeBg: '#dcfce7', badgeColor: '#14532d', filter: 'Approved' },
-    { label: 'Declined',  key: 'Declined',  dotColor: '#f87171', badgeBg: '#fee2e2', badgeColor: '#b91c1c', filter: 'History' },
-    { label: 'Closed',    key: 'Completed', dotColor: '#38bdf8', badgeBg: '#e0f2fe', badgeColor: '#0369a1', filter: 'History' },
-    { label: 'Cancelled', key: 'Cancelled', dotColor: '#9ca3af', badgeBg: '#f3f4f6', badgeColor: '#374151', filter: 'History' },
-    { label: 'Follow-up', key: 'Follow-up', dotColor: '#8b5cf6', badgeBg: '#ede9fe', badgeColor: '#5b21b6', filter: 'History' },
-  ];
-
   const detailData = selectedDate ? getDetailForDate(selectedDate) : null;
   const selectedDayUnbookable = !!selectedDate && (!!findBlock(blockedDates, selectedDate) || deanBlockedDatesSet.has(selectedDate));
   const selectedDayReadOnly = selectedDayUnbookable || (!!selectedDate && selectedDate < todayStr);
@@ -1329,8 +1312,8 @@ const FacultyCalendarPage = ({ onTabChange, role, mode = 'institution', openBloc
           filterOptions={isInstitutionView ? INSTITUTION_STATUS_FILTERS : ['All', 'Approved']}
           cells={loading ? skeletonCells : cells}
           legendItems={isInstitutionView ? institutionLegend : [
-            { color: '#3b82f6', label: 'Open slots' },
-            { color: '#9ca3af', label: 'Blocked' },
+            { color: '#16a34a', label: 'Approved' },
+            { color: '#64748b', label: 'Completed / Blocked' },
             { color: '#dc2626', label: 'Institution Closed' },
           ]}
           headerExtra={headerExtra}
@@ -1676,32 +1659,6 @@ const FacultyCalendarPage = ({ onTabChange, role, mode = 'institution', openBloc
             );
           })()}
 
-          {/* Activity summary */}
-          {!isDean && !isPC && (
-          <div className="sc-section">
-            <div className="sc-section-title">Activity</div>
-            {loading ? (
-              Array.from({ length: 5 }, (_, i) => (
-                <div key={i} className="sc-skel-activity-row">
-                  <div className="sc-skel sc-skel-dot" />
-                  <div className="sc-skel sc-skel-label" />
-                  <div className="sc-skel sc-skel-badge" />
-                </div>
-              ))
-            ) : (
-              activityItems.map(({ label, key, dotColor, badgeBg, badgeColor, filter }) => (
-                <button key={key} className="sc-activity-card" onClick={() => onTabChange('Requests', filter)}>
-                  <div className="sc-activity-label">
-                    <span className="sc-activity-dot" style={{ background: dotColor }} />
-                    {label}
-                  </div>
-                  <span className="sc-count-badge" style={{ background: badgeBg, color: badgeColor }}>{counts[key]}</span>
-                </button>
-              ))
-            )}
-          </div>
-          )}
-
         </div>
       </div>
     </div>
@@ -1916,8 +1873,8 @@ const FacultyCalendarPage = ({ onTabChange, role, mode = 'institution', openBloc
         <div className="fcp-modal" onClick={e => e.stopPropagation()}>
           <div className="fcp-modal-header">
             <div>
-              <p className="fcp-modal-title">Block dates &amp; Out of office</p>
-              <p className="fcp-modal-sub">Block specific dates or schedule an Out of Office period.</p>
+              <p className="fcp-modal-title">Block dates</p>
+              <p className="fcp-modal-sub">Students won&apos;t be able to book these dates.</p>
             </div>
             <button className="fcp-modal-close" onClick={() => setModal(null)} aria-label="Close"><X size={18} /></button>
           </div>

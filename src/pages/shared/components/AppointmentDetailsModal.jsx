@@ -32,8 +32,8 @@ const badge = (status) => {
     Pending:   { bg: '#fef3c7', fg: '#92400e' },
     Approved:  { bg: '#dcfce7', fg: '#166534' },
     Declined:  { bg: '#fee2e2', fg: '#b91c1c' },
-    Completed: { bg: '#dbeafe', fg: '#1e3a8a' },
-    Cancelled: { bg: '#f3f4f6', fg: '#4b5563' },
+    Completed: { bg: '#e2e8f0', fg: '#334155' },
+    Cancelled: { bg: '#f1f5f9', fg: '#64748b' },
   }[status] || { bg: '#f3f4f6', fg: '#4b5563' };
   return {
     fontSize: '0.72rem', fontWeight: 800, padding: '3px 10px',

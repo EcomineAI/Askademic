@@ -8,6 +8,7 @@ import DeanDashboard from './pages/dean/DeanDashboard';
 import ProgramChairDashboard from './pages/program-chair/ProgramChairDashboard';
 import ProtectedRoute from './components/ProtectedRoute';
 import UpdatePrompt from './components/UpdatePrompt';
+import ConnectionBanner from './components/ConnectionBanner';
 import { ProfileProvider } from './hooks/useProfile';
 import { AuthProvider } from './hooks/useAuth';
 
@@ -259,6 +260,7 @@ function App() {
     <ProfileProvider>
       <style>{appStyles}</style>
       <UpdatePrompt />
+      <ConnectionBanner />
       <Toaster position="top-center" richColors closeButton toastOptions={{ style: { fontFamily: 'Outfit, system-ui, sans-serif' } }} />
       <Routes>
         <Route path="/" element={<LoginPage />} />

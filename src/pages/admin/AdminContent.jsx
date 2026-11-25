@@ -17,18 +17,18 @@ const DEPT_NAMES = {
 
 const REQ_STATUS_STYLE = {
   Pending:   { bg: '#fef3c7', color: '#7c5200',  border: '#d97706' },
-  Approved:  { bg: '#dbeafe', color: '#1e3a8a',  border: '#3b82f6' },
+  Approved:  { bg: '#dcfce7', color: '#14532d',  border: '#22c55e' },
   Declined:  { bg: '#fee2e2', color: '#b91c1c',  border: '#f87171' },
-  Completed: { bg: '#dcfce7', color: '#14532d',  border: '#22c55e' },
+  Completed: { bg: '#e2e8f0', color: '#334155',  border: '#94a3b8' },
   Cancelled: { bg: '#f3f4f6', color: '#374151',  border: '#9ca3af' },
   Expired:   { bg: '#f3f4f6', color: '#4b5563',  border: '#9ca3af' },
 };
 
 const STATUS_COLORS = {
   Pending:   '#eab308',
-  Approved:  '#3b82f6',
+  Approved:  '#16a34a',
   Declined:  '#ef4444',
-  Completed: '#22c55e',
+  Completed: '#64748b',
   Cancelled: '#9ca3af',
   Expired:   '#d1d5db',
 };
@@ -204,10 +204,10 @@ const adminStyles = `
   --adm-pending: #D97706;
   --adm-pending-ink: #B45309;
   --adm-pending-wash: #FFFBEB;
-  --adm-approved: #2563EB;
-  --adm-approved-ink: #1D4ED8;
-  --adm-completed: #16A34A;
-  --adm-completed-ink: #15803D;
+  --adm-approved: #16A34A;
+  --adm-approved-ink: #15803D;
+  --adm-completed: #64748B;
+  --adm-completed-ink: #475569;
   --adm-declined: #DC2626;
   --adm-declined-ink: #B91C1C;
   --adm-declined-wash: #FEF2F2;
@@ -215,7 +215,9 @@ const adminStyles = `
   --adm-expired: #94A3B8;
   --adm-shadow: 0 1px 2px rgba(15,23,42,0.06);
   --adm-ease: cubic-bezier(0.2, 0, 0, 1);
-  max-width: 1440px;
+  width: 100%;
+  max-width: none;
+  margin: 0;
   color: var(--adm-ink);
   animation: adminEnter 180ms var(--adm-ease);
 }
@@ -255,11 +257,17 @@ const adminStyles = `
 .admin-sr { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
 
 .admin-header {
-  display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px 16px;
+  display: flex; flex-direction: column; align-items: stretch; gap: 10px;
   padding: 18px 24px; margin-bottom: 16px; border-radius: 16px;
   background: linear-gradient(135deg, #0e2246 0%, #132d5e 100%); color: #FFFFFF;
   border: 1px solid rgba(255,255,255,0.08);
   box-shadow: 0 4px 18px rgba(14, 34, 70, 0.14);
+}
+.admin-header-top {
+  display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 12px 16px;
+}
+.admin-header-scope-row {
+  display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
 }
 .dark .admin-header { border-color: rgba(255,255,255,0.1); }
 .admin-header :is(button, input, select):focus-visible { outline-color: #93C5FD; }
@@ -391,11 +399,11 @@ const adminStyles = `
 .adm-hero-people {
   display: inline-flex; align-items: center; gap: 8px; margin-left: auto;
   padding-left: 14px; border-left: 1px solid rgba(255,255,255,0.16);
-  font-size: 0.8rem; color: rgba(255,255,255,0.85);
+  font-size: 0.92rem; color: rgba(255,255,255,0.9);
 }
 .adm-hero-people-btn {
   background: transparent; border: none; color: #fff; font-weight: 700;
-  font-size: 0.8rem; font-family: inherit; cursor: pointer; padding: 2px 4px; border-radius: 5px;
+  font-size: 0.92rem; font-family: inherit; cursor: pointer; padding: 2px 5px; border-radius: 5px;
   transition: background 0.15s;
 }
 .adm-hero-people-btn:hover { background: rgba(255,255,255,0.14); text-decoration: underline; }
@@ -405,33 +413,33 @@ const adminStyles = `
 .adm-kpi-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 14px;
+  gap: 12px;
 }
 @container (max-width: 760px) { .adm-kpi-grid { grid-template-columns: minmax(0, 1fr); } }
 .adm-kpi-card {
   position: relative; overflow: hidden;
-  border-radius: 14px; padding: 1.15rem 1.3rem;
+  border-radius: 14px; padding: 0.85rem 1.15rem;
   background-color: #0b1e54;
   background-image: url('/dashboard-card-bg.jpg');
   background-size: cover;
   background-position: center;
   color: #fff; border: none;
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.16);
-  display: flex; flex-direction: column; justify-content: space-between; min-height: 126px;
+  display: flex; flex-direction: row; align-items: center; justify-content: space-between; gap: 12px; min-height: 76px;
   text-align: left; font-family: inherit;
 }
 .adm-kpi-card.is-clickable { cursor: pointer; transition: transform 0.15s ease, box-shadow 0.15s ease; }
 .adm-kpi-card.is-clickable:hover { transform: translateY(-2px); box-shadow: 0 8px 20px rgba(11, 30, 84, 0.24); }
 .adm-kpi-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
-.adm-kpi-name { font-size: 0.85rem; font-weight: 600; color: rgba(255,255,255,0.9); }
+.adm-kpi-name { font-size: 0.88rem; font-weight: 700; color: #fff; }
 .adm-kpi-icon {
   width: 34px; height: 34px; border-radius: 10px;
   background: rgba(255,255,255,0.14);
   display: flex; align-items: center; justify-content: center; color: #fff; flex-shrink: 0;
 }
-.adm-kpi-val { font-size: 2rem; font-weight: 800; line-height: 1.1; margin: 0.35rem 0 0.25rem; font-variant-numeric: tabular-nums; display: flex; align-items: baseline; gap: 8px; }
+.adm-kpi-val { font-size: 1.75rem; font-weight: 800; line-height: 1.05; margin: 0; font-variant-numeric: tabular-nums; display: flex; align-items: baseline; gap: 8px; flex-shrink: 0; }
 .adm-kpi-val-sub { font-size: 0.78rem; font-weight: 500; color: rgba(255,255,255,0.72); }
-.adm-kpi-sub { font-size: 0.76rem; color: rgba(255,255,255,0.75); font-weight: 500; }
+.adm-kpi-sub { font-size: 0.76rem; color: rgba(255,255,255,0.78); font-weight: 500; }
 .adm-kpi-breakdown {
   display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px;
   margin-top: 0.65rem; padding-top: 0.65rem; border-top: 1px solid rgba(255,255,255,0.16);
@@ -857,11 +865,11 @@ const adminStyles = `
 .admin-toggle-track.on .admin-toggle-thumb { transform: translateX(18px); }
 
 /* ── Feedback tab ── */
-.fb-faculty-card { background: var(--bg-secondary); border: 1.5px solid var(--border-color); border-radius: 12px; overflow: hidden; margin-bottom: 0.65rem; }
-.fb-faculty-header { display: flex; align-items: center; gap: 0.9rem; padding: 0.9rem 1.1rem; cursor: pointer; user-select: none; transition: background 0.12s; }
-.fb-faculty-header:hover { background: var(--bg-primary); }
-.fb-faculty-name { font-weight: 700; font-size: 0.9rem; color: var(--text-primary); }
-.fb-faculty-meta { font-size: 0.74rem; color: var(--text-muted); margin-top: 2px; }
+.fb-faculty-card { background: #ffffff; border: 1.5px solid #cbd5e1; border-radius: 12px; overflow: hidden; margin-bottom: 0.65rem; box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04); }
+.fb-faculty-header { display: flex; align-items: center; gap: 0.9rem; padding: 0.85rem 1.1rem; cursor: pointer; user-select: none; transition: background 0.12s; }
+.fb-faculty-header:hover { background: #f8fafc; }
+.fb-faculty-name { font-weight: 700; font-size: 0.92rem; color: #0f172a; }
+.fb-faculty-meta { font-size: 0.78rem; color: #475569; margin-top: 2px; }
 .fb-avg { display: flex; align-items: center; gap: 0.3rem; }
 .fb-avg-val { font-weight: 800; font-size: 0.95rem; }
 .fb-eval-list { border-top: 1px solid var(--border-color); padding: 0.6rem 1.1rem 0.75rem; display: flex; flex-direction: column; gap: 0.45rem; }
@@ -1137,8 +1145,21 @@ const AdminContent = ({
                         : requests.filter(r => r.studentId === userId).length;
 
   // ── Derived: reports ───────────────────────────────────────────────────────
-  const fromDate = rangePreset === 'custom' ? (customFrom || getRangeStart('month', null)) : getRangeStart(rangePreset, null);
-  const toDate   = rangePreset === 'custom' ? (customTo || today) : today;
+  const [selYear, selMonth] = (reportMonth || isoDate(new Date()).slice(0, 7)).split('-').map(Number);
+  const monthLastDay = new Date(selYear, selMonth, 0).getDate();
+  const monthStart = `${reportMonth}-01`;
+  const monthEnd = `${reportMonth}-${String(monthLastDay).padStart(2, '0')}`;
+
+  const fromDate = rangePreset === 'selected_month'
+    ? monthStart
+    : rangePreset === 'custom'
+      ? (customFrom || getRangeStart('month', null))
+      : getRangeStart(rangePreset, null);
+  const toDate = rangePreset === 'selected_month'
+    ? monthEnd
+    : rangePreset === 'custom'
+      ? (customTo || today)
+      : today;
 
   const filteredRequests = requests.filter(r => {
     const d = r.createdAt?.split('T')[0] || r.date || '';
@@ -1406,12 +1427,41 @@ const AdminContent = ({
 
       {tab !== 'overview' && (
         <header className="admin-header">
-          <div className="admin-header-main">
-            <h2>{tab.charAt(0).toUpperCase() + tab.slice(1)}</h2>
-            <p>{headerSubtitle}</p>
+          <div className="admin-header-top">
+            <div className="admin-header-main">
+              <h2>{tab.charAt(0).toUpperCase() + tab.slice(1)}</h2>
+              <p>{headerSubtitle}</p>
+            </div>
+            <div className="admin-header-right">
+              {tab === 'reports' && (
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap' }}>
+                  <input
+                    type="month"
+                    value={reportMonth}
+                    onChange={e => {
+                      setReportMonth(e.target.value);
+                      setRangePreset('selected_month');
+                    }}
+                    aria-label="Report month"
+                    style={{ padding: '0.36rem 0.6rem', borderRadius: 8, border: '1.5px solid #d1d5db', fontFamily: 'inherit', fontSize: '0.78rem', fontWeight: 600, color: '#1f2937', background: '#fff' }}
+                  />
+                  <button className="admin-export-btn" onClick={exportMonthlyCSV}>
+                    <Download size={16} strokeWidth={1.5} aria-hidden="true" /> Monthly CSV
+                  </button>
+                  <button className="admin-export-btn" onClick={() => exportCSV(filteredRequests, profiles)}>
+                    <Download size={16} strokeWidth={1.5} aria-hidden="true" /> Export CSV
+                  </button>
+                </div>
+              )}
+              {tab === 'appointments' && (
+                <button className="admin-export-btn" onClick={exportApptsCSV}>
+                  <Download size={16} strokeWidth={1.5} aria-hidden="true" /> Export CSV
+                </button>
+              )}
+            </div>
           </div>
-          <div className="admin-header-right">
-            {isDean && (
+          {isDean && (
+            <div className="admin-header-scope-row">
               <div className="admin-scope" role="group" aria-label="Program scope">
                 {PROGRAM_SCOPES.map(val => (
                   <button
@@ -1424,30 +1474,8 @@ const AdminContent = ({
                   >{val}</button>
                 ))}
               </div>
-            )}
-            {tab === 'reports' && (
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap' }}>
-                <input
-                  type="month"
-                  value={reportMonth}
-                  onChange={e => setReportMonth(e.target.value)}
-                  aria-label="Report month"
-                  style={{ padding: '0.36rem 0.6rem', borderRadius: 8, border: '1.5px solid #d1d5db', fontFamily: 'inherit', fontSize: '0.78rem', fontWeight: 600, color: '#1f2937', background: '#fff' }}
-                />
-                <button className="admin-export-btn" onClick={exportMonthlyCSV}>
-                  <Download size={16} strokeWidth={1.5} aria-hidden="true" /> Monthly CSV
-                </button>
-                <button className="admin-export-btn" onClick={() => exportCSV(filteredRequests, profiles)}>
-                  <Download size={16} strokeWidth={1.5} aria-hidden="true" /> Export CSV
-                </button>
-              </div>
-            )}
-            {tab === 'appointments' && (
-              <button className="admin-export-btn" onClick={exportApptsCSV}>
-                <Download size={16} strokeWidth={1.5} aria-hidden="true" /> Export CSV
-              </button>
-            )}
-          </div>
+            </div>
+          )}
         </header>
       )}
 
@@ -1483,10 +1511,6 @@ const AdminContent = ({
               <h1 className="adm-ov-title">{isPC ? 'Program overview' : 'College overview'}</h1>
               <p className="adm-ov-date">{new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}</p>
             </div>
-            <div className="adm-live-pill" aria-live="polite">
-              <span className="adm-live-dot" aria-hidden="true" />
-              Updates automatically
-            </div>
           </div>
 
           {/* Dark Navy Hero Banner */}
@@ -1511,7 +1535,7 @@ const AdminContent = ({
                 </div>
               ) : <span />}
               <div className="adm-hero-people">
-                <Users size={15} aria-hidden="true" />
+                <Users size={17} aria-hidden="true" />
                 <button
                   type="button"
                   className="adm-hero-people-btn"
@@ -1533,48 +1557,50 @@ const AdminContent = ({
             </div>
           </section>
 
-          {/* 3 Equal-Width KPI Cards (Pending, Approved, History) */}
+          {/* 3 Equal-Width Compact KPI Cards (Pending, Approved, History) */}
           <div className="adm-kpi-grid" role="group" aria-label="Consultation request summary">
+            <div className="adm-kpi-card">
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}>
+                <span className="adm-kpi-icon" aria-hidden="true"><Clock size={16} /></span>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '2px', minWidth: 0 }}>
+                  <span className="adm-kpi-name">Pending</span>
+                  <span className="adm-kpi-sub">Awaiting faculty review</span>
+                </div>
+              </div>
+              <div className="adm-kpi-val">{loading ? '–' : counts.Pending}</div>
+            </div>
+
             <button
               type="button"
               className="adm-kpi-card is-clickable"
-              onClick={() => setTab('appointments', { apptStatus: 'Pending' })}
+              onClick={() => setTab('appointments', { apptStatus: 'Approved' })}
             >
-              <div className="adm-kpi-top">
-                <span className="adm-kpi-name">Pending</span>
-                <span className="adm-kpi-icon" aria-hidden="true"><Clock size={16} /></span>
-              </div>
-              <div className="adm-kpi-val">{loading ? '–' : counts.Pending}</div>
-              <div className="adm-kpi-sub">View requests →</div>
-            </button>
-
-            <div className="adm-kpi-card">
-              <div className="adm-kpi-top">
-                <span className="adm-kpi-name">Approved</span>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}>
                 <span className="adm-kpi-icon" aria-hidden="true"><CheckCircle size={16} /></span>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '2px', minWidth: 0 }}>
+                  <span className="adm-kpi-name">Approved</span>
+                  <span className="adm-kpi-sub">Confirmed · View →</span>
+                </div>
               </div>
               <div className="adm-kpi-val">{loading ? '–' : counts.Approved}</div>
-              <div className="adm-kpi-sub">Confirmed</div>
-            </div>
+            </button>
 
-            <div className="adm-kpi-card">
-              <div className="adm-kpi-top">
-                <span className="adm-kpi-name">History</span>
+            <button
+              type="button"
+              className="adm-kpi-card is-clickable"
+              onClick={() => setTab('appointments', { apptStatus: 'History' })}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}>
                 <span className="adm-kpi-icon" aria-hidden="true"><History size={16} /></span>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '2px', minWidth: 0 }}>
+                  <span className="adm-kpi-name">History</span>
+                  <span className="adm-kpi-sub">
+                    {loading ? '–' : historyBreakdown.map(i => `${i.value} ${i.label.toLowerCase()}`).join(' · ')}
+                  </span>
+                </div>
               </div>
-              <div className="adm-kpi-val">
-                <span>{loading ? '–' : historyTotal}</span>
-                <span className="adm-kpi-val-sub">past requests</span>
-              </div>
-              <div className="adm-kpi-breakdown">
-                {historyBreakdown.map(item => (
-                  <div key={item.label}>
-                    <div className="adm-kpi-bd-val">{loading ? '–' : item.value}</div>
-                    <div className="adm-kpi-bd-lbl">{item.label}</div>
-                  </div>
-                ))}
-              </div>
-            </div>
+              <div className="adm-kpi-val">{loading ? '–' : historyTotal}</div>
+            </button>
           </div>
 
           {/* Middle Row: Needs Attention + Availability */}
@@ -2101,6 +2127,9 @@ const AdminContent = ({
               {[['week','This Week'],['month','This Month'],['quarter','Last 90 Days'],['custom','Custom']].map(([v, l]) => (
                 <button key={v} className={`admin-report-chip${rangePreset === v ? ' active' : ''}`} onClick={() => setRangePreset(v)}>{l}</button>
               ))}
+              {rangePreset === 'selected_month' && (
+                <button type="button" className="admin-report-chip active">Month: {reportMonth}</button>
+              )}
               {rangePreset === 'custom' && (
                 <div className="admin-report-date-range">
                   <input type="date" className="admin-report-date-input" value={customFrom} max={customTo || today} onChange={e => setCustomFrom(e.target.value)} />
@@ -2172,7 +2201,7 @@ const AdminContent = ({
                         <td style={{ textAlign: 'center', fontWeight: 700 }}>{f.total}</td>
                         <td style={{ textAlign: 'center', color: '#16a34a', fontWeight: 700 }}>{f.approved}</td>
                         <td style={{ textAlign: 'center', color: '#dc2626', fontWeight: 700 }}>{f.declined}</td>
-                        <td style={{ textAlign: 'center', color: '#7c3aed', fontWeight: 700 }}>{f.completed}</td>
+                        <td style={{ textAlign: 'center', color: '#475569', fontWeight: 700 }}>{f.completed}</td>
                         <td style={{ textAlign: 'center', color: '#d97706', fontWeight: 700 }}>{f.pending}</td>
                         <td>
                           <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
@@ -2356,16 +2385,16 @@ const AdminContent = ({
           </div>
 
           {/* Summary cards */}
-          <div style={{ display: 'flex', gap: '0.85rem', marginBottom: '1.4rem', flexWrap: 'wrap' }}>
+          <div style={{ display: 'flex', gap: '0.85rem', marginBottom: '1.25rem', flexWrap: 'wrap' }}>
             {[
-              { label: 'Rated Sessions', value: ratedRequests.length, color: '#f59e0b' },
-              { label: 'Flagged Items', value: flaggedRequests.length, color: '#ef4444' },
-              { label: 'Avg Rating', value: ratedRequests.length > 0 ? (ratedRequests.reduce((s,r) => s + r.satisfactionRating, 0) / ratedRequests.length).toFixed(1) : '—', color: '#6366f1' },
+              { label: 'Rated Sessions', value: ratedRequests.length, color: '#d97706' },
+              { label: 'Flagged Items', value: flaggedRequests.length, color: '#dc2626' },
+              { label: 'Avg Rating', value: ratedRequests.length > 0 ? (ratedRequests.reduce((s,r) => s + r.satisfactionRating, 0) / ratedRequests.length).toFixed(1) : '—', color: '#2563eb' },
               { label: 'PC Reports Sent', value: flaggedRequests.filter(r => r.pcRemarks).length, color: '#0891b2' },
             ].map(m => (
-              <div key={m.label} style={{ flex: '1 1 140px', background: 'var(--bg-secondary)', border: '1.5px solid var(--border-color)', borderRadius: 14, padding: '0.9rem 1.1rem' }}>
-                <div style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.07em', marginBottom: '0.3rem' }}>{m.label}</div>
-                <div style={{ fontSize: '1.6rem', fontWeight: 800, color: m.color }}>{m.value}</div>
+              <div key={m.label} style={{ flex: '1 1 150px', background: '#ffffff', border: '1.5px solid #cbd5e1', borderRadius: 12, padding: '0.8rem 1rem', boxShadow: '0 2px 8px rgba(15,23,42,0.04)' }}>
+                <div style={{ fontSize: '0.72rem', fontWeight: 700, color: '#475569', textTransform: 'uppercase', letterSpacing: '0.07em', marginBottom: '0.2rem' }}>{m.label}</div>
+                <div style={{ fontSize: '1.5rem', fontWeight: 800, color: m.color }}>{m.value}</div>
               </div>
             ))}
           </div>
@@ -2379,19 +2408,19 @@ const AdminContent = ({
               <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
                 {facultyRatings.map(f => {
                   const isExpanded = ratingFacultyId === f.id;
-                  const avgColor = f.avg === null ? '#9ca3af' : f.avg >= 4 ? '#16a34a' : f.avg >= 3 ? '#f59e0b' : '#ef4444';
+                  const avgColor = f.avg === null ? '#64748b' : f.avg >= 4 ? '#16a34a' : f.avg >= 3 ? '#d97706' : '#dc2626';
                   return (
-                    <div key={f.id} style={{ background: 'var(--bg-secondary)', border: '1.5px solid var(--border-color)', borderRadius: 12, overflow: 'hidden' }}>
+                    <div key={f.id} style={{ background: '#ffffff', border: '1.5px solid #cbd5e1', borderRadius: 12, overflow: 'hidden', boxShadow: '0 2px 8px rgba(15,23,42,0.04)' }}>
                       <div
                         onClick={() => setRatingFacultyId(isExpanded ? null : f.id)}
-                        style={{ display: 'flex', alignItems: 'center', gap: '1rem', padding: '0.9rem 1.1rem', cursor: 'pointer', userSelect: 'none' }}
+                        style={{ display: 'flex', alignItems: 'center', gap: '1rem', padding: '0.85rem 1.1rem', cursor: 'pointer', userSelect: 'none' }}
                       >
                         <div style={{ width: 36, height: 36, borderRadius: '50%', background: nameToColor(f.full_name), display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff', fontWeight: 800, fontSize: '0.85rem', flexShrink: 0 }}>
                           {getInitials(f.full_name)}
                         </div>
                         <div style={{ flex: 1, minWidth: 0 }}>
-                          <div style={{ fontWeight: 700, fontSize: '0.9rem', color: 'var(--text-primary)' }}>{f.full_name}</div>
-                          <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>{f.completed} session{f.completed !== 1 ? 's' : ''} · {f.rated.length} rated · {f.noShows} no-show{f.noShows !== 1 ? 's' : ''}</div>
+                          <div style={{ fontWeight: 700, fontSize: '0.94rem', color: '#0f172a' }}>{f.full_name}</div>
+                          <div style={{ fontSize: '0.78rem', color: '#475569' }}>{f.completed} session{f.completed !== 1 ? 's' : ''} · {f.rated.length} rated · {f.noShows} no-show{f.noShows !== 1 ? 's' : ''}</div>
                         </div>
                         <div style={{ display: 'flex', alignItems: 'center', gap: '0.3rem' }}>
                           {f.avg !== null ? (
@@ -2399,7 +2428,7 @@ const AdminContent = ({
                               <Star size={14} fill={avgColor} stroke={avgColor} />
                               <span style={{ fontWeight: 800, fontSize: '0.95rem', color: avgColor }}>{f.avg.toFixed(1)}</span>
                             </>
-                          ) : <span style={{ fontSize: '0.78rem', color: '#9ca3af' }}>No ratings</span>}
+                          ) : <span style={{ fontSize: '0.78rem', color: '#64748b' }}>No ratings</span>}
                         </div>
                         {f.flagged.length > 0 && (
                           <div style={{ display: 'flex', alignItems: 'center', gap: '0.25rem', background: '#fee2e2', borderRadius: 20, padding: '0.2rem 0.6rem' }}>
@@ -2407,7 +2436,7 @@ const AdminContent = ({
                             <span style={{ fontSize: '0.7rem', fontWeight: 700, color: '#b91c1c' }}>{f.flagged.length}</span>
                           </div>
                         )}
-                        {isExpanded ? <ChevronUp size={15} style={{ color: 'var(--text-muted)', flexShrink: 0 }} /> : <ChevronDown size={15} style={{ color: 'var(--text-muted)', flexShrink: 0 }} />}
+                        {isExpanded ? <ChevronUp size={15} style={{ color: '#475569', flexShrink: 0 }} /> : <ChevronDown size={15} style={{ color: '#475569', flexShrink: 0 }} />}
                       </div>
 
                       {isExpanded && (
@@ -2500,15 +2529,15 @@ const AdminContent = ({
 
         return (
           <>
-            <div style={{ display: 'flex', gap: '0.85rem', marginBottom: '1.4rem', flexWrap: 'wrap' }}>
+            <div style={{ display: 'flex', gap: '0.85rem', marginBottom: '1.25rem', flexWrap: 'wrap' }}>
               {[
-                { label: 'Total Evaluations', value: overallRated, color: '#f59e0b' },
-                { label: 'Faculty Evaluated', value: pcFaculty.filter(f => evalRequests.some(r => r.facultyId === f.id)).length, color: '#6366f1' },
-                { label: 'Program Avg Rating', value: overallAvg ? `${overallAvg}/5` : '—', color: '#22c55e' },
+                { label: 'Total Evaluations', value: overallRated, color: '#d97706' },
+                { label: 'Faculty Evaluated', value: pcFaculty.filter(f => evalRequests.some(r => r.facultyId === f.id)).length, color: '#2563eb' },
+                { label: 'Program Avg Rating', value: overallAvg ? `${overallAvg}/5` : '—', color: '#16a34a' },
               ].map(m => (
-                <div key={m.label} style={{ flex: '1 1 140px', background: 'var(--bg-secondary)', border: '1.5px solid var(--border-color)', borderRadius: 14, padding: '0.9rem 1.1rem' }}>
-                  <div style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.07em', marginBottom: '0.3rem' }}>{m.label}</div>
-                  <div style={{ fontSize: '1.6rem', fontWeight: 800, color: m.color }}>{loading ? '…' : m.value}</div>
+                <div key={m.label} style={{ flex: '1 1 150px', background: '#ffffff', border: '1.5px solid #cbd5e1', borderRadius: 12, padding: '0.8rem 1rem', boxShadow: '0 2px 8px rgba(15,23,42,0.04)' }}>
+                  <div style={{ fontSize: '0.72rem', fontWeight: 700, color: '#475569', textTransform: 'uppercase', letterSpacing: '0.07em', marginBottom: '0.2rem' }}>{m.label}</div>
+                  <div style={{ fontSize: '1.5rem', fontWeight: 800, color: m.color }}>{loading ? '…' : m.value}</div>
                 </div>
               ))}
             </div>

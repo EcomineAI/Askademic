@@ -54,7 +54,7 @@ export const STATUS_LABELS = {
   Pending:     { label: 'Pending',      icon: '⏳', color: '#ca8a04', bg: '#fef9c3' },
   Approved:    { label: 'Approved',     icon: '✅', color: '#16a34a', bg: '#dcfce7' },
   Declined:    { label: 'Declined',     icon: '❌', color: '#dc2626', bg: '#fee2e2' },
-  Completed:   { label: 'Closed',       icon: '🎓', color: '#ea580c', bg: '#fff7ed' },
+  Completed:   { label: 'Closed',       icon: '🎓', color: '#475569', bg: '#e2e8f0' },
   Cancelled:   { label: 'Cancelled',    icon: '🚫', color: '#64748b', bg: '#f1f5f9' },
   Expired:     { label: 'Expired',      icon: '⌛', color: '#9ca3af', bg: '#f3f4f6' },
   Rescheduling:{ label: 'Rescheduling', icon: '📅', color: '#7c3aed', bg: '#ede9fe' },

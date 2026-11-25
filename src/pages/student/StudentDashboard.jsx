@@ -14,7 +14,7 @@ import CalendarPage from './CalendarPage';
 import WelcomeContent from './WelcomeContent';
 import SharedSettingsContent from '../../components/SharedSettingsContent';
 import logo from '../logo.png';
-import { useAuth } from '../../hooks/useAuth';
+import { useAuth, markManualLogout } from '../../hooks/useAuth';
 import { useProfile } from '../../hooks/useProfile';
 import { supabase, ensureProfile } from '../../supabase/supabase';
 import { updateProfile } from '../../supabase/api';
@@ -571,6 +571,7 @@ const StudentDashboard = () => {
 
   const confirmLogout = async () => {
     setLoggingOut(true);
+    markManualLogout();
     localStorage.removeItem('gcas_student_tab');
     localStorage.removeItem('gcas_faculty_tab');
     localStorage.removeItem('askademic_last_uid');

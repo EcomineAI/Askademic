@@ -1,8 +1,20 @@
 import { supabase } from './supabase';
-import { logError } from './ux';
+import { logError, toast } from './ux';
 import { todayLocal, formatDate, formatSlotLabel } from '../utils/dateUtils';
 import { DEAN_CLOSE_RANGE_MAX_DAYS } from '../utils/constants';
 import { formatPersonName } from '../utils/authUtils';
+
+let lastNetToastAt = 0;
+const notifyNetworkIssueOnce = (error) => {
+  const msg = `${error?.message || ''} ${error?.details || ''}`;
+  const isNet = !navigator.onLine || [0, 502, 503, 504].includes(error?.status) || /fetch|network|timeout|load failed|connection/i.test(msg);
+  if (!isNet) return;
+  const now = Date.now();
+  if (now - lastNetToastAt > 10000) {
+    lastNetToastAt = now;
+    toast.warning('Connection issue — some data could not load. Retrying when back online.');
+  }
+};
 
 // Auto-complete Approved and auto-expire Pending requests whose date has passed.
 // Runs silently before any fetch.
@@ -165,7 +177,7 @@ export const getFacultySchedules = async (facultyId) => {
     .from('requests')
     .select('schedule_id, request_date')
     .in('schedule_id', scheduleIds)
-    .in('status', ['Approved', 'Pending'])
+    .in('status', ['Approved', 'Completed'])
     .gte('request_date', todayLocal());
 
   if (countError) {
@@ -254,6 +266,7 @@ export const getFacultyRequests = async (facultyId) => {
 
   if (error) {
     logError('Error fetching requests:', error);
+    notifyNetworkIssueOnce(error);
     return [];
   }
 
@@ -446,6 +459,7 @@ export const getStudentRequests = async (studentId) => {
 
   if (error) {
     logError('Error fetching student requests:', error);
+    notifyNetworkIssueOnce(error);
     return [];
   }
 
@@ -571,6 +585,7 @@ export const getAllProfiles = async () => {
 
   if (error) {
     logError('Error fetching all profiles:', error);
+    notifyNetworkIssueOnce(error);
     return [];
   }
   return data || [];
@@ -808,6 +823,7 @@ export const getAllRequestsAdmin = async () => {
   const { data, error } = await supabase.rpc('admin_get_all_requests');
   if (error) {
     logError('Error fetching all requests (admin RPC):', error);
+    notifyNetworkIssueOnce(error);
     return [];
   }
   return (data || []).map(r => ({
@@ -1004,6 +1020,7 @@ export const getAllFaculty = async () => {
 
   if (error) {
     logError('Error fetching faculty:', error);
+    notifyNetworkIssueOnce(error);
     return [];
   }
 
@@ -1020,7 +1037,7 @@ export const getAllFaculty = async () => {
       .from('requests')
       .select('schedule_id, request_date')
       .in('schedule_id', allScheduleIds)
-      .in('status', ['Pending', 'Approved'])
+      .in('status', ['Approved', 'Completed'])
       .gte('request_date', todayLocal());
 
     if (!countError) {
@@ -1101,6 +1118,8 @@ export const submitRequest = async (requestData, notifContext = null) => {
                        error.details?.includes('SLOT_FULL') ||
                        error.hint?.includes('SLOT_FULL');
     if (isSlotFull) return { error: 'SLOT_FULL' };
+    if (error.message?.includes('ALREADY_REQUESTED')) return { error: 'ALREADY_REQUESTED' };
+    if (error.message?.includes('DATE_BLOCKED')) return { error: 'DATE_BLOCKED' };
     if (error.message?.includes('DATE_CLOSED')) return { error: 'DATE_CLOSED' };
     logError('Error submitting request:', error);
     return { error: 'OTHER' };

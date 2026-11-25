@@ -3,6 +3,10 @@ import { supabase } from '../supabase/supabase';
 import { formatNameFromEmail } from '../utils/authUtils';
 import { ALL_ROLES } from '../utils/constants';
 
+export const markManualLogout = () => {
+  try { sessionStorage.setItem('askademic_logout_reason', 'manual'); } catch { /* ignore */ }
+};
+
 // Clear per-role UI state when the signed-in user changes
 const clearStaleTabState = (currentUserId) => {
   const lastUid = localStorage.getItem('askademic_last_uid');
@@ -212,6 +216,11 @@ const useAuthState = () => {
         latestToken++;
         clearTimeout(retryTimer);
         pendingRetry = null;
+        try {
+          if (currentUserId && sessionStorage.getItem('askademic_logout_reason') !== 'manual') {
+            sessionStorage.setItem('askademic_logout_reason', 'session_expired');
+          }
+        } catch { /* ignore */ }
         removeCachedProfile(currentUserId);
         currentUserId = null;
         clearStaleTabState(null);
@@ -236,19 +245,11 @@ const useAuthState = () => {
       applyUser(session?.user ?? null, event);
     });
 
-    const refreshInterval = setInterval(async () => {
-      if (cancelled) return;
-      const { data: { session } } = await supabase.auth.getSession();
-      if (cancelled || !session?.user) return;
-      await supabase.auth.refreshSession().catch(() => {});
-    }, 300000);
-
     return () => {
       cancelled = true;
       clearTimeout(hardTimeout);
       clearTimeout(retryTimer);
       clearTimeout(initialRetry);
-      clearInterval(refreshInterval);
       window.removeEventListener('online', handleOnline);
       subscription.unsubscribe();
     };

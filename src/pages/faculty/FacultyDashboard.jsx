@@ -12,7 +12,7 @@ import FacultyAboutContent from './FacultyAboutContent';
 import ArchiveContent from '../shared/components/ArchiveContent';
 import FacultyCalendarPage from './FacultyCalendarPage';
 import TermsModal from '../../components/TermsModal';
-import { useAuth } from '../../hooks/useAuth';
+import { useAuth, markManualLogout } from '../../hooks/useAuth';
 import { useProfile } from '../../hooks/useProfile';
 import logo from '../logo.png';
 import SharedSettingsContent from '../../components/SharedSettingsContent';
@@ -335,33 +335,38 @@ const facultyDashStyles = `
 .fac-sidebar.fac-sidebar-expanded {
   width: 68px;
   background: #0c1b3a;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255,255,255,0.22) transparent;
 }
-.fac-sidebar.fac-sidebar-expanded:hover { width: 260px; }
+.fac-sidebar.fac-sidebar-expanded:hover { width: 272px; }
 .fac-sidebar.fac-sidebar-expanded .fac-section-label {
-  font-size: 0.64rem;
+  font-size: 0.7rem;
+  font-weight: 700;
   letter-spacing: 0.09em;
-  color: rgba(255,255,255,0.45);
-  padding-top: 0.55rem;
-  padding-bottom: 0.2rem;
+  color: rgba(255,255,255,0.62);
+  padding-top: 0.75rem;
+  padding-bottom: 0.3rem;
 }
-.fac-sidebar-section-sub {
-  max-height: 0;
-  opacity: 0;
-  overflow: hidden;
-  padding: 0 1.15rem;
-  font-size: 0.68rem;
-  color: rgba(255,255,255,0.42);
-  white-space: nowrap;
-  transition: max-height 0.22s ease, opacity 0.18s ease, padding 0.22s ease;
-}
-.fac-sidebar.fac-sidebar-expanded:hover .fac-sidebar-section-sub {
-  max-height: 28px;
+.fac-sidebar.fac-sidebar-expanded:hover .fac-section-label {
+  max-width: 240px;
   opacity: 1;
-  padding: 0 1.15rem 0.35rem;
+  padding: 0.8rem 1.25rem 0.35rem;
+}
+.fac-sidebar.fac-sidebar-expanded .fac-nav-item {
+  font-size: 0.94rem;
+  padding-top: 0.62rem;
+  padding-bottom: 0.62rem;
+}
+.fac-sidebar.fac-sidebar-expanded:hover .fac-nav-item {
+  padding: 0.62rem 0.9rem;
+  margin: 0.14rem 0.6rem;
 }
 .fac-sidebar.fac-sidebar-expanded .fac-nav-item.active {
-  background: rgba(255,255,255,0.12);
+  background: rgba(255,255,255,0.14);
   box-shadow: none;
+}
+.fac-sidebar.fac-sidebar-expanded .fac-sidebar-bottom {
+  flex-shrink: 0;
 }
 .fac-nav-badge {
   margin-left: auto;
@@ -390,30 +395,31 @@ const facultyDashStyles = `
   opacity: 0;
   overflow: hidden;
   margin: 0 0.75rem;
-  padding: 0 0.9rem;
+  padding: 0 0.95rem;
   border-radius: 12px;
-  background: rgba(255,255,255,0.06);
-  border: 0 solid rgba(255,255,255,0.1);
+  background: rgba(255,255,255,0.07);
+  border: 0 solid rgba(255,255,255,0.12);
+  flex-shrink: 0;
   transition: max-height 0.25s ease, opacity 0.2s ease, margin 0.25s ease, padding 0.25s ease, border-width 0.25s ease;
 }
 .fac-sidebar.fac-sidebar-expanded:hover .fac-callout-card {
-  max-height: 110px;
+  max-height: 160px;
   opacity: 1;
-  margin: 0.85rem 0.75rem 0.4rem;
-  padding: 0.8rem 0.9rem;
+  margin: 0.95rem 0.75rem 0.65rem;
+  padding: 0.85rem 0.95rem;
   border-width: 1px;
 }
 .fac-callout-title {
-  margin: 0 0 0.2rem;
-  font-size: 0.78rem;
+  margin: 0 0 0.25rem;
+  font-size: 0.82rem;
   font-weight: 700;
   color: #fff;
 }
 .fac-callout-body {
   margin: 0;
-  font-size: 0.7rem;
-  line-height: 1.4;
-  color: rgba(255,255,255,0.58);
+  font-size: 0.74rem;
+  line-height: 1.45;
+  color: rgba(255,255,255,0.7);
 }
 
 /* ── Main area ── */
@@ -1166,6 +1172,7 @@ const FacultyDashboard = () => {
 
   const confirmLogout = async () => {
     setLoggingOut(true);
+    markManualLogout();
     localStorage.removeItem('gcas_faculty_tab');
     localStorage.removeItem('gcas_student_tab');
     localStorage.removeItem('askademic_last_uid');
@@ -1338,9 +1345,8 @@ const FacultyDashboard = () => {
             ))}
 
             <div className="fac-section-label" style={{ marginTop: '0.55rem' }}>
-              My teaching
+              Your instructor workplace
             </div>
-            <div className="fac-sidebar-section-sub">Your instructor workspace</div>
             {teachingNavItems.map(({ id, icon: Icon, label }) => (
               <button
                 key={id}
@@ -1431,6 +1437,7 @@ const FacultyDashboard = () => {
                     ? `${(() => { const h = new Date().getHours(); return h < 12 ? 'Good Morning' : h < 17 ? 'Good Afternoon' : 'Good Evening'; })()}, ${profilePrefix ? `${profilePrefix} ` : ''}${(() => {
                         const n = (profileName || '').trim();
                         if (!n) return 'Faculty';
+                        if (/^program chair/i.test(n)) return 'Program Chair';
                         if (n.includes(',')) return (n.split(',')[1] || '').trim().split(' ')[0] || 'Faculty';
                         return n.split(' ')[0];
                       })()}!`

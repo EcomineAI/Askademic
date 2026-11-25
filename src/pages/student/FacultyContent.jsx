@@ -1433,7 +1433,12 @@ const FacultyContent = ({ initialFacultyId = null, onTabChange }) => {
       setTimeout(() => setSubmitState(null), 2500);
     } else if (result?.error) {
       setSubmitState('error');
-      setSubmitMessage(result.error === 'DATE_CLOSED' ? 'This date is closed by the Dean.' : 'Failed to submit request. Please try again.');
+      setSubmitMessage(
+        result.error === 'DATE_CLOSED' ? 'This date is closed by the Dean.'
+          : result.error === 'DATE_BLOCKED' ? 'This date is blocked by the faculty.'
+          : result.error === 'ALREADY_REQUESTED' ? 'You already have a pending or approved request for this slot.'
+          : 'Failed to submit request. Please try again.'
+      );
       setSubmitPhase('zooming');
       setTimeout(() => setSubmitPhase('stamped'), 700);
       setTimeout(() => setSubmitState(null), 2500);
@@ -1570,7 +1575,7 @@ const FacultyContent = ({ initialFacultyId = null, onTabChange }) => {
                     </div>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: '0.62rem', fontWeight: 700, color: statusColor || '#00c853' }}>
                       <span style={{ width: 7, height: 7, borderRadius: '50%', background: statusColor || '#00c853', flexShrink: 0, display: 'inline-block' }} />
-                      {isOoo ? 'OOO' : isUnavailable ? 'N/A' : isBusy ? 'Busy' : isInMeeting ? 'Meeting' : 'Available'}
+                      {isOoo ? 'Out of office' : isUnavailable ? 'N/A' : isBusy ? 'Busy' : isInMeeting ? 'Meeting' : 'Available'}
                     </div>
                   </div>
 
@@ -1848,8 +1853,26 @@ const FacultyContent = ({ initialFacultyId = null, onTabChange }) => {
       )}
 
       {showConfirmation && selectedSlot && selectedFaculty && (
-        <div className="modal-overlay">
-          <div className="modal-card" style={{ textAlign: 'left', maxWidth: '460px' }}>
+        <div
+          className="modal-overlay"
+          onClick={() => setShowConfirmation(false)}
+          onKeyDown={e => { if (e.key === 'Escape') setShowConfirmation(false); }}
+          tabIndex={-1}
+        >
+          <div className="modal-card" style={{ textAlign: 'left', maxWidth: '460px', position: 'relative' }} onClick={e => e.stopPropagation()}>
+            <button
+              type="button"
+              aria-label="Close confirmation"
+              onClick={() => setShowConfirmation(false)}
+              style={{
+                position: 'absolute', top: '0.9rem', right: '0.9rem',
+                width: 30, height: 30, borderRadius: '50%',
+                border: '1px solid var(--border-color, #e5e8f0)',
+                background: 'var(--bg-primary, #f8fafc)', color: 'var(--text-muted, #64748b)',
+                display: 'flex', alignItems: 'center', justifyContent: 'center',
+                fontSize: '1rem', fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit',
+              }}
+            >×</button>
             {/* Receipt header */}
             <div style={{ textAlign: 'center', marginBottom: '1.5rem' }}>
               <div style={{ color: '#22c55e', marginBottom: '0.5rem' }}><span className="check-success-icon"><CheckCircle size={48} /></span></div>

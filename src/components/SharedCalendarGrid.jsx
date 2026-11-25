@@ -5,11 +5,11 @@ import { fmt12 } from '../utils/dateUtils';
 export { fmt12 };
 
 export const STATUS_STYLES = {
-  Approved:  { bg: '#dcfce7', color: '#14532d', border: '#00c853' },
+  Approved:  { bg: '#dcfce7', color: '#14532d', border: '#16a34a' },
   Pending:   { bg: '#fef3c7', color: '#7c5200', border: '#d97706' },
   Declined:  { bg: '#fee2e2', color: '#b91c1c', border: '#f87171' },
-  Cancelled: { bg: '#f3f4f6', color: '#374151', border: '#9ca3af' },
-  Completed: { bg: '#e0f2fe', color: '#0369a1', border: '#38bdf8' },
+  Cancelled: { bg: '#f1f5f9', color: '#64748b', border: '#94a3b8' },
+  Completed: { bg: '#e2e8f0', color: '#334155', border: '#64748b' },
   'Follow-up': { bg: '#ede9fe', color: '#5b21b6', border: '#8b5cf6' },
 };
 
