@@ -2,6 +2,8 @@
 -- Allow multiple students to submit Pending requests for a slot until Approved/Completed fills max_slots,
 -- and auto-cancel competing Pending requests when faculty approves.
 
+DROP FUNCTION IF EXISTS public.submit_request_atomic(uuid, uuid, uuid, text, text, date, text);
+
 CREATE OR REPLACE FUNCTION public.submit_request_atomic(
   p_student_id uuid,
   p_faculty_id uuid,
@@ -88,6 +90,8 @@ $function$;
 
 REVOKE ALL ON FUNCTION public.submit_request_atomic(uuid, uuid, uuid, text, text, date, text) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.submit_request_atomic(uuid, uuid, uuid, text, text, date, text) TO authenticated;
+
+DROP FUNCTION IF EXISTS public.cancel_competing_requests(uuid);
 
 CREATE OR REPLACE FUNCTION public.cancel_competing_requests(p_approved_request_id uuid)
 RETURNS integer

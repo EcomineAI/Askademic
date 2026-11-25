@@ -46,34 +46,6 @@ const appStyles = `
   --password-hover:    #1a2d5a;
 }
 
-.dark {
-  --bg-color:          #1a1f2e;
-  --card-bg:           rgba(30, 38, 60, 0.97);
-  --card-border:       rgba(255, 255, 255, 0.08);
-  --text-main:         #e4e4e7;
-  --text-muted:        #9ca3af;
-  --shadow:            0 4px 15px rgba(0, 0, 0, 0.3);
-  --input-bg:          rgba(20, 27, 48, 0.8);
-  --input-border:      rgba(99, 102, 241, 0.25);
-  --input-text:        #ffffff;
-  --input-focus-bg:    rgba(20, 27, 48, 0.95);
-  --input-icon:        #818cf8;
-  --input-placeholder: #6b7280;
-  --toggle-bg:         #151b30;
-  --toggle-border:     #374151;
-  --toggle-slider:     #4f6db8;
-  --toggle-text:       #9ca3af;
-  --toggle-active-text: #ffffff;
-  --overlay-color:     rgba(12, 14, 26, 0.85);
-  --heading-color:     #e0e7ff;
-  --error-bg:          rgba(239, 68, 68, 0.15);
-  --error-text:        #f87171;
-  --secondary-btn-bg:  #1e1b4b;
-  --secondary-btn-text: #a5b4fc;
-  --secondary-btn-hover: #2e2a6e;
-  --password-hover:    #e4e4e7;
-}
-
 *, *::before, *::after { box-sizing: border-box; }
 
 html, body {
@@ -96,10 +68,6 @@ body {
   position: fixed;
   inset: 0;
   z-index: 0;
-  background: var(--bg-color);
-}
-
-.dark .auth-bg-wrapper {
   background: var(--bg-color);
 }
 
@@ -164,11 +132,6 @@ body {
   transition: var(--transition);
 }
 
-.dark .premium-card {
-  background: rgba(20, 27, 48, 0.6);
-  border: 1px solid rgba(255,255,255,0.07);
-}
-
 /* ── Brand header ── */
 .gcas-title {
   font-family: 'Outfit', system-ui, sans-serif;
@@ -179,8 +142,6 @@ body {
   margin-bottom: 0;
   line-height: 1;
 }
-
-.dark .gcas-title { color: #7b9ed9; }
 
 .subtitle {
   color: var(--text-muted);
@@ -202,34 +163,6 @@ body {
   letter-spacing: 0.08em;
   text-transform: uppercase;
   opacity: 0.6;
-}
-
-/* ── Dark mode toggle ── */
-.auth-theme-toggle {
-  position: absolute;
-  top: 1.1rem;
-  right: 1.4rem;
-  background: rgba(0,0,0,0.05);
-  border: none;
-  border-radius: 50%;
-  width: 34px;
-  height: 34px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  color: var(--text-muted);
-  transition: var(--transition);
-  z-index: 10;
-}
-
-.dark .auth-theme-toggle {
-  background: rgba(255,255,255,0.07);
-}
-
-.auth-theme-toggle:hover {
-  color: var(--primary);
-  background: rgba(26, 45, 90, 0.1);
 }
 
 .fade-in { animation: authFadeIn 0.3s ease forwards; }

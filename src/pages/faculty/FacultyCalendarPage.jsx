@@ -1,4 +1,4 @@
-import { statusLabel, institutionStatusLabel, ACTIVE_REQUEST_STATUSES, COMPLETION_STATUSES, DEPARTMENTS, DEAN_CLOSE_RANGE_MAX_DAYS, INSTITUTION_STATUS, INSTITUTION_BADGE_STATUSES, INSTITUTION_STATUS_FILTERS } from '../../utils/constants';
+import { statusLabel, institutionStatusLabel, ACTIVE_REQUEST_STATUSES, COMPLETION_STATUSES, DEPARTMENTS, DEAN_CLOSE_RANGE_MAX_DAYS, INSTITUTION_STATUS, INSTITUTION_BADGE_STATUSES, INSTITUTION_STATUS_FILTERS, STATUS_COLOR_HEX } from '../../utils/constants';
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { CalendarDays, Clock, MapPin, Plus, Ban, Trash2, X, Pencil, Check, TriangleAlert } from 'lucide-react';
 import { useAuth } from '../../hooks/useAuth';
@@ -77,7 +77,7 @@ const facultyCalStyles = `
   border-color: rgba(107,114,128,0.35) !important;
 }
 .fcp-day-blocked:hover { background: rgba(107,114,128,0.12); }
-.fcp-day-blocked.sc-day-dean-blocked { border-color: rgba(220,38,38,0.25) !important; }
+.fcp-day-blocked.sc-day-dean-blocked { border-color: rgba(30,58,138,0.3) !important; }
 
 /* Past day cell */
 .fcp-day-past {
@@ -103,7 +103,7 @@ const facultyCalStyles = `
   padding: 4px 10px; cursor: pointer; transition: background 0.15s; flex-shrink: 0;
 }
 .fcp-block-banner-btn:hover { background: #e5e7eb; }
-.fcp-slot-badge.closed { background: #fee2e2; color: #991b1b; border-color: rgba(220,38,38,0.3); font-weight: 800; }
+.fcp-slot-badge.closed { background: #1E3A8A; color: #ffffff; border-color: #1E3A8A; font-weight: 800; }
 .fcp-slot-row.fcp-slot-unbookable { opacity: 0.55; }
 .fcp-slot-unbookable-note { color: #6b7280; font-weight: 600; }
 
@@ -226,13 +226,6 @@ const facultyCalStyles = `
   border-radius: 14px; padding: 2rem 1.2rem; text-align: center;
   color: var(--text-muted); font-size: 0.82rem;
   display: flex; flex-direction: column; align-items: center; gap: 0.5rem;
-}
-
-/* Dark mode overrides for faculty-specific elements */
-.faculty-dashboard-wrapper.dark .fcp-detail-card,
-.faculty-dashboard-wrapper.dark .fcp-no-day {
-  background: rgba(12,14,26,0.97);
-  border-color: rgba(99,102,241,0.2);
 }
 
 /* Mobile */
@@ -370,7 +363,6 @@ const facultyCalStyles = `
   display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center;
   padding: 0.45rem 1.4rem; border-bottom: 2px solid #94a3b8; background: #f8f9fc;
 }
-.faculty-dashboard-wrapper.dark .fcp-inst-filters { background: rgba(12,14,26,0.97); border-color: rgba(99,102,241,0.2); }
 .fcp-inst-select {
   flex: 1 1 150px; min-width: 0; padding: 0.3rem 0.5rem; border-radius: 7px;
   border: 1.5px solid var(--border-color, #d1d5db); background: var(--card-bg, #fff);
@@ -378,7 +370,6 @@ const facultyCalStyles = `
 }
 .fcp-inst-select:focus { border-color: #1a2d5a; }
 .fcp-inst-select:focus-visible { outline: 2px solid #6366f1; outline-offset: 1px; }
-.faculty-dashboard-wrapper.dark .fcp-inst-select:focus-visible { outline-color: #a5b4fc; }
 .fcp-inst-summary { padding: 12px 16px; border-bottom: 1px solid var(--card-border, #e5e8f0); }
 .fcp-inst-summary-title { margin: 0 0 8px; font-size: 13px; line-height: 20px; font-weight: 600; color: var(--text-secondary); }
 .fcp-inst-chips { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -581,7 +572,10 @@ const FacultyCalendarPage = ({ onTabChange, role, mode = 'institution', openBloc
   const rangeCheckRef = useRef(0);
 
   useEffect(() => {
-    if (openBlockModalSignal > 0) setModal('block');
+    if (openBlockModalSignal > 0) {
+      setCalMode('personal');
+      setModal('block');
+    }
   }, [openBlockModalSignal]);
 
   useEffect(() => {
@@ -978,18 +972,14 @@ const FacultyCalendarPage = ({ onTabChange, role, mode = 'institution', openBloc
     </div>
   ) : null;
 
-  const instBadgeStyle = (status) => (
-    status === INSTITUTION_STATUS.DECLINED || status === INSTITUTION_STATUS.CANCELLED
-      ? STATUS_STYLES.Cancelled
-      : STATUS_STYLES[status]
-  );
+  const instBadgeStyle = (status) => STATUS_STYLES[status] || STATUS_STYLES.Cancelled;
   const institutionBadgeStatuses = statusFilter === 'All' ? INSTITUTION_BADGE_STATUSES : [statusFilter];
   const institutionLegend = [
     ...INSTITUTION_BADGE_STATUSES.map(status => ({ color: instBadgeStyle(status).border, label: institutionStatusLabel(status) })),
     ...(statusFilter === INSTITUTION_STATUS.DECLINED || statusFilter === INSTITUTION_STATUS.CANCELLED
       ? [{ color: instBadgeStyle(statusFilter).border, label: institutionStatusLabel(statusFilter) }]
       : []),
-    { color: '#dc2626', label: 'Institution closed' },
+    { color: STATUS_COLOR_HEX.InstitutionClosed, label: 'Institution closed' },
   ];
 
   const renderInstitutionCell = (d) => {
@@ -1114,7 +1104,7 @@ const FacultyCalendarPage = ({ onTabChange, role, mode = 'institution', openBloc
           <p className="fcp-detail-day-label">{selectedDayLabel}</p>
         </div>
         {closedNote && (
-          <div style={{ margin: '0.75rem 1rem', padding: '0.7rem 0.85rem', background: '#fee2e2', border: '1px solid #fca5a5', borderRadius: 8, color: '#b91c1c', fontSize: '0.84rem' }}>
+          <div style={{ margin: '0.75rem 1rem', padding: '0.7rem 0.85rem', background: '#eff6ff', border: '1px solid #bfdbfe', borderLeft: `4px solid ${STATUS_COLOR_HEX.InstitutionClosed}`, borderRadius: 8, color: STATUS_COLOR_HEX.InstitutionClosed, fontSize: '0.84rem' }}>
             <strong>Institution closed</strong>{deanBlockedDatesMap[selectedDate] && <> · {deanBlockedDatesMap[selectedDate]}</>}
           </div>
         )}
@@ -1312,9 +1302,12 @@ const FacultyCalendarPage = ({ onTabChange, role, mode = 'institution', openBloc
           filterOptions={isInstitutionView ? INSTITUTION_STATUS_FILTERS : ['All', 'Approved']}
           cells={loading ? skeletonCells : cells}
           legendItems={isInstitutionView ? institutionLegend : [
-            { color: '#16a34a', label: 'Approved' },
-            { color: '#64748b', label: 'Completed / Blocked' },
-            { color: '#dc2626', label: 'Institution Closed' },
+            { color: STATUS_COLOR_HEX.Approved,          label: 'Approved' },
+            { color: STATUS_COLOR_HEX.Completed,         label: 'Closed / Blocked' },
+            { color: STATUS_COLOR_HEX.Cancelled,         label: 'Cancelled' },
+            { color: STATUS_COLOR_HEX['Follow-up'],      label: 'Follow-up' },
+            { color: STATUS_COLOR_HEX.Declined,          label: 'Declined' },
+            { color: STATUS_COLOR_HEX.InstitutionClosed, label: 'Institution Closed' },
           ]}
           headerExtra={headerExtra}
           filterExtra={institutionFilterExtra}
@@ -1396,7 +1389,7 @@ const FacultyCalendarPage = ({ onTabChange, role, mode = 'institution', openBloc
               </div>
 
               {deanBlockedDatesSet.has(selectedDate) && (
-                <div style={{ margin: '0.75rem 1rem', padding: '0.7rem 0.85rem', background: '#fee2e2', border: '1px solid #fca5a5', borderLeft: '4px solid #dc2626', borderRadius: 8, color: '#b91c1c', fontSize: '0.84rem' }}>
+                <div style={{ margin: '0.75rem 1rem', padding: '0.7rem 0.85rem', background: '#eff6ff', border: '1px solid #bfdbfe', borderLeft: `4px solid ${STATUS_COLOR_HEX.InstitutionClosed}`, borderRadius: 8, color: STATUS_COLOR_HEX.InstitutionClosed, fontSize: '0.84rem' }}>
                   <strong>Institution closed.</strong>{deanBlockedDatesMap[selectedDate] && <> — <em>{deanBlockedDatesMap[selectedDate]}</em></>}
                 </div>
               )}

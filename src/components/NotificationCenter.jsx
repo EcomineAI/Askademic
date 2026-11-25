@@ -3,23 +3,24 @@ import { Bell, X, Check, Calendar, AlertTriangle, Clock, Trash2 } from 'lucide-r
 import { supabase } from '../supabase/supabase';
 import { formatTimeAgo, getInitials } from '../utils/dateUtils';
 import { toast, logError } from '../supabase/ux';
+import { STATUS_COLOR_HEX } from '../utils/constants';
 
 const TYPE_META = {
-  approved:    { label: 'Request approved',    icon: <Check  size={14} color="#fff" />, iconBg: '#22c55e' },
-  declined:    { label: 'Request declined',    icon: <X      size={14} color="#fff" />, iconBg: '#ef4444' },
-  cancelled:   { label: 'Appointment cancelled', icon: <X   size={14} color="#fff" />, iconBg: '#ef4444' },
-  new_request: { label: 'New consultation request', icon: <Calendar size={14} color="#fff" />, iconBg: '#2e4a87' },
-  completed:   { label: 'Consultation closed',   icon: <Check    size={14} color="#fff" />, iconBg: '#64748b' },
-  follow_up:   { label: 'Follow-up scheduled', icon: <Calendar size={14} color="#fff" />, iconBg: '#8b5cf6' },
-  expired:     { label: 'Request expired',     icon: <Clock  size={14} color="#fff" />, iconBg: '#9ca3af' },
-  pc_report:   { label: 'Concern flagged',     icon: <AlertTriangle size={14} color="#fff" />, iconBg: '#d97706' },
-  dean_intervention: { label: 'Dean intervention note', icon: <Check size={14} color="#fff" />, iconBg: '#2e4a87' },
-  institution_closed: { label: 'Institution closed', icon: <AlertTriangle size={14} color="#fff" />, iconBg: '#ef4444' },
-  institution_reopened: { label: 'Institution reopened', icon: <Check size={14} color="#fff" />, iconBg: '#22c55e' },
+  approved:             { label: 'Request approved',         icon: <Check  size={14} color="#fff" />, iconBg: STATUS_COLOR_HEX.Approved },
+  declined:             { label: 'Request declined',         icon: <X      size={14} color="#fff" />, iconBg: STATUS_COLOR_HEX.Declined },
+  cancelled:            { label: 'Appointment cancelled',    icon: <X      size={14} color="#fff" />, iconBg: STATUS_COLOR_HEX.Cancelled },
+  new_request:          { label: 'New consultation request', icon: <Calendar size={14} color="#fff" />, iconBg: '#2e4a87' },
+  completed:            { label: 'Consultation closed',      icon: <Check  size={14} color="#fff" />, iconBg: STATUS_COLOR_HEX.Completed },
+  follow_up:            { label: 'Follow-up scheduled',      icon: <Calendar size={14} color="#fff" />, iconBg: STATUS_COLOR_HEX['Follow-up'] },
+  expired:              { label: 'Request expired',          icon: <Clock  size={14} color="#fff" />, iconBg: STATUS_COLOR_HEX.Expired },
+  pc_report:            { label: 'Concern flagged',          icon: <AlertTriangle size={14} color="#fff" />, iconBg: STATUS_COLOR_HEX.Pending },
+  dean_intervention:    { label: 'Dean intervention note',   icon: <Check size={14} color="#fff" />, iconBg: '#2e4a87' },
+  institution_closed:   { label: 'Institution closed',       icon: <AlertTriangle size={14} color="#fff" />, iconBg: STATUS_COLOR_HEX.InstitutionClosed },
+  institution_reopened: { label: 'Institution reopened',     icon: <Check size={14} color="#fff" />, iconBg: STATUS_COLOR_HEX.Approved },
 };
 
 const getTypeMeta = (type) =>
-  TYPE_META[type] || { label: 'Notification', icon: <AlertTriangle size={14} color="#fff" />, iconBg: '#ffab00' };
+  TYPE_META[type] || { label: 'Notification', icon: <AlertTriangle size={14} color="#fff" />, iconBg: STATUS_COLOR_HEX.Pending };
 
 // Extract the person's name from the notification message
 // e.g. "Your consultation request with Dr. Riya Labitan has been approved!" → "Dr. Riya Labitan"
@@ -182,7 +183,6 @@ const NotificationCenter = ({ userId, isOpen, onClose, role = 'Student', onNotif
         .nc-confirm-bar { display: flex; align-items: center; flex-wrap: wrap; gap: 0.6rem; padding: 0.35rem 0.55rem; margin-bottom: 0.4rem; border-radius: 8px; background: rgba(220,38,38,0.06); }
         .nc-tabs { display: flex; align-items: center; gap: 0.3rem; padding-bottom: 0.4rem; border-bottom: 1px solid var(--border-color, #e5e8f0); }
         .nc-mark-all-top { margin-left: auto; color: #2e4a87; }
-        .dark .nc-mark-all-top { color: #7ba4e0; }
         .nc-tab { padding: 0.12rem 0.55rem; border-radius: 20px; font-size: 0.75rem; font-weight: 700; cursor: pointer; border: 1.5px solid transparent; font-family: inherit; transition: all 0.15s; }
         .nc-tab.active { background: #1a2d5a; color: #fff; border-color: #1a2d5a; }
         .nc-tab.inactive { background: transparent; color: var(--text-primary, #1a2d5a); border-color: var(--border-color, #d1d5db); }
@@ -201,7 +201,6 @@ const NotificationCenter = ({ userId, isOpen, onClose, role = 'Student', onNotif
         .nc-item:last-child { border-bottom: none; }
         .nc-item:hover { background: var(--bg-primary, #f0f2f8); }
         .nc-item.unread { background: #eef3fb; }
-        .dark .nc-item.unread { background: rgba(91,128,196,0.12); }
 
         /* Avatar */
         .nc-avatar { width: 28px; height: 28px; border-radius: 50%; background: #b2e0e0; flex-shrink: 0; position: relative; display: flex; align-items: center; justify-content: center; }
@@ -215,7 +214,6 @@ const NotificationCenter = ({ userId, isOpen, onClose, role = 'Student', onNotif
 
         /* Unread dot */
         .nc-dot { width: 6px; height: 6px; border-radius: 50%; background: #1a2d5a; flex-shrink: 0; }
-        .dark .nc-dot { background: #7ba4e0; }
 
         /* Footer */
         .nc-footer {
@@ -226,7 +224,6 @@ const NotificationCenter = ({ userId, isOpen, onClose, role = 'Student', onNotif
           gap: 1rem;
         }
         .nc-view-all { font-size: 0.75rem; font-weight: 700; color: #1a2d5a; background: none; border: none; cursor: pointer; font-family: inherit; text-decoration: none; }
-        .dark .nc-view-all { color: #7ba4e0; }
         .nc-view-all:hover { text-decoration: underline; }
         .nc-mark-all { font-size: 0.75rem; font-weight: 600; color: var(--text-muted, #9ca3af); background: none; border: none; cursor: pointer; font-family: inherit; }
         .nc-mark-all:hover { color: var(--text-primary, #1a2d5a); }

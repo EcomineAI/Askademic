@@ -59,9 +59,9 @@ const dashStyles = `
   --bg-primary:      #f0f2f8;
   --bg-secondary:    #ffffff;
 
-  --approved-color:  #16a34a;
-  --pending-color:   #d97706;
-  --history-color:   #6b7280;
+  --approved-color:  #15803D;
+  --pending-color:   #A16207;
+  --history-color:   #475569;
 
   --shadow: 0 1px 8px rgba(0,0,0,0.06);
 }
@@ -488,7 +488,6 @@ const StudentDashboard = () => {
   const realName = profileDisplayName;
 
   useEffect(() => { localStorage.setItem('gcas_student_text_size', textSize); }, [textSize]);
-  useEffect(() => { localStorage.removeItem('gcas_student_theme'); }, []);
   useEffect(() => { localStorage.removeItem('gcas_student_high_contrast'); }, []);
 
   useEffect(() => {

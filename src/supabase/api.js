@@ -154,6 +154,63 @@ export const updateFacultyStatus = async (facultyId, status) => {
 // ==========================================
 
 /**
+ * Fetch aggregate claimed slot counts (Approved / Completed) per schedule and date.
+ * Uses SECURITY DEFINER RPC `get_claimed_slot_counts` so students can see cross-student
+ * slot occupancy without relaxing per-student RLS on `requests`, with fallback to a direct select.
+ */
+const fetchClaimedSlotCounts = async (scheduleIds, fromDate = todayLocal()) => {
+  if (!scheduleIds || scheduleIds.length === 0) {
+    return { countMap: {}, dateMap: {} };
+  }
+
+  const { data: rpcRows, error: rpcError } = await supabase.rpc('get_claimed_slot_counts', {
+    p_schedule_ids: scheduleIds,
+    p_from_date: fromDate,
+  });
+
+  if (!rpcError && Array.isArray(rpcRows)) {
+    const countMap = {};
+    const dateMap = {};
+    for (const r of rpcRows) {
+      const cnt = Number(r.claimed_count || 0);
+      const dayKey = r.request_date ? String(r.request_date).slice(0, 10) : null;
+      if (!r.schedule_id || !dayKey || cnt <= 0) continue;
+      countMap[r.schedule_id] = (countMap[r.schedule_id] || 0) + cnt;
+      const byDate = dateMap[r.schedule_id] || (dateMap[r.schedule_id] = {});
+      byDate[dayKey] = (byDate[dayKey] || 0) + cnt;
+    }
+    return { countMap, dateMap };
+  }
+
+  if (rpcError) {
+    logError('get_claimed_slot_counts RPC failed, falling back to requests select:', rpcError);
+  }
+
+  const { data: requestCounts, error: countError } = await supabase
+    .from('requests')
+    .select('schedule_id, request_date')
+    .in('schedule_id', scheduleIds)
+    .in('status', ['Approved', 'Completed'])
+    .gte('request_date', fromDate);
+
+  if (countError) {
+    logError('Error counting requests:', countError);
+    return { countMap: {}, dateMap: {} };
+  }
+
+  const countMap = {};
+  const dateMap = {};
+  (requestCounts || []).forEach(r => {
+    const dayKey = r.request_date ? String(r.request_date).slice(0, 10) : null;
+    if (!r.schedule_id || !dayKey) return;
+    countMap[r.schedule_id] = (countMap[r.schedule_id] || 0) + 1;
+    const byDate = dateMap[r.schedule_id] || (dateMap[r.schedule_id] = {});
+    byDate[dayKey] = (byDate[dayKey] || 0) + 1;
+  });
+  return { countMap, dateMap };
+};
+
+/**
  * Get all schedules for a faculty member, with computed filled count.
  */
 export const getFacultySchedules = async (facultyId) => {
@@ -171,28 +228,9 @@ export const getFacultySchedules = async (facultyId) => {
 
   if (!schedules || schedules.length === 0) return [];
 
-  // Count approved/pending requests per schedule to get filled count
+  // Count approved/completed requests per schedule and date via occupancy RPC (with fallback)
   const scheduleIds = schedules.map(s => s.id);
-  const { data: requestCounts, error: countError } = await supabase
-    .from('requests')
-    .select('schedule_id, request_date')
-    .in('schedule_id', scheduleIds)
-    .in('status', ['Approved', 'Completed'])
-    .gte('request_date', todayLocal());
-
-  if (countError) {
-    logError('Error counting requests:', countError);
-    // Return schedules without filled count
-    return schedules.map(s => ({ ...s, filled: 0, filledByDate: {} }));
-  }
-
-  const countMap = {};
-  const dateMap = {};
-  (requestCounts || []).forEach(r => {
-    countMap[r.schedule_id] = (countMap[r.schedule_id] || 0) + 1;
-    const byDate = dateMap[r.schedule_id] || (dateMap[r.schedule_id] = {});
-    byDate[r.request_date] = (byDate[r.request_date] || 0) + 1;
-  });
+  const { countMap, dateMap } = await fetchClaimedSlotCounts(scheduleIds, todayLocal());
 
   return schedules.map(s => ({
     ...s,
@@ -979,9 +1017,17 @@ export const computeNextSlot = (schedules) => {
         }
       }
 
-      const candidate = new Date(now);
-      candidate.setDate(now.getDate() + diff);
-      if (isFullOn(s, candidate)) continue;
+      let candidate = null;
+      for (let week = 0; week <= 4; week++) {
+        const probe = new Date(now);
+        probe.setDate(now.getDate() + diff);
+        if (!isFullOn(s, probe)) {
+          candidate = probe;
+          break;
+        }
+        diff += 7;
+      }
+      if (!candidate) continue;
       if (diff < bestDiff) {
         bestDiff = diff;
         best = s;
@@ -1029,25 +1075,7 @@ export const getAllFaculty = async () => {
 
   // Collect all schedule ids across all visible faculty so we can batch-count in one query
   const allScheduleIds = visibleRows.flatMap(f => (f.schedules || []).map(s => s.id));
-
-  let fillMap = {};
-  const dateFillMap = {};
-  if (allScheduleIds.length > 0) {
-    const { data: activeCounts, error: countError } = await supabase
-      .from('requests')
-      .select('schedule_id, request_date')
-      .in('schedule_id', allScheduleIds)
-      .in('status', ['Approved', 'Completed'])
-      .gte('request_date', todayLocal());
-
-    if (!countError) {
-      (activeCounts || []).forEach(r => {
-        fillMap[r.schedule_id] = (fillMap[r.schedule_id] || 0) + 1;
-        const byDate = dateFillMap[r.schedule_id] || (dateFillMap[r.schedule_id] = {});
-        byDate[r.request_date] = (byDate[r.request_date] || 0) + 1;
-      });
-    }
-  }
+  const { countMap: fillMap, dateMap: dateFillMap } = await fetchClaimedSlotCounts(allScheduleIds, todayLocal());
 
   return visibleRows.map(f => {
     const prefix = f.name_prefix || '';

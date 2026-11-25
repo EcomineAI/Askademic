@@ -1,4 +1,4 @@
-import { statusLabel } from '../../utils/constants';
+import { statusLabel, STATUS_COLOR_HEX } from '../../utils/constants';
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { CalendarDays } from 'lucide-react';
 import { getInitials, withFollowupEvents } from '../../utils/dateUtils';
@@ -191,11 +191,22 @@ const CalendarPage = ({ onTabChange, focusAppointmentId = null, focusDate = null
         role="button"
         tabIndex={0}
         onKeyDown={e => e.key === 'Enter' && handleDayClick(dateStr)}
-        aria-label={`${MONTH_NAMES[month]} ${d}${dayReqs.length > 0 ? `, ${dayReqs.length} appointment${dayReqs.length > 1 ? 's' : ''}` : ''}`}
+        aria-label={`${MONTH_NAMES[month]} ${d}${isDeanBlocked ? ', institution closed' : ''}${dayReqs.length > 0 ? `, ${dayReqs.length} appointment${dayReqs.length > 1 ? 's' : ''}` : ''}`}
       >
         <span className="sc-day-num">{d}</span>
+        {isDeanBlocked && (
+          <span className="sc-closed-badge" title={deanBlockedReasons[dateStr] || 'Institution closed'}>
+            Closed
+          </span>
+        )}
         {dayReqs.length > 0 && (() => {
-          const statusColors = { Approved: '#16a34a', Declined: '#dc2626', Cancelled: '#94a3b8', Completed: '#64748b', 'Follow-up': STATUS_STYLES['Follow-up'].border };
+          const statusColors = {
+            Approved: STATUS_COLOR_HEX.Approved,
+            Declined: STATUS_COLOR_HEX.Declined,
+            Cancelled: STATUS_COLOR_HEX.Cancelled,
+            Completed: STATUS_COLOR_HEX.Completed,
+            'Follow-up': STATUS_COLOR_HEX['Follow-up'],
+          };
           const visible = dayReqs.slice(0, 2);
           const extra = dayReqs.length - visible.length;
           return (
@@ -207,7 +218,7 @@ const CalendarPage = ({ onTabChange, focusAppointmentId = null, focusDate = null
                     <div
                       key={r.id || idx}
                       className="sc-pill"
-                      style={{ background: st.bg, color: st.color, borderColor: st.border, '--pill-dot': st.border }}
+                      style={{ background: st.bg, color: st.color, borderColor: st.border, '--pill-dot': 'rgba(255,255,255,0.85)' }}
                       onClick={(e) => openPopover(e, r)}
                       title={`${r.name} · ${statusLabel(r.status)}`}
                     >
@@ -231,12 +242,12 @@ const CalendarPage = ({ onTabChange, focusAppointmentId = null, focusDate = null
   }
 
   const legendItems = [
-    { color: '#16a34a', label: 'Approved' },
-    { color: '#dc2626', label: 'Declined' },
-    { color: '#64748b', label: 'Completed' },
-    { color: '#8b5cf6', label: 'Follow-up' },
-    { color: '#94a3b8', label: 'Cancelled' },
-    { color: '#b91c1c', label: 'Institution Closed' },
+    { color: STATUS_COLOR_HEX.Approved,          label: 'Approved' },
+    { color: STATUS_COLOR_HEX.Declined,          label: 'Declined' },
+    { color: STATUS_COLOR_HEX.Completed,         label: 'Closed (Completed)' },
+    { color: STATUS_COLOR_HEX['Follow-up'],      label: 'Follow-up' },
+    { color: STATUS_COLOR_HEX.Cancelled,         label: 'Cancelled' },
+    { color: STATUS_COLOR_HEX.InstitutionClosed, label: 'Institution Closed' },
   ];
 
   return (
@@ -326,7 +337,7 @@ const CalendarPage = ({ onTabChange, focusAppointmentId = null, focusDate = null
             >
               <div className="sc-section-title">{selectedDayLabel}</div>
               {deanBlockedDatesSet.has(selectedDate) && (
-                <div style={{ background: '#fee2e2', color: '#b91c1c', border: '1px solid #fca5a5', borderLeft: '4px solid #dc2626', borderRadius: 8, padding: '0.7rem 0.85rem', fontSize: '0.84rem', marginBottom: '0.6rem' }}>
+                <div style={{ background: '#eff6ff', color: STATUS_COLOR_HEX.InstitutionClosed, border: '1px solid #bfdbfe', borderLeft: `4px solid ${STATUS_COLOR_HEX.InstitutionClosed}`, borderRadius: 8, padding: '0.7rem 0.85rem', fontSize: '0.84rem', marginBottom: '0.6rem' }}>
                   <strong>Institution closed.</strong>{deanBlockedReasons[selectedDate] && <> — <em>{deanBlockedReasons[selectedDate]}</em></>}
                 </div>
               )}

@@ -25,7 +25,6 @@ const styles = `
   from { transform: translateY(18px); opacity: 0; }
   to   { transform: translateY(0);    opacity: 1; }
 }
-.dark .up-card { background: #1e263c; }
 .up-icon {
   width: 54px; height: 54px; border-radius: 15px;
   background: #e8eef8; display: flex; align-items: center; justify-content: center;
@@ -35,12 +34,10 @@ const styles = `
   font-size: 1.15rem; font-weight: 800; color: #1a2d5a;
   margin: 0 0 0.5rem;
 }
-.dark .up-title { color: #e0e7ff; }
 .up-body {
   font-size: 0.855rem; color: #4b5563; line-height: 1.6;
   margin: 0 0 1.5rem;
 }
-.dark .up-body { color: #9ca3af; }
 .up-btn {
   width: 100%; padding: 0.9rem;
   background: #1a2d5a; color: #fff;

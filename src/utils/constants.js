@@ -49,15 +49,47 @@ export const ROOM_NUMBERS = [
   ...Array.from({ length: 201 }, (_, i) => String(300 + i))
 ];
 
+// Unified solid non-pastel status palette (zero color overlap)
+export const STATUS_COLOR_HEX = {
+  Approved:          '#15803D',
+  Pending:           '#A16207',
+  Declined:          '#DC2626',
+  Completed:         '#475569',
+  Cancelled:         '#BE185D',
+  'Follow-up':       '#7C3AED',
+  Rescheduling:      '#7C3AED',
+  Expired:           '#78350F',
+  InstitutionClosed: '#1E3A8A',
+};
+
+export const STATUS_BADGE_STYLES = {
+  Approved:     { bg: STATUS_COLOR_HEX.Approved,     color: '#ffffff', border: STATUS_COLOR_HEX.Approved },
+  Pending:      { bg: STATUS_COLOR_HEX.Pending,      color: '#ffffff', border: STATUS_COLOR_HEX.Pending },
+  Declined:     { bg: STATUS_COLOR_HEX.Declined,     color: '#ffffff', border: STATUS_COLOR_HEX.Declined },
+  Completed:    { bg: STATUS_COLOR_HEX.Completed,    color: '#ffffff', border: STATUS_COLOR_HEX.Completed },
+  Cancelled:    { bg: STATUS_COLOR_HEX.Cancelled,    color: '#ffffff', border: STATUS_COLOR_HEX.Cancelled },
+  'Follow-up':  { bg: STATUS_COLOR_HEX['Follow-up'], color: '#ffffff', border: STATUS_COLOR_HEX['Follow-up'] },
+  Rescheduling: { bg: STATUS_COLOR_HEX.Rescheduling, color: '#ffffff', border: STATUS_COLOR_HEX.Rescheduling },
+  Expired:      { bg: STATUS_COLOR_HEX.Expired,      color: '#ffffff', border: STATUS_COLOR_HEX.Expired },
+};
+
+export const AVAILABILITY_COLORS = {
+  Available:       '#15803D',
+  'In a meeting':  '#A16207',
+  Busy:            '#DC2626',
+  Unavailable:     '#BE185D',
+  'Out of office': '#475569',
+};
+
 // Request status labels
 export const STATUS_LABELS = {
-  Pending:     { label: 'Pending',      icon: '⏳', color: '#ca8a04', bg: '#fef9c3' },
-  Approved:    { label: 'Approved',     icon: '✅', color: '#16a34a', bg: '#dcfce7' },
-  Declined:    { label: 'Declined',     icon: '❌', color: '#dc2626', bg: '#fee2e2' },
-  Completed:   { label: 'Closed',       icon: '🎓', color: '#475569', bg: '#e2e8f0' },
-  Cancelled:   { label: 'Cancelled',    icon: '🚫', color: '#64748b', bg: '#f1f5f9' },
-  Expired:     { label: 'Expired',      icon: '⌛', color: '#9ca3af', bg: '#f3f4f6' },
-  Rescheduling:{ label: 'Rescheduling', icon: '📅', color: '#7c3aed', bg: '#ede9fe' },
+  Pending:      { label: 'Pending',      icon: '⏳', color: '#ffffff', bg: STATUS_COLOR_HEX.Pending },
+  Approved:     { label: 'Approved',     icon: '✅', color: '#ffffff', bg: STATUS_COLOR_HEX.Approved },
+  Declined:     { label: 'Declined',     icon: '❌', color: '#ffffff', bg: STATUS_COLOR_HEX.Declined },
+  Completed:    { label: 'Closed',       icon: '🎓', color: '#ffffff', bg: STATUS_COLOR_HEX.Completed },
+  Cancelled:    { label: 'Cancelled',    icon: '🚫', color: '#ffffff', bg: STATUS_COLOR_HEX.Cancelled },
+  Expired:      { label: 'Expired',      icon: '⌛', color: '#ffffff', bg: STATUS_COLOR_HEX.Expired },
+  Rescheduling: { label: 'Rescheduling', icon: '📅', color: '#ffffff', bg: STATUS_COLOR_HEX.Rescheduling },
 };
 
 export const statusLabel = (status) => STATUS_LABELS[status]?.label || status;
@@ -93,8 +125,8 @@ export const DEPARTMENTS = ['CCS', 'IT', 'EMC'];
 
 // Completion outcome statuses (written to requests.completion_status)
 export const COMPLETION_STATUSES = {
-  completed:        { label: 'Held',             color: '#16a34a', bg: '#dcfce7', border: '#86efac' },
-  no_show_student:  { label: 'Student No-Show',  color: '#b45309', bg: '#fef3c7', border: '#fcd34d' },
-  no_show_faculty:  { label: 'Faculty No-Show',  color: '#b91c1c', bg: '#fee2e2', border: '#fca5a5' },
-  rescheduled:      { label: 'Needs Follow-up',  color: '#6d28d9', bg: '#ede9fe', border: '#c4b5fd' },
+  completed:        { label: 'Held',             color: '#ffffff', bg: '#15803D', border: '#15803D' },
+  no_show_student:  { label: 'Student No-Show',  color: '#ffffff', bg: '#A16207', border: '#A16207' },
+  no_show_faculty:  { label: 'Faculty No-Show',  color: '#ffffff', bg: '#DC2626', border: '#DC2626' },
+  rescheduled:      { label: 'Needs Follow-up',  color: '#ffffff', bg: '#7C3AED', border: '#7C3AED' },
 };

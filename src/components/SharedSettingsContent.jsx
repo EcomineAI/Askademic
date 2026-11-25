@@ -1,5 +1,6 @@
 import React from 'react';
 import { Type, CheckCircle2, Archive, ChevronRight } from 'lucide-react';
+import { STATUS_COLOR_HEX } from '../utils/constants';
 
 const styles = `
 .ss-wrap { display: flex; flex-direction: column; max-width: 700px; width: 100%; margin: 0 auto; }
@@ -265,11 +266,11 @@ const SharedSettingsContent = ({
             {!isFaculty && (
               <div className="ss-privacy-row">
                 <span className="ss-privacy-chip">
-                  <span className="ss-dot" style={{ background: '#00c853' }} />
+                  <span className="ss-dot" style={{ background: STATUS_COLOR_HEX.Approved }} />
                   <span style={{ color: '#166534', fontWeight: 600 }}>Visible: name, student number, section, request notes</span>
                 </span>
                 <span className="ss-privacy-chip">
-                  <span className="ss-dot" style={{ background: '#ff1744' }} />
+                  <span className="ss-dot" style={{ background: STATUS_COLOR_HEX.Declined }} />
                   <span style={{ color: '#991b1b', fontWeight: 600 }}>Hidden: email, contact number</span>
                 </span>
               </div>

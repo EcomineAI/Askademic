@@ -5,7 +5,7 @@ import { useAuth } from '../../hooks/useAuth';
 import { getAllFaculty, getSchedulesForFaculty, submitRequest, checkActiveRequest, checkActiveRequestForSlot, getActiveRequestCount, isDateBlocked, getBlockedDates, isDeanBlockedDate, getDeanBlockedDates } from '../../supabase/api';
 import { subscribeToFacultyStatus, subscribeToAllSchedules, subscribeToFacultyProfiles, subscribeToRejections } from '../../supabase/realtime';
 import { FacultyCardSkeleton, Bone, toast } from '../../supabase/ux';
-import { MAX_ACTIVE_REQUESTS } from '../../utils/constants';
+import { MAX_ACTIVE_REQUESTS, STATUS_COLOR_HEX, AVAILABILITY_COLORS } from '../../utils/constants';
 import { useNetworkStatus } from '../../hooks/useNetworkStatus';
 
 const facultyStyles = `
@@ -1196,6 +1196,10 @@ const FacultyContent = ({ initialFacultyId = null, onTabChange }) => {
   const [reason, setReason] = useState('');
   const [submittedReqId, setSubmittedReqId] = useState(null);
   const [selectedDateIdx, setSelectedDateIdx] = useState(0);
+  const selectedDateIdxRef = useRef(0);
+  useEffect(() => {
+    selectedDateIdxRef.current = selectedDateIdx;
+  }, [selectedDateIdx]);
   const [selectedSlotIdx, setSelectedSlotIdx] = useState(null);
   const [facultyBlockedDates, setFacultyBlockedDates] = useState([]);
   const [deanBlockedMap, setDeanBlockedMap] = useState({});
@@ -1285,6 +1289,7 @@ const FacultyContent = ({ initialFacultyId = null, onTabChange }) => {
     }
 
     setSelectedFaculty(faculty);
+    selectedDateIdxRef.current = 0;
     setSelectedDateIdx(0);
     setSelectedSlotIdx(null);
     setSubject('');
@@ -1310,6 +1315,24 @@ const FacultyContent = ({ initialFacultyId = null, onTabChange }) => {
       setFacultySchedules(schedules);
       setFacultyBlockedDates(blocks || []);
       setDeanBlockedMap(deanMap);
+      setSelectedSlotIdx(prev => {
+        if (prev === null) return prev;
+        const d = new Date();
+        d.setHours(0, 0, 0, 0);
+        d.setDate(d.getDate() + selectedDateIdxRef.current);
+        const dayName = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'][d.getDay()];
+        const dateStr = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+        const isNowBlocked = !!deanMap[dateStr] || (blocks || []).some(b => dateStr >= b.from_date && dateStr <= b.to_date);
+        const allSlots = [
+          ...schedules.filter(s => s.schedule_type !== 'one-time' && s.day === dayName),
+          ...schedules.filter(s => s.schedule_type === 'one-time' && s.specific_date === dateStr),
+        ];
+        const chosen = allSlots[prev];
+        if (isNowBlocked || !chosen || (chosen.filledByDate?.[dateStr] || 0) >= (chosen.max_slots ?? 1) || isSlotExpiredToday(chosen, dateStr)) {
+          return null;
+        }
+        return prev;
+      });
     } catch {
       if (requestId === bookingRequestRef.current) toast.error('Could not load time slots. Check your connection and try again.');
     } finally {
@@ -1427,10 +1450,19 @@ const FacultyContent = ({ initialFacultyId = null, onTabChange }) => {
       setSubmitState('error');
       setSubmitMessage('Sorry, this slot was just taken by another student.');
       setSubmitPhase('zooming');
-      const updated = await getSchedulesForFaculty(selectedFaculty.id);
-      setFacultySchedules(updated);
       setTimeout(() => setSubmitPhase('stamped'), 700);
       setTimeout(() => setSubmitState(null), 2500);
+      setSelectedSlotIdx(null);
+      try {
+        const updated = await getSchedulesForFaculty(selectedFaculty.id);
+        setFacultySchedules(updated);
+        const prevCache = bookingCache.current[selectedFaculty.id] || {};
+        bookingCache.current[selectedFaculty.id] = {
+          ...prevCache,
+          schedules: updated,
+        };
+      } catch { /* ignore transient refresh errors; overlay already dismisses */ }
+      getAllFaculty().then(list => setFacultyList(list)).catch(() => {});
     } else if (result?.error) {
       setSubmitState('error');
       setSubmitMessage(
@@ -1562,7 +1594,7 @@ const FacultyContent = ({ initialFacultyId = null, onTabChange }) => {
               const isUnavailable = faculty.status === 'Unavailable' || isOoo;
               const isBusy = faculty.status === 'Busy';
               const isInMeeting = faculty.status === 'In a meeting';
-              const statusColor = isOoo ? '#616161' : isUnavailable ? '#616161' : isBusy ? '#ff1744' : isInMeeting ? '#ff9800' : '#00c853';
+              const statusColor = AVAILABILITY_COLORS[faculty.status] || AVAILABILITY_COLORS.Available;
 
               return (
                 <div className="faculty-card" key={idx}>
@@ -1573,8 +1605,8 @@ const FacultyContent = ({ initialFacultyId = null, onTabChange }) => {
                         {getInitials(faculty.name)}
                       </span>
                     </div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: '0.62rem', fontWeight: 700, color: statusColor || '#00c853' }}>
-                      <span style={{ width: 7, height: 7, borderRadius: '50%', background: statusColor || '#00c853', flexShrink: 0, display: 'inline-block' }} />
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: '0.62rem', fontWeight: 700, color: statusColor }}>
+                      <span style={{ width: 7, height: 7, borderRadius: '50%', background: statusColor, flexShrink: 0, display: 'inline-block' }} />
                       {isOoo ? 'Out of office' : isUnavailable ? 'N/A' : isBusy ? 'Busy' : isInMeeting ? 'Meeting' : 'Available'}
                     </div>
                   </div>
@@ -1693,7 +1725,7 @@ const FacultyContent = ({ initialFacultyId = null, onTabChange }) => {
                       <button
                         key={i}
                         className={`bk-date-cell${isSelected && !cell.isBlocked ? ' selected' : ''}${cell.isBlocked ? ' blocked no-hours' : !cell.hasSlots && !bookingLoading ? ' no-hours' : ''}`}
-                        onClick={() => { if (!cell.isBlocked) { setSelectedDateIdx(i); setSelectedSlotIdx(null); } }}
+                        onClick={() => { if (!cell.isBlocked) { selectedDateIdxRef.current = i; setSelectedDateIdx(i); setSelectedSlotIdx(null); } }}
                         disabled={cell.isBlocked}
                         style={cell.isBlocked ? { opacity: 0.45, cursor: 'not-allowed' } : {}}
                       >
@@ -1708,13 +1740,13 @@ const FacultyContent = ({ initialFacultyId = null, onTabChange }) => {
                 {/* Day label */}
                 <div className="bk-day-label">{selected.isToday ? 'Today, ' : ''}{selectedLabel}</div>
                 {selected.isBlocked ? (
-                  <div className="bk-day-sub" style={{ color: selected.isDeanBlocked ? '#dc2626' : '#78909c' }}>
+                  <div className="bk-day-sub" style={{ color: selected.isDeanBlocked ? STATUS_COLOR_HEX.InstitutionClosed : '#475569' }}>
                     {selected.isDeanBlocked
                       ? `Institution closed${selected.blockReason ? ` — ${selected.blockReason}` : ''}`
                       : selected.isOoo ? 'Faculty is out of office on this date' : 'This date is blocked by the faculty'}
                   </div>
                 ) : selected.allSlots.length > 0 && (
-                  <div className="bk-day-sub" style={{ color: selected.totalLeft === 0 ? '#ff1744' : selected.totalLeft <= 2 ? '#ffab00' : '#00c853' }}>
+                  <div className="bk-day-sub" style={{ color: selected.totalLeft === 0 ? STATUS_COLOR_HEX.Declined : selected.totalLeft <= 2 ? STATUS_COLOR_HEX.Pending : STATUS_COLOR_HEX.Approved }}>
                     {selected.totalLeft === 0
                       ? `No slots remaining for ${selected.dayName}`
                       : `${selected.totalLeft} slot${selected.totalLeft !== 1 ? 's' : ''} remaining for ${selected.dayName}`}

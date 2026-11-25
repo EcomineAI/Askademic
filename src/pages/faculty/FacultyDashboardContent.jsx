@@ -24,10 +24,6 @@ const S = `
   animation: fdcShim 1.4s ease-in-out infinite;
   border-radius: 6px;
 }
-.dark .fdc-skel {
-  background: linear-gradient(90deg,#1e2440 25%,#252d4a 50%,#1e2440 75%);
-  background-size: 200% 100%;
-}
 
 /* Warning banner */
 .fdc-banner {
@@ -712,10 +708,10 @@ const FacultyDashboardContent = ({ onTabChange }) => {
         const subtitle = [req?.name, req?.studentNo ? `#${req.studentNo}` : null, req?.date ? fmtWithDay(req.date) : null, timeLabel].filter(Boolean).join(' · ');
         const closeModal = () => setCloseSessionModal({ open: false, req: null, outcome: 'completed', followupDate: '', note: '' });
         const outcomes = [
-          { key: 'completed',       label: 'Held',             color: '#16a34a', bg: '#dcfce7', border: '#86efac' },
-          { key: 'no_show_student', label: 'Student No-Show',  color: '#b45309', bg: '#fef3c7', border: '#fcd34d' },
-          { key: 'no_show_faculty', label: 'Faculty No-Show',  color: '#b91c1c', bg: '#fee2e2', border: '#fca5a5' },
-          { key: 'rescheduled',     label: 'Needs Follow-up',  color: '#6d28d9', bg: '#ede9fe', border: '#c4b5fd' },
+          { key: 'completed',       label: 'Held',             color: '#ffffff', bg: '#15803D', border: '#15803D' },
+          { key: 'no_show_student', label: 'Student No-Show',  color: '#ffffff', bg: '#A16207', border: '#A16207' },
+          { key: 'no_show_faculty', label: 'Faculty No-Show',  color: '#ffffff', bg: '#DC2626', border: '#DC2626' },
+          { key: 'rescheduled',     label: 'Needs Follow-up',  color: '#ffffff', bg: '#7C3AED', border: '#7C3AED' },
         ];
         return (
           <div className="fdc-modal-overlay" onClick={closeModal}>

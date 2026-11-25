@@ -1,17 +1,11 @@
 import React from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { fmt12 } from '../utils/dateUtils';
+import { STATUS_BADGE_STYLES } from '../utils/constants';
 
 export { fmt12 };
 
-export const STATUS_STYLES = {
-  Approved:  { bg: '#dcfce7', color: '#14532d', border: '#16a34a' },
-  Pending:   { bg: '#fef3c7', color: '#7c5200', border: '#d97706' },
-  Declined:  { bg: '#fee2e2', color: '#b91c1c', border: '#f87171' },
-  Cancelled: { bg: '#f1f5f9', color: '#64748b', border: '#94a3b8' },
-  Completed: { bg: '#e2e8f0', color: '#334155', border: '#64748b' },
-  'Follow-up': { bg: '#ede9fe', color: '#5b21b6', border: '#8b5cf6' },
-};
+export const STATUS_STYLES = STATUS_BADGE_STYLES;
 
 export const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 export const MONTH_NAMES = ['January','February','March','April','May','June','July','August','September','October','November','December'];
@@ -189,16 +183,16 @@ export const calendarSharedStyles = `
 .sc-day-dean-blocked {
   background: repeating-linear-gradient(
     135deg,
-    rgba(220,38,38,0.07) 0px,
-    rgba(220,38,38,0.07) 4px,
+    rgba(30,58,138,0.08) 0px,
+    rgba(30,58,138,0.08) 4px,
     transparent 4px,
     transparent 10px
   ) !important;
-  border-color: rgba(220,38,38,0.25) !important;
+  border-color: rgba(30,58,138,0.3) !important;
   cursor: not-allowed !important;
 }
 .sc-day-dean-blocked .sc-day-num {
-  color: #dc2626 !important;
+  color: #1E3A8A !important;
   font-weight: 600;
 }
 .sc-day-past-history { opacity: 0.6; cursor: pointer; }
@@ -265,8 +259,23 @@ export const calendarSharedStyles = `
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: var(--pill-dot, currentColor);
+  background: var(--pill-dot, rgba(255,255,255,0.85));
   flex-shrink: 0;
+}
+.sc-closed-badge {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 2px 6px;
+  border-radius: 5px;
+  font-size: 0.64rem;
+  font-weight: 800;
+  background: #1E3A8A;
+  color: #ffffff;
+  border: 1px solid #1E3A8A;
+  box-sizing: border-box;
 }
 
 .sc-pill-detailed {
@@ -682,57 +691,6 @@ export const calendarSharedStyles = `
 }
 .sc-detail-empty p { margin: 0; font-size: 0.82rem; }
 
-/* ── Dark mode ── */
-.dashboard-fixed-wrapper.dark .sc-left,
-.faculty-dashboard-wrapper.dark .sc-left {
-  background: rgba(12,14,26,0.97);
-  border-color: rgba(99,102,241,0.25);
-  box-shadow: 0 4px 24px rgba(0,0,0,0.4);
-}
-.dashboard-fixed-wrapper.dark .sc-cal-header,
-.dashboard-fixed-wrapper.dark .sc-filter-bar,
-.faculty-dashboard-wrapper.dark .sc-cal-header,
-.faculty-dashboard-wrapper.dark .sc-filter-bar {
-  background: rgba(12,14,26,0.97);
-  border-color: rgba(99,102,241,0.2);
-}
-.dashboard-fixed-wrapper.dark .sc-weekday,
-.faculty-dashboard-wrapper.dark .sc-weekday {
-  background: rgba(15,17,48,0.9);
-  color: #818cf8;
-  border-color: rgba(99,102,241,0.2);
-}
-.dashboard-fixed-wrapper.dark .sc-month-label,
-.faculty-dashboard-wrapper.dark .sc-month-label { color: #e0e7ff; }
-.dashboard-fixed-wrapper.dark .sc-day,
-.faculty-dashboard-wrapper.dark .sc-day { border-color: rgba(99,102,241,0.15); }
-.dashboard-fixed-wrapper.dark .sc-day-empty,
-.faculty-dashboard-wrapper.dark .sc-day-empty {
-  background: rgba(15,17,48,0.5);
-  border-color: rgba(99,102,241,0.15);
-}
-.dashboard-fixed-wrapper.dark .sc-day:hover,
-.faculty-dashboard-wrapper.dark .sc-day:hover { background: rgba(99,102,241,0.1); }
-.dashboard-fixed-wrapper.dark .sc-day-selected,
-.faculty-dashboard-wrapper.dark .sc-day-selected { background: rgba(99,102,241,0.12); }
-.dashboard-fixed-wrapper.dark .sc-legend,
-.faculty-dashboard-wrapper.dark .sc-legend {
-  background: rgba(15,17,48,0.5);
-  border-color: rgba(99,102,241,0.2);
-}
-.dashboard-fixed-wrapper.dark .sc-day-dean-blocked,
-.faculty-dashboard-wrapper.dark .sc-day-dean-blocked,
-.sc-wrapper.dark .sc-day-dean-blocked {
-  background: repeating-linear-gradient(
-    135deg,
-    rgba(239,68,68,0.12) 0px,
-    rgba(239,68,68,0.12) 4px,
-    transparent 4px,
-    transparent 10px
-  ) !important;
-  border-color: rgba(239,68,68,0.3) !important;
-}
-
 /* ── Popover ── */
 .sc-popover-overlay {
   position: fixed;
@@ -820,10 +778,6 @@ export const calendarSharedStyles = `
   background-size: 200% 100%;
   animation: sc-shimmer 1.4s ease-in-out infinite;
   border-radius: 6px;
-}
-.dark .sc-skel {
-  background: linear-gradient(90deg, #1e2440 25%, #252d4a 50%, #1e2440 75%);
-  background-size: 200% 100%;
 }
 
 /* Calendar cell shimmer */

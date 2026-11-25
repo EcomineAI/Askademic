@@ -1,11 +1,11 @@
 import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
-import { Users, GraduationCap, CalendarClock, CheckCircle, XCircle, Clock, X, BarChart2, Download, Search, ListFilter, Star, Flag, MessageSquare, Send, ChevronDown, ChevronUp, UserCog, SearchX, Printer, History, CalendarX2 } from 'lucide-react';
+import { Users, GraduationCap, CalendarClock, CheckCircle, XCircle, Clock, X, BarChart2, Download, Search, ListFilter, Star, Flag, MessageSquare, Send, ChevronDown, ChevronUp, UserCog, SearchX, Printer, History } from 'lucide-react';
 import { getAllProfiles, getAllRequestsAdmin, submitPCReport, submitDeanIntervention, toggleUserActive, updateUserRole } from '../../supabase/api';
 import { subscribeToAllRequests, subscribeToAllProfiles } from '../../supabase/realtime';
 import { toast } from '../../supabase/ux';
 import { useAuth } from '../../hooks/useAuth';
 import { getInitials, fmt12 } from '../../utils/dateUtils';
-import { ALL_ROLES, DEPARTMENTS, statusLabel } from '../../utils/constants';
+import { ALL_ROLES, DEPARTMENTS, statusLabel, STATUS_COLOR_HEX, STATUS_BADGE_STYLES, AVAILABILITY_COLORS } from '../../utils/constants';
 
 const PROGRAM_SCOPES = ['All', ...DEPARTMENTS];
 const DEPT_NAMES = {
@@ -15,31 +15,11 @@ const DEPT_NAMES = {
   EMC: 'EMC - Entertainment and Multimedia Computing',
 };
 
-const REQ_STATUS_STYLE = {
-  Pending:   { bg: '#fef3c7', color: '#7c5200',  border: '#d97706' },
-  Approved:  { bg: '#dcfce7', color: '#14532d',  border: '#22c55e' },
-  Declined:  { bg: '#fee2e2', color: '#b91c1c',  border: '#f87171' },
-  Completed: { bg: '#e2e8f0', color: '#334155',  border: '#94a3b8' },
-  Cancelled: { bg: '#f3f4f6', color: '#374151',  border: '#9ca3af' },
-  Expired:   { bg: '#f3f4f6', color: '#4b5563',  border: '#9ca3af' },
-};
+const REQ_STATUS_STYLE = STATUS_BADGE_STYLES;
 
-const STATUS_COLORS = {
-  Pending:   '#eab308',
-  Approved:  '#16a34a',
-  Declined:  '#ef4444',
-  Completed: '#64748b',
-  Cancelled: '#9ca3af',
-  Expired:   '#d1d5db',
-};
+const STATUS_COLORS = STATUS_COLOR_HEX;
 
-const STATUS_DOT_COLOR = {
-  Available:      '#16a34a',
-  Busy:           '#dc2626',
-  'In a meeting': '#f59e0b',
-  'Out of office':'#64748b',
-  Unavailable:    '#b91c1c',
-};
+const STATUS_DOT_COLOR = AVAILABILITY_COLORS;
 
 const KPI_STATUSES = ['Pending', 'Approved', 'Completed', 'Declined', 'Cancelled', 'Expired'];
 
@@ -201,18 +181,18 @@ const adminStyles = `
   --adm-border-soft: #E2E8F0;
   --adm-ink: #1E293B;
   --adm-muted: #475569;
-  --adm-pending: #D97706;
-  --adm-pending-ink: #B45309;
+  --adm-pending: #A16207;
+  --adm-pending-ink: #A16207;
   --adm-pending-wash: #FFFBEB;
-  --adm-approved: #16A34A;
+  --adm-approved: #15803D;
   --adm-approved-ink: #15803D;
-  --adm-completed: #64748B;
+  --adm-completed: #475569;
   --adm-completed-ink: #475569;
   --adm-declined: #DC2626;
-  --adm-declined-ink: #B91C1C;
+  --adm-declined-ink: #DC2626;
   --adm-declined-wash: #FEF2F2;
-  --adm-cancelled: #64748B;
-  --adm-expired: #94A3B8;
+  --adm-cancelled: #BE185D;
+  --adm-expired: #78350F;
   --adm-shadow: 0 1px 2px rgba(15,23,42,0.06);
   --adm-ease: cubic-bezier(0.2, 0, 0, 1);
   width: 100%;
@@ -220,37 +200,6 @@ const adminStyles = `
   margin: 0;
   color: var(--adm-ink);
   animation: adminEnter 180ms var(--adm-ease);
-}
-.dark .admin-container {
-  --adm-primary: var(--sidebar-bg, #1E3A5F);
-  --adm-primary-ink: #7BA4E0;
-  --adm-dean-bg: #33598F;
-  --adm-accent: #60A5FA;
-  --adm-accent-line: rgba(96,165,250,0.5);
-  --adm-accent-wash: rgba(96,165,250,0.12);
-  --adm-ring: #60A5FA;
-  --adm-card: #1B2336;
-  --adm-head: #212C44;
-  --adm-surface: #232D42;
-  --adm-hover: rgba(255,255,255,0.05);
-  --adm-avatar: rgba(123,164,224,0.16);
-  --adm-border: rgba(255,255,255,0.1);
-  --adm-border-soft: rgba(255,255,255,0.07);
-  --adm-ink: #F8FAFC;
-  --adm-muted: #94A3B8;
-  --adm-pending: #F59E0B;
-  --adm-pending-ink: #FBBF24;
-  --adm-pending-wash: rgba(245,158,11,0.1);
-  --adm-approved: #3B82F6;
-  --adm-approved-ink: #93C5FD;
-  --adm-completed: #22C55E;
-  --adm-completed-ink: #4ADE80;
-  --adm-declined: #EF4444;
-  --adm-declined-ink: #F87171;
-  --adm-declined-wash: rgba(239,68,68,0.12);
-  --adm-cancelled: #94A3B8;
-  --adm-expired: #64748B;
-  --adm-shadow: 0 0 0 transparent;
 }
 @keyframes adminEnter { from { opacity: 0; } to { opacity: 1; } }
 .admin-container :is(button, input, select, [tabindex]):focus-visible { outline: 2px solid var(--adm-ring); outline-offset: 2px; }
@@ -269,7 +218,6 @@ const adminStyles = `
 .admin-header-scope-row {
   display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
 }
-.dark .admin-header { border-color: rgba(255,255,255,0.1); }
 .admin-header :is(button, input, select):focus-visible { outline-color: #93C5FD; }
 .admin-header-main { min-width: 0; }
 .admin-header h2 { font-size: 20px; font-weight: 600; color: #FFFFFF; margin: 0; letter-spacing: 0; line-height: 28px; }
@@ -340,7 +288,6 @@ const adminStyles = `
   background-size: 200% 100%; animation: adminShimmer 1.3s ease-in-out infinite;
 }
 @keyframes adminShimmer { from { background-position: 100% 0; } to { background-position: -100% 0; } }
-.dark .admin-skel { background: linear-gradient(90deg, rgba(255,255,255,0.06) 0%, rgba(255,255,255,0.14) 50%, rgba(255,255,255,0.06) 100%); background-size: 200% 100%; }
 
 @keyframes admin-spin { to { transform: rotate(360deg); } }
 .spin { animation: admin-spin 0.8s linear infinite; }
@@ -447,11 +394,7 @@ const adminStyles = `
 .adm-kpi-bd-val { font-size: 0.92rem; font-weight: 800; color: #fff; line-height: 1.15; font-variant-numeric: tabular-nums; }
 .adm-kpi-bd-lbl { font-size: 0.68rem; color: rgba(255,255,255,0.72); margin-top: 2px; }
 
-/* ── Middle 2-Column Row (Needs Attention + Availability) ── */
-.adm-mid-grid {
-  display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); gap: 14px; align-items: stretch;
-}
-@container (max-width: 820px) { .adm-mid-grid { grid-template-columns: minmax(0, 1fr); } }
+/* ── Needs Attention Panel ── */
 .adm-panel {
   background: #fff; border: 1px solid #e2e8f0; border-radius: 16px;
   padding: 1.2rem 1.35rem; box-shadow: 0 1px 4px rgba(15,23,42,0.04);
@@ -495,14 +438,6 @@ const adminStyles = `
 }
 .adm-review-btn:hover { background: #0e2246; color: #fff; border-color: #0e2246; }
 
-/* ── Availability Card ── */
-.adm-avail-pill {
-  padding: 0.24rem 0.7rem; border-radius: 999px; font-size: 0.72rem; font-weight: 700; white-space: nowrap;
-}
-.adm-avail-meta { margin: 0.2rem 0 0.85rem; }
-.adm-avail-today-lbl { font-size: 0.74rem; color: #64748b; margin: 0 0 2px; }
-.adm-avail-today-val { font-size: 0.88rem; font-weight: 700; color: #0f172a; margin: 0; }
-.adm-avail-actions { display: flex; gap: 10px; margin-top: auto; flex-wrap: wrap; }
 .adm-btn-outline {
   flex: 1; min-width: 130px; padding: 0.56rem 0.9rem; border-radius: 10px;
   border: 1px solid #cbd5e1; background: #fff; color: #0f172a;
@@ -510,26 +445,6 @@ const adminStyles = `
   transition: background 0.15s, border-color 0.15s;
 }
 .adm-btn-outline:hover { background: #f8fafc; border-color: #94a3b8; }
-.adm-btn-primary {
-  flex: 1; min-width: 130px; padding: 0.56rem 0.9rem; border-radius: 10px;
-  border: none; background: #1d4ed8; color: #fff;
-  font-size: 0.8rem; font-weight: 700; font-family: inherit; cursor: pointer;
-  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
-  transition: background 0.15s;
-}
-.adm-btn-primary:hover { background: #1e40af; }
-.adm-avail-popover {
-  margin-top: 0.85rem; padding-top: 0.85rem; border-top: 1px solid #e2e8f0;
-  display: flex; flex-direction: column; gap: 0.6rem;
-}
-.adm-avail-chips { display: flex; flex-wrap: wrap; gap: 6px; }
-.adm-avail-chip {
-  display: inline-flex; align-items: center; gap: 6px;
-  padding: 0.34rem 0.68rem; border-radius: 8px; border: 1px solid #cbd5e1;
-  background: #fff; color: #1e293b; font-size: 0.75rem; font-weight: 600;
-  font-family: inherit; cursor: pointer;
-}
-.adm-avail-chip.active { background: #0e2246; color: #fff; border-color: #0e2246; }
 
 /* ── User Directory Card ── */
 .adm-dir-card {
@@ -912,11 +827,6 @@ const AdminContent = ({
   initialApptStatus = null,
   onClearInitialApptStatus = null,
   onUnresolvedFlagsChange = null,
-  profileStatus = 'Available',
-  resetTimer = null,
-  onChangeStatus = null,
-  onSelectResetTimer = null,
-  onOpenBlockDates = null,
   focusRequestId = null,
   onFocusHandled = null,
 }) => {
@@ -942,7 +852,6 @@ const AdminContent = ({
   const [togglingActive, setTogglingActive] = useState(false);
   const [activeFilter, setActiveFilter] = useState(null);
   const [showAllUsers, setShowAllUsers] = useState(false);
-  const [availMenuOpen, setAvailMenuOpen] = useState(false);
   const [programFilter, setProgramFilter] = useState('All');
   const [userSearch, setUserSearch] = useState('');
 
@@ -1080,14 +989,14 @@ const AdminContent = ({
   const counts   = ALL_STATUSES.reduce((acc, s) => { acc[s] = requests.filter(r => r.status === s).length; return acc; }, {});
 
   const metrics = [
-    { label: 'Faculty',        value: faculty.length,    icon: Users,         color: '#6366f1', filter: 'Faculty' },
-    { label: 'Students',       value: students.length,   icon: GraduationCap, color: '#22c55e', filter: 'Students' },
-    { label: 'Total requests', value: requests.length,   icon: CalendarClock, color: '#f97316', filter: 'Total Requests' },
-    { label: 'Pending',        value: counts.Pending,    icon: Clock,         color: '#eab308', filter: 'Pending' },
-    { label: 'Approved',       value: counts.Approved,   icon: CheckCircle,   color: '#3b82f6', filter: 'Approved' },
-    { label: 'Declined',       value: counts.Declined,   icon: XCircle,       color: '#ef4444', filter: 'Declined' },
-    { label: 'Closed',         value: counts.Completed,  icon: CheckCircle,   color: '#22c55e', filter: 'Completed' },
-    { label: 'Cancelled',      value: counts.Cancelled,  icon: XCircle,       color: '#9ca3af', filter: 'Cancelled' },
+    { label: 'Faculty',        value: faculty.length,    icon: Users,         color: '#2e4a87',                         filter: 'Faculty' },
+    { label: 'Students',       value: students.length,   icon: GraduationCap, color: STATUS_COLOR_HEX.Approved,         filter: 'Students' },
+    { label: 'Total requests', value: requests.length,   icon: CalendarClock, color: STATUS_COLOR_HEX.InstitutionClosed, filter: 'Total Requests' },
+    { label: 'Pending',        value: counts.Pending,    icon: Clock,         color: STATUS_COLOR_HEX.Pending,          filter: 'Pending' },
+    { label: 'Approved',       value: counts.Approved,   icon: CheckCircle,   color: STATUS_COLOR_HEX.Approved,         filter: 'Approved' },
+    { label: 'Declined',       value: counts.Declined,   icon: XCircle,       color: STATUS_COLOR_HEX.Declined,         filter: 'Declined' },
+    { label: 'Closed',         value: counts.Completed,  icon: CheckCircle,   color: STATUS_COLOR_HEX.Completed,        filter: 'Completed' },
+    { label: 'Cancelled',      value: counts.Cancelled,  icon: XCircle,       color: STATUS_COLOR_HEX.Cancelled,        filter: 'Cancelled' },
   ];
 
   // IDs of users who have at least one request with the filtered status
@@ -1406,13 +1315,6 @@ const AdminContent = ({
     { label: 'Expired',   value: counts.Expired },
   ];
 
-  const availStatusMeta = {
-    Available:       { bg: '#dcfce7', color: '#15803d', phrase: 'Available for consultations', note: 'Students can request a consultation with you.' },
-    Busy:            { bg: '#fee2e2', color: '#dc2626', phrase: 'Busy today',                  note: 'Students see that you are currently busy.' },
-    'In a meeting':  { bg: '#fef3c7', color: '#b45309', phrase: 'In a meeting',                note: 'Students see that you are in a meeting.' },
-    'Out of office': { bg: '#f1f5f9', color: '#475569', phrase: 'Out of office today',         note: 'Students see that you are out of office.' },
-  }[profileStatus] || { bg: '#dcfce7', color: '#15803d', phrase: 'Available for consultations', note: 'Students can request a consultation with you.' };
-
   const adminTabs = [
     { id: 'overview',     label: 'Overview',     icon: CalendarClock },
     { id: 'appointments', label: 'Appointments', icon: CalendarClock },
@@ -1603,109 +1505,45 @@ const AdminContent = ({
             </button>
           </div>
 
-          {/* Middle Row: Needs Attention + Availability */}
-          <div className="adm-mid-grid">
-            <section className="adm-panel" aria-labelledby="admin-attn-title">
-              <div className="adm-panel-head">
-                <div>
-                  <h3 id="admin-attn-title" className="adm-panel-title">Needs attention</h3>
-                  <p className="adm-panel-sub">
-                    {isDean ? "Review issues that need a dean's decision." : 'Review flagged sessions in your program.'}
-                  </p>
-                </div>
-                {!loading && (
-                  <span className={`adm-attn-pill ${attentionTotal > 0 ? 'open' : 'clear'}`}>
-                    {attentionTotal > 0 ? `${attentionTotal} open item${attentionTotal !== 1 ? 's' : ''}` : 'All clear'}
-                  </span>
-                )}
+          {/* Needs Attention (Full-Width) */}
+          <section className="adm-panel" aria-labelledby="admin-attn-title">
+            <div className="adm-panel-head">
+              <div>
+                <h3 id="admin-attn-title" className="adm-panel-title">Needs attention</h3>
+                <p className="adm-panel-sub">
+                  {isDean ? "Review issues that need a dean's decision." : 'Review flagged sessions in your program.'}
+                </p>
               </div>
-              <div className="adm-attn-list">
-                {attentionItems.map(a => (
-                  <div key={a.key} className="adm-attn-row">
-                    <div className="adm-attn-row-left">
-                      <span className="adm-attn-dot" style={{ background: !loading && a.value > 0 ? '#dc2626' : '#64748b' }} aria-hidden="true" />
-                      <div>
-                        <p className="adm-attn-label">{a.label}</p>
-                        <p className="adm-attn-desc">{a.sub}</p>
-                      </div>
-                    </div>
-                    <div className="adm-attn-right">
-                      <span className={`adm-attn-num ${!loading && a.value > 0 ? 'has' : 'zero'}`}>
-                        {loading ? '–' : a.value}
-                      </span>
-                      {(a.key === 'flagged' || a.value > 0) && (
-                        <button type="button" className="adm-review-btn" onClick={() => setTab('ratings')}>
-                          Review →
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </section>
-
-            <section className="adm-panel" aria-labelledby="admin-avail-title">
-              <div className="adm-panel-head">
-                <div>
-                  <h3 id="admin-avail-title" className="adm-panel-title">{isDean ? 'Dean availability' : 'Your availability'}</h3>
-                  <p className="adm-panel-sub">{availStatusMeta.note}</p>
-                </div>
-                <span className="adm-avail-pill" style={{ background: availStatusMeta.bg, color: availStatusMeta.color }}>
-                  {profileStatus}
+              {!loading && (
+                <span className={`adm-attn-pill ${attentionTotal > 0 ? 'open' : 'clear'}`}>
+                  {attentionTotal > 0 ? `${attentionTotal} open item${attentionTotal !== 1 ? 's' : ''}` : 'All clear'}
                 </span>
-              </div>
-              <div className="adm-avail-meta">
-                <p className="adm-avail-today-lbl">Today</p>
-                <p className="adm-avail-today-val">{availStatusMeta.phrase}</p>
-              </div>
-              <div className="adm-avail-actions">
-                <button type="button" className="adm-btn-outline" onClick={() => setAvailMenuOpen(v => !v)}>
-                  Manage availability
-                </button>
-                <button type="button" className="adm-btn-primary" onClick={() => onOpenBlockDates?.()}>
-                  <CalendarX2 size={15} aria-hidden="true" /> Block dates
-                </button>
-              </div>
-              {availMenuOpen && (
-                <div className="adm-avail-popover">
-                  <div className="adm-avail-chips">
-                    {[
-                      { label: 'Available',     color: '#16a34a' },
-                      { label: 'Busy',          color: '#dc2626' },
-                      { label: 'In a meeting',  color: '#f59e0b' },
-                      { label: 'Out of office', color: '#64748b' },
-                    ].map(opt => (
-                      <button
-                        key={opt.label}
-                        type="button"
-                        className={`adm-avail-chip${profileStatus === opt.label ? ' active' : ''}`}
-                        onClick={() => { onChangeStatus?.(opt.label); setAvailMenuOpen(false); }}
-                      >
-                        <span style={{ width: 8, height: 8, borderRadius: '50%', background: opt.color }} />
-                        {opt.label}
-                      </button>
-                    ))}
-                  </div>
-                  {onSelectResetTimer && (
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                      <span style={{ fontSize: '0.72rem', color: '#64748b', fontWeight: 600 }}>Auto-reset:</span>
-                      {['End of day', '30 min', '1 hour', '2 hours'].map(t => (
-                        <button
-                          key={t}
-                          type="button"
-                          className={`adm-avail-chip${resetTimer === t ? ' active' : ''}`}
-                          style={{ padding: '0.22rem 0.5rem', fontSize: '0.7rem' }}
-                          onClick={() => onSelectResetTimer(t)}
-                        >
-                          {t}
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                </div>
               )}
-            </section>
-          </div>
+            </div>
+            <div className="adm-attn-list">
+              {attentionItems.map(a => (
+                <div key={a.key} className="adm-attn-row">
+                  <div className="adm-attn-row-left">
+                    <span className="adm-attn-dot" style={{ background: !loading && a.value > 0 ? '#dc2626' : '#64748b' }} aria-hidden="true" />
+                    <div>
+                      <p className="adm-attn-label">{a.label}</p>
+                      <p className="adm-attn-desc">{a.sub}</p>
+                    </div>
+                  </div>
+                  <div className="adm-attn-right">
+                    <span className={`adm-attn-num ${!loading && a.value > 0 ? 'has' : 'zero'}`}>
+                      {loading ? '–' : a.value}
+                    </span>
+                    {(a.key === 'flagged' || a.value > 0) && (
+                      <button type="button" className="adm-review-btn" onClick={() => setTab('ratings')}>
+                        Review →
+                      </button>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </section>
 
           {/* User Directory Card */}
           <section ref={userDirRef} className="adm-dir-card" aria-labelledby="admin-users-title">
@@ -2199,10 +2037,10 @@ const AdminContent = ({
                         <td style={{ fontWeight: 700 }}>{f.name}</td>
                         <td style={{ color: 'var(--text-muted)' }}>{f.dept}</td>
                         <td style={{ textAlign: 'center', fontWeight: 700 }}>{f.total}</td>
-                        <td style={{ textAlign: 'center', color: '#16a34a', fontWeight: 700 }}>{f.approved}</td>
-                        <td style={{ textAlign: 'center', color: '#dc2626', fontWeight: 700 }}>{f.declined}</td>
+                        <td style={{ textAlign: 'center', color: '#15803D', fontWeight: 700 }}>{f.approved}</td>
+                        <td style={{ textAlign: 'center', color: '#DC2626', fontWeight: 700 }}>{f.declined}</td>
                         <td style={{ textAlign: 'center', color: '#475569', fontWeight: 700 }}>{f.completed}</td>
-                        <td style={{ textAlign: 'center', color: '#d97706', fontWeight: 700 }}>{f.pending}</td>
+                        <td style={{ textAlign: 'center', color: '#A16207', fontWeight: 700 }}>{f.pending}</td>
                         <td>
                           <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
                             <div className="admin-perf-bar-wrap" style={{ flex: 1 }}>
@@ -2453,7 +2291,7 @@ const AdminContent = ({
                                     <div style={{ fontWeight: 600, fontSize: '0.83rem', color: 'var(--text-primary)' }}>{getAnonStudentLabel(req)}</div>
                                     <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)', marginTop: 2 }}>
                                       {fmtDate(req.date)} · {req.subject || '—'}
-                                      {req.completionStatus && <span style={{ marginLeft: 6, fontWeight: 700, color: req.completionStatus === 'no_show_faculty' ? '#dc2626' : req.completionStatus === 'no_show_student' ? '#b45309' : req.completionStatus === 'rescheduled' ? '#6d28d9' : '#16a34a' }}>· {req.completionStatus === 'no_show_faculty' ? 'Faculty No-Show' : req.completionStatus === 'no_show_student' ? 'Student No-Show' : req.completionStatus === 'rescheduled' ? 'Needs Follow-up' : 'Held'}</span>}
+                                      {req.completionStatus && <span style={{ marginLeft: 6, fontWeight: 700, color: req.completionStatus === 'no_show_faculty' ? '#DC2626' : req.completionStatus === 'no_show_student' ? '#A16207' : req.completionStatus === 'rescheduled' ? '#7C3AED' : '#15803D' }}>· {req.completionStatus === 'no_show_faculty' ? 'Faculty No-Show' : req.completionStatus === 'no_show_student' ? 'Student No-Show' : req.completionStatus === 'rescheduled' ? 'Needs Follow-up' : 'Held'}</span>}
                                     </div>
                                     {req.satisfactionRating && (
                                       <div style={{ display: 'flex', alignItems: 'center', gap: 3, marginTop: 4 }}>

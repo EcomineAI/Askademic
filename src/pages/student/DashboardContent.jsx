@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { CheckCircle2, Clock, History, ArrowRight, MapPin, ClipboardCheck } from 'lucide-react';
 import { getInitials } from '../../utils/dateUtils';
-import { canEvaluate } from '../../utils/constants';
+import { canEvaluate, STATUS_COLOR_HEX, AVAILABILITY_COLORS } from '../../utils/constants';
 import { useAuth } from '../../hooks/useAuth';
 import { getStudentRequests, getAllFaculty } from '../../supabase/api';
 import { subscribeToRequests, subscribeToFacultyStatus, subscribeToAllSchedules, subscribeToFacultyProfiles } from '../../supabase/realtime';
@@ -31,10 +31,7 @@ function getWeekDays() {
 }
 
 function getStatusColor(status) {
-  if (status === 'Approved')  return { bg: '#00c853', text: '#fff' };
-  if (status === 'Pending')   return { bg: '#ffab00', text: '#fff' };
-  if (status === 'Declined' || status === 'Cancelled') return { bg: '#ff1744', text: '#fff' };
-  return { bg: '#78909c', text: '#fff' };
+  return { bg: STATUS_COLOR_HEX[status] || STATUS_COLOR_HEX.Completed, text: '#fff' };
 }
 
 const DashboardContent = ({ onTabChange }) => {
@@ -142,7 +139,6 @@ const DashboardContent = ({ onTabChange }) => {
           font-weight: 600;
           margin: 0;
         }
-        .sd-root.dark .dc-greeting-date { color: #7ba4e0; }
 
         /* ── Stat cards ── */
         .dc-stat-row {
@@ -230,7 +226,7 @@ const DashboardContent = ({ onTabChange }) => {
           font-size: 0.72rem; color: rgba(255,255,255,0.75);
         }
         .dc-next-badge {
-          background: #00c853; color: #fff;
+          background: ${STATUS_COLOR_HEX.Approved}; color: #fff;
           font-size: 0.54rem; font-weight: 800; letter-spacing: 0.1em;
           padding: 0.18rem 0.55rem; border-radius: 20px; text-transform: uppercase;
           white-space: nowrap;
@@ -283,7 +279,6 @@ const DashboardContent = ({ onTabChange }) => {
           font-family: 'Outfit', sans-serif; padding: 0;
           text-decoration: underline; text-underline-offset: 2px;
         }
-        .sd-root.dark .dc-fullcal-btn { color: #7ba4e0; }
 
         .dc-week-grid {
           display: grid; grid-template-columns: repeat(5, 1fr); gap: 0.5rem;
@@ -311,13 +306,6 @@ const DashboardContent = ({ onTabChange }) => {
         .dc-day-col:hover .dc-day-lbl { color: #1a2d5a; font-weight: 800; }
         .dc-day-col:hover .dc-day-num { color: #1a2d5a; font-weight: 900; }
         .dc-day-col:active { transform: translateY(-1px); }
-        .sd-root.dark .dc-day-col { border-color: rgba(123,164,224,0.5); }
-        .sd-root.dark .dc-day-col:hover {
-          background: rgba(61,90,158,0.18);
-          border-color: #7ba4e0;
-          box-shadow: 0 6px 18px rgba(0,0,0,0.4);
-        }
-        .sd-root.dark .dc-day-col:hover .dc-day-hd { background: rgba(61,90,158,0.25); }
         .dc-day-hd {
           text-align: left;
           padding: 0.45rem 0.6rem 0.35rem 0.6rem;
@@ -331,14 +319,10 @@ const DashboardContent = ({ onTabChange }) => {
           font-size: 0.95rem; font-weight: 800; color: #475569;
           display: inline-block; margin-top: 1px;
         }
-        .sd-root.dark .dc-day-hd { border-bottom-color: rgba(148,163,184,0.4); }
-        .sd-root.dark .dc-day-lbl { color: #94a3b8; }
-        .sd-root.dark .dc-day-num { color: #cbd5e1; }
         .dc-day-num.today {
           background: #1a2d5a; color: #fff;
           border-radius: 5px; padding: 1px 6px;
         }
-        .sd-root.dark .dc-day-num.today { background: #3d5a9e; }
         .dc-day-body {
           flex: 1; padding: 0.35rem 0.4rem;
           display: flex; flex-direction: column; gap: 0.25rem;
@@ -386,10 +370,6 @@ const DashboardContent = ({ onTabChange }) => {
           box-shadow: 0 0 0 3px rgba(26,45,90,0.10), 0 4px 14px rgba(26,45,90,0.12);
           transform: translateY(-1px);
         }
-        .sd-root.dark .dc-avail-fc:hover {
-          border-color: #5b8ed6;
-          box-shadow: 0 0 0 3px rgba(91,142,214,0.15), 0 4px 14px rgba(91,142,214,0.15);
-        }
         .dc-avail-avatar {
           width: 40px; height: 40px; border-radius: 50%;
           background: #3d5fa8;
@@ -422,9 +402,6 @@ const DashboardContent = ({ onTabChange }) => {
         }
         .dc-avail-fc:hover .dc-avail-book-btn {
           border-color: #1a2d5a; background: #eef2ff;
-        }
-        .sd-root.dark .dc-avail-book-btn {
-          background: rgba(255,255,255,0.06); border-color: rgba(255,255,255,0.15); color: #c7d9f5;
         }
         .dc-avail-empty { font-size: 0.78rem; color: var(--text-muted); margin: 0; }
 
@@ -532,15 +509,6 @@ const DashboardContent = ({ onTabChange }) => {
             font-weight: 700;
             color: #94a3b8;
             line-height: 1;
-          }
-          .sd-root.dark .dc-sched-card::after {
-            background: linear-gradient(to right,
-              transparent 0%,
-              rgba(30,37,53, 0.6) 45%,
-              rgba(30,37,53, 0.92) 72%,
-              var(--card-bg, #1e2535) 100%
-            );
-            color: #475569;
           }
           .dc-avail-grid { grid-template-columns: repeat(2, 1fr); }
           .dc-next-card { flex-direction: column; }
@@ -763,7 +731,7 @@ const DashboardContent = ({ onTabChange }) => {
                 const isInMeeting = f.status === 'In a meeting';
                 const noSlot = !f.hasBookableSlot;
                 const isDisabled = isUnavailable || noSlot;
-                const dotColor = isUnavailable ? '#9ca3af' : isBusy ? '#ff1744' : isInMeeting ? '#ff9800' : '#00c853';
+                const dotColor = AVAILABILITY_COLORS[f.status] || AVAILABILITY_COLORS.Available;
                 const statusText = f.status === 'Out of office' ? 'Out of office' : isUnavailable ? 'Unavailable' : isBusy ? 'Busy' : isInMeeting ? 'In a meeting' : 'Available';
                 return (
                   <div

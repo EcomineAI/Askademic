@@ -17,14 +17,6 @@ const indexStyles = `
   --accent-light: rgba(67, 56, 202, 0.08);
   --accent-hover: #4338ca;
 
-  /* Dark mode palette */
-  --dark-bg:      #0c0e1a;
-  --dark-surface: rgba(26, 31, 78, 0.92);
-  --dark-ink:     #e4e4e7;
-  --dark-muted:   #9ca3af;
-  --dark-border:  rgba(255,255,255,0.08);
-  --dark-accent-light: rgba(129, 140, 248, 0.15);
-
   /* Typography */
   --font-display: 'Outfit', system-ui, sans-serif;
   --font-body:    'Outfit', 'Inter', system-ui, sans-serif;
@@ -71,16 +63,6 @@ const indexStyles = `
 }
 @media (pointer: fine) and (max-width: 1280px), (pointer: fine) and (max-height: 640px) {
   :root { font-size: 14px; }
-}
-
-/* ── Global dark mode ── */
-.dark, [data-theme="dark"] {
-  --bg:           var(--dark-bg);
-  --surface:      var(--dark-surface);
-  --ink:          var(--dark-ink);
-  --muted:        var(--dark-muted);
-  --border:       var(--dark-border);
-  --accent-light: var(--dark-accent-light);
 }
 
 body { margin: 0; background: var(--bg); color: var(--ink); }

@@ -1,16 +1,10 @@
-import { statusLabel } from '../../../utils/constants';
+import { statusLabel, STATUS_BADGE_STYLES } from '../../../utils/constants';
 import React, { useState, useEffect } from 'react';
 import { Archive } from 'lucide-react';
 import { useAuth } from '../../../hooks/useAuth';
 import { getArchivedRequests } from '../../../supabase/api';
 
-const STATUS_COLOR = {
-  Approved:  { bg: '#dcfce7', color: '#166534' },
-  Pending:   { bg: '#fef3c7', color: '#92400e' },
-  Declined:  { bg: '#fee2e2', color: '#b91c1c' },
-  Cancelled: { bg: '#f1f5f9', color: '#475569' },
-  Completed: { bg: '#e2e8f0', color: '#334155' },
-};
+const STATUS_COLOR = STATUS_BADGE_STYLES;
 
 const STYLES = `
 @keyframes archShim { 0%{background-position:200% 0} 100%{background-position:-200% 0} }

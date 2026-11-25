@@ -5,6 +5,7 @@ import { updateProfile, updateFacultyStatus } from '../../supabase/api';
 import { toast } from '../../supabase/ux';
 import { Layout, LayoutGrid, Calendar, CalendarCheck, CalendarDays, Clock, Bell, User, ChevronDown, CheckCircle, AlertCircle, XCircle, Settings, Menu, X as CloseIcon, Info, LogOut, FileText, Star, MessageSquare, BarChart2 } from 'lucide-react';
 import { getInitials } from '../../utils/dateUtils';
+import { AVAILABILITY_COLORS } from '../../utils/constants';
 import FacultyDashboardContent from './FacultyDashboardContent';
 
 import FacultyRequestsContent from './FacultyRequestsContent';
@@ -206,6 +207,7 @@ const facultyDashStyles = `
   padding: 1.6rem 1.3rem 1.2rem 1.3rem;
   border-bottom: 1px solid var(--sidebar-border, rgba(255,255,255,0.1));
   margin-bottom: 0.7rem;
+  flex-shrink: 0;
 }
 .fac-sidebar-brand img { width: 38px; height: auto; filter: none; opacity: 1; }
 .fac-sidebar-brand-name {
@@ -223,8 +225,11 @@ const facultyDashStyles = `
 
 .fac-section-label {
   font-size: 0.7rem; font-weight: 700; letter-spacing: 0.12em;
-  text-transform: uppercase; color: var(--sidebar-label, rgba(255,255,255,0.38));
+  text-transform: uppercase; color: rgba(255,255,255,0.72);
   padding: 0.7rem 1.3rem 0.35rem 1.3rem;
+  flex-shrink: 0;
+  min-height: fit-content;
+  line-height: 1.3;
 }
 
 .fac-nav-item {
@@ -242,6 +247,7 @@ const facultyDashStyles = `
   transition: all 0.15s;
   width: calc(100% - 1.2rem);
   text-align: left;
+  flex-shrink: 0;
 }
 .fac-nav-item:hover { background: var(--sidebar-hover, rgba(255,255,255,0.08)); color: #ffffff; }
 .fac-nav-item.active { background: var(--sidebar-active, #2e4a87); color: #ffffff; box-shadow: 0 2px 8px rgba(0,0,0,0.2); }
@@ -307,8 +313,7 @@ const facultyDashStyles = `
   margin-top: 0.35rem; cursor: pointer;
   transition: background 0.15s, padding 0.28s cubic-bezier(0.4,0,0.2,1);
 }
-.fac-sidebar:hover .fac-user-chip,
-.fac-sidebar.fac-sidebar-expanded .fac-user-chip { padding: 0.8rem 1rem; }
+.fac-sidebar:hover .fac-user-chip { padding: 0.8rem 1rem; }
 .fac-user-chip:hover { background: var(--sidebar-hover, rgba(255,255,255,0.08)); }
 .fac-user-avatar {
   width: 36px; height: 36px; border-radius: 50%; flex-shrink: 0;
@@ -320,8 +325,7 @@ const facultyDashStyles = `
   min-width: 0; max-width: 0; opacity: 0; overflow: hidden; white-space: nowrap;
   transition: max-width 0.28s cubic-bezier(0.4,0,0.2,1), opacity 0.2s ease;
 }
-.fac-sidebar:hover .fac-user-chip-text,
-.fac-sidebar.fac-sidebar-expanded .fac-user-chip-text { max-width: 175px; opacity: 1; }
+.fac-sidebar:hover .fac-user-chip-text { max-width: 175px; opacity: 1; }
 .fac-user-name {
   margin: 0; font-weight: 700; font-size: 0.86rem; color: #fff;
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
@@ -335,22 +339,30 @@ const facultyDashStyles = `
 .fac-sidebar.fac-sidebar-expanded {
   width: 68px;
   background: #0c1b3a;
+  scrollbar-width: none;
+}
+.fac-sidebar.fac-sidebar-expanded:hover {
+  width: 272px;
   scrollbar-width: thin;
   scrollbar-color: rgba(255,255,255,0.22) transparent;
 }
-.fac-sidebar.fac-sidebar-expanded:hover { width: 272px; }
+.fac-sidebar.fac-sidebar-expanded::-webkit-scrollbar { display: none; }
+.fac-sidebar.fac-sidebar-expanded:hover::-webkit-scrollbar { display: block; width: 5px; }
+.fac-sidebar.fac-sidebar-expanded:hover::-webkit-scrollbar-track { background: transparent; }
+.fac-sidebar.fac-sidebar-expanded:hover::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.22); border-radius: 999px; }
+.fac-sidebar.fac-sidebar-expanded:hover::-webkit-scrollbar-thumb:hover { background: rgba(255,255,255,0.36); }
 .fac-sidebar.fac-sidebar-expanded .fac-section-label {
   font-size: 0.7rem;
   font-weight: 700;
   letter-spacing: 0.09em;
-  color: rgba(255,255,255,0.62);
+  color: rgba(255,255,255,0.72);
   padding-top: 0.75rem;
   padding-bottom: 0.3rem;
 }
 .fac-sidebar.fac-sidebar-expanded:hover .fac-section-label {
-  max-width: 240px;
+  max-width: 100%;
   opacity: 1;
-  padding: 0.8rem 1.25rem 0.35rem;
+  padding: 0.8rem 1.1rem 0.35rem;
 }
 .fac-sidebar.fac-sidebar-expanded .fac-nav-item {
   font-size: 0.94rem;
@@ -471,7 +483,7 @@ const facultyDashStyles = `
   padding-left: calc(270px - 68px + 2rem);
 }
 .fac-sidebar.fac-sidebar-expanded:hover ~ .fac-main-area .fac-topbar {
-  padding-left: calc(260px - 68px + 2rem);
+  padding-left: calc(272px - 68px + 2rem);
 }
 .fac-topbar.fac-topbar-compact {
   padding: 0.72rem 2rem;
@@ -624,18 +636,6 @@ const facultyDashStyles = `
   flex: 1;
 }
 
-.theme-toggle {
-  background: none;
-  border: none;
-  color: var(--text-secondary);
-  cursor: pointer;
-  padding: 0.5rem;
-  border-radius: 50%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
 .user-profile-badge {
   display: flex;
   align-items: center;
@@ -674,28 +674,28 @@ const facultyDashStyles = `
   box-shadow: 0 2px 8px rgba(0,0,0,0.15);
 }
 
-.prof-avatar.available { border-color: #00c853; animation: pulse-available 2s infinite; }
-.prof-avatar.busy { border-color: #ff1744; animation: pulse-busy 2s infinite; }
-.prof-avatar.in-a-meeting { border-color: #ff9800; animation: pulse-meeting 2s infinite; }
-.prof-avatar.out-of-office { border-color: #616161; }
-.prof-avatar.unavailable { border-color: #616161; }
+.prof-avatar.available { border-color: #15803D; animation: pulse-available 2s infinite; }
+.prof-avatar.busy { border-color: #DC2626; animation: pulse-busy 2s infinite; }
+.prof-avatar.in-a-meeting { border-color: #A16207; animation: pulse-meeting 2s infinite; }
+.prof-avatar.out-of-office { border-color: #475569; }
+.prof-avatar.unavailable { border-color: #BE185D; }
 
 @keyframes pulse-available {
-  0% { box-shadow: 0 0 0 0 rgba(0, 200, 83, 0.4); }
-  70% { box-shadow: 0 0 0 6px rgba(0, 200, 83, 0); }
-  100% { box-shadow: 0 0 0 0 rgba(0, 200, 83, 0); }
+  0% { box-shadow: 0 0 0 0 rgba(21, 128, 61, 0.4); }
+  70% { box-shadow: 0 0 0 6px rgba(21, 128, 61, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(21, 128, 61, 0); }
 }
 
 @keyframes pulse-busy {
-  0% { box-shadow: 0 0 0 0 rgba(255, 23, 68, 0.4); }
-  70% { box-shadow: 0 0 0 6px rgba(255, 23, 68, 0); }
-  100% { box-shadow: 0 0 0 0 rgba(255, 23, 68, 0); }
+  0% { box-shadow: 0 0 0 0 rgba(220, 38, 38, 0.4); }
+  70% { box-shadow: 0 0 0 6px rgba(220, 38, 38, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(220, 38, 38, 0); }
 }
 
 @keyframes pulse-meeting {
-  0% { box-shadow: 0 0 0 0 rgba(255, 152, 0, 0.4); }
-  70% { box-shadow: 0 0 0 6px rgba(255, 152, 0, 0); }
-  100% { box-shadow: 0 0 0 0 rgba(255, 152, 0, 0); }
+  0% { box-shadow: 0 0 0 0 rgba(161, 98, 7, 0.4); }
+  70% { box-shadow: 0 0 0 6px rgba(161, 98, 7, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(161, 98, 7, 0); }
 }
 
 .faculty-main-content.fac-calendar-tab {
@@ -885,14 +885,14 @@ const facultyDashStyles = `
   overflow: hidden; flex-shrink: 0;
   box-shadow: 0 2px 8px rgba(0,0,0,0.15);
 }
-.prof-avatar.available { border-color: #00c853; animation: pulse-available 2s infinite; }
-.prof-avatar.busy { border-color: #ff1744; animation: pulse-busy 2s infinite; }
-.prof-avatar.in-a-meeting { border-color: #ff9800; animation: pulse-meeting 2s infinite; }
-.prof-avatar.out-of-office { border-color: #616161; }
-.prof-avatar.unavailable { border-color: #616161; }
-@keyframes pulse-available { 0% { box-shadow: 0 0 0 0 rgba(0,200,83,0.4); } 70% { box-shadow: 0 0 0 6px rgba(0,200,83,0); } 100% { box-shadow: 0 0 0 0 rgba(0,200,83,0); } }
-@keyframes pulse-busy { 0% { box-shadow: 0 0 0 0 rgba(255,23,68,0.4); } 70% { box-shadow: 0 0 0 6px rgba(255,23,68,0); } 100% { box-shadow: 0 0 0 0 rgba(255,23,68,0); } }
-@keyframes pulse-meeting { 0% { box-shadow: 0 0 0 0 rgba(255,152,0,0.4); } 70% { box-shadow: 0 0 0 6px rgba(255,152,0,0); } 100% { box-shadow: 0 0 0 0 rgba(255,152,0,0); } }
+.prof-avatar.available { border-color: #15803D; animation: pulse-available 2s infinite; }
+.prof-avatar.busy { border-color: #DC2626; animation: pulse-busy 2s infinite; }
+.prof-avatar.in-a-meeting { border-color: #A16207; animation: pulse-meeting 2s infinite; }
+.prof-avatar.out-of-office { border-color: #475569; }
+.prof-avatar.unavailable { border-color: #BE185D; }
+@keyframes pulse-available { 0% { box-shadow: 0 0 0 0 rgba(21,128,61,0.4); } 70% { box-shadow: 0 0 0 6px rgba(21,128,61,0); } 100% { box-shadow: 0 0 0 0 rgba(21,128,61,0); } }
+@keyframes pulse-busy { 0% { box-shadow: 0 0 0 0 rgba(220,38,38,0.4); } 70% { box-shadow: 0 0 0 6px rgba(220,38,38,0); } 100% { box-shadow: 0 0 0 0 rgba(220,38,38,0); } }
+@keyframes pulse-meeting { 0% { box-shadow: 0 0 0 0 rgba(161,98,7,0.4); } 70% { box-shadow: 0 0 0 6px rgba(161,98,7,0); } 100% { box-shadow: 0 0 0 0 rgba(161,98,7,0); } }
 
 /* ── Mobile topbar + drawer ── */
 .fac-mobile-topbar {
@@ -973,11 +973,16 @@ const facultyDashStyles = `
   .faculty-main-content { zoom: 1; }
 }
 @media (pointer: fine) and (min-width: 769px) and (max-height: 760px) {
-  .fac-sidebar .fac-nav-item { padding-top: 0.5rem; padding-bottom: 0.5rem; margin-top: 0.05rem; margin-bottom: 0.05rem; }
+  .fac-sidebar .fac-nav-item,
+  .fac-sidebar.fac-sidebar-expanded .fac-nav-item { padding-top: 0.48rem; padding-bottom: 0.48rem; margin-top: 0.05rem; margin-bottom: 0.05rem; }
   .fac-sidebar .fac-sidebar-brand, .fac-sidebar:hover .fac-sidebar-brand { padding-top: 0.8rem; padding-bottom: 0.7rem; margin-bottom: 0.35rem; }
-  .fac-sidebar:hover .fac-nav-item { margin-top: 0.05rem; margin-bottom: 0.05rem; }
-  .fac-section-label { padding-top: 0.4rem; }
-  .fac-user-chip { padding-top: 0.45rem; padding-bottom: 0.45rem; }
+  .fac-sidebar:hover .fac-nav-item,
+  .fac-sidebar.fac-sidebar-expanded:hover .fac-nav-item { padding-top: 0.48rem; padding-bottom: 0.48rem; margin-top: 0.05rem; margin-bottom: 0.05rem; }
+  .fac-section-label,
+  .fac-sidebar.fac-sidebar-expanded .fac-section-label,
+  .fac-sidebar.fac-sidebar-expanded:hover .fac-section-label { padding-top: 0.45rem; padding-bottom: 0.25rem; }
+  .fac-user-chip,
+  .fac-sidebar:hover .fac-user-chip { padding-top: 0.45rem; padding-bottom: 0.45rem; }
 }
 `;
 
@@ -1089,10 +1094,6 @@ const FacultyDashboard = () => {
   }, []);
 
   // Persistence Effects
-  useEffect(() => {
-    localStorage.removeItem('gcas_faculty_theme');
-  }, []);
-
   useEffect(() => {
     localStorage.setItem('gcas_faculty_text_size', textSize);
   }, [textSize]);
@@ -1216,20 +1217,6 @@ const FacultyDashboard = () => {
           initialApptStatus={initialApptStatus}
           onClearInitialApptStatus={() => setInitialApptStatus(null)}
           onUnresolvedFlagsChange={setUnresolvedFlagsCount}
-          profileStatus={profileStatus}
-          resetTimer={resetTimer}
-          onChangeStatus={(next) => {
-            setProfileStatus(next);
-            saveStatus(user?.id, next);
-            if (next === 'Available') clearResetTimer();
-            toast.success(`Status set to ${next}`);
-          }}
-          onSelectResetTimer={handleSelectResetTimer}
-          onOpenBlockDates={() => {
-            setCalendarViewMode('personal');
-            handleActiveTabSet('Calendar');
-            setOpenBlockModalSignal(s => s + 1);
-          }}
           focusRequestId={focusRequestId}
           onFocusHandled={() => setFocusRequestId(null)}
         />
@@ -1437,7 +1424,7 @@ const FacultyDashboard = () => {
                     ? `${(() => { const h = new Date().getHours(); return h < 12 ? 'Good Morning' : h < 17 ? 'Good Afternoon' : 'Good Evening'; })()}, ${profilePrefix ? `${profilePrefix} ` : ''}${(() => {
                         const n = (profileName || '').trim();
                         if (!n) return 'Faculty';
-                        if (/^program chair/i.test(n)) return 'Program Chair';
+                        if (/program chair/i.test(n)) return 'Program Chair';
                         if (n.includes(',')) return (n.split(',')[1] || '').trim().split(' ')[0] || 'Faculty';
                         return n.split(' ')[0];
                       })()}!`
@@ -1461,7 +1448,7 @@ const FacultyDashboard = () => {
                 onClick={() => setIsStatusOpen(v => !v)}
                 style={{ display: 'flex', alignItems: 'center', gap: '0.55rem', padding: '0.55rem 1.1rem', borderRadius: 20, border: '1.5px solid var(--topbar-border, #e5e8f0)', background: 'var(--card-bg, #fff)', fontSize: '1rem', fontWeight: 700, color: 'var(--text-primary)', cursor: 'pointer', fontFamily: 'inherit', transition: 'background 0.15s' }}
               >
-                <span style={{ width: 11, height: 11, borderRadius: '50%', flexShrink: 0, display: 'inline-block', background: profileStatus === 'Available' ? '#00c853' : profileStatus === 'Busy' ? '#ff1744' : profileStatus === 'In a meeting' ? '#ff9800' : '#616161' }} />
+                <span style={{ width: 11, height: 11, borderRadius: '50%', flexShrink: 0, display: 'inline-block', background: AVAILABILITY_COLORS[profileStatus] || AVAILABILITY_COLORS['Out of office'] }} />
                 {profileStatus}
                 <ChevronDown size={16} />
               </button>
@@ -1480,17 +1467,17 @@ const FacultyDashboard = () => {
                     {/* Students see */}
                     <p style={{ margin: '0 0 0.25rem', fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: 500 }}>Students currently see</p>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '1rem' }}>
-                      <span style={{ width: 10, height: 10, borderRadius: '50%', background: profileStatus === 'Available' ? '#00c853' : profileStatus === 'Busy' ? '#ff1744' : profileStatus === 'In a meeting' ? '#ff9800' : '#616161', flexShrink: 0 }} />
+                      <span style={{ width: 10, height: 10, borderRadius: '50%', background: AVAILABILITY_COLORS[profileStatus] || AVAILABILITY_COLORS['Out of office'], flexShrink: 0 }} />
                       <span style={{ fontSize: '0.88rem', fontWeight: 600, color: 'var(--text-primary)' }}>{profileStatus}</span>
                     </div>
 
                     {/* Status options */}
                     <p style={{ margin: '0 0 0.45rem', fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: 500 }}>Your status (today only)</p>
                     {[
-                      { label: 'Available',    color: '#00c853' },
-                      { label: 'Busy',         color: '#ff1744' },
-                      { label: 'In a meeting', color: '#ff9800' },
-                      { label: 'Out of office',color: '#616161' },
+                      { label: 'Available',     color: AVAILABILITY_COLORS.Available },
+                      { label: 'Busy',          color: AVAILABILITY_COLORS.Busy },
+                      { label: 'In a meeting',  color: AVAILABILITY_COLORS['In a meeting'] },
+                      { label: 'Out of office', color: AVAILABILITY_COLORS['Out of office'] },
                     ].map(opt => (
                       <div key={opt.label}
                         onClick={() => { setProfileStatus(opt.label); saveStatus(user?.id, opt.label); if (opt.label === 'Available') clearResetTimer(); toast.success(`Status set to ${opt.label}`); }}
@@ -1520,6 +1507,7 @@ const FacultyDashboard = () => {
                       type="button"
                       onClick={() => {
                         setIsStatusOpen(false);
+                        setCalendarViewMode('personal');
                         handleActiveTabSet('Calendar');
                         setOpenBlockModalSignal(s => s + 1);
                       }}
@@ -1664,10 +1652,10 @@ const FacultyDashboard = () => {
               <p style={{ margin: '0 0 0.5rem', fontSize: '0.68rem', fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase', color: 'rgba(255,255,255,0.4)' }}>Availability</p>
               <div style={{ display: 'flex', flexDirection: 'column', gap: '0.15rem' }}>
                 {[
-                  { label: 'Available',     color: '#00c853' },
-                  { label: 'Busy',          color: '#ff1744' },
-                  { label: 'In a meeting',  color: '#ff9800' },
-                  { label: 'Out of office', color: '#616161' },
+                  { label: 'Available',     color: AVAILABILITY_COLORS.Available },
+                  { label: 'Busy',          color: AVAILABILITY_COLORS.Busy },
+                  { label: 'In a meeting',  color: AVAILABILITY_COLORS['In a meeting'] },
+                  { label: 'Out of office', color: AVAILABILITY_COLORS['Out of office'] },
                 ].map(opt => (
                   <button key={opt.label}
                     onClick={() => { setProfileStatus(opt.label); saveStatus(user?.id, opt.label); if (opt.label === 'Available') clearResetTimer(); toast.success(`Status set to ${opt.label}`); }}
@@ -1706,6 +1694,7 @@ const FacultyDashboard = () => {
                   <button
                     type="button"
                     onClick={() => {
+                      setCalendarViewMode('personal');
                       handleActiveTabSet('Calendar');
                       setOpenBlockModalSignal(s => s + 1);
                       closeDrawer();

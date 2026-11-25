@@ -91,7 +91,6 @@ const WelcomeContent = () => {
           width: 2px; bottom: 0;
           background: #c7d2e8;
         }
-        .sd-root.dark .welcome-step:not(:last-child)::after { background: rgba(255,255,255,0.1); }
 
         .welcome-step-icon {
           width: 40px; height: 40px; border-radius: 10px;
@@ -99,14 +98,12 @@ const WelcomeContent = () => {
           display: flex; align-items: center; justify-content: center;
           flex-shrink: 0; margin-bottom: 1.2rem; z-index: 1;
         }
-        .sd-root.dark .welcome-step-icon { background: rgba(91,128,196,0.2); color: #7ba4e0; }
 
         .welcome-step-body { padding-bottom: 1.4rem; flex: 1; }
         .welcome-step-title {
           font-size: 0.88rem; font-weight: 700;
           color: #2e4a87; margin: 0 0 0.25rem 0;
         }
-        .sd-root.dark .welcome-step-title { color: #7ba4e0; }
         .welcome-step-desc {
           font-size: 0.8rem; color: var(--text-muted);
           line-height: 1.5; margin: 0;
@@ -130,7 +127,6 @@ const WelcomeContent = () => {
           font-size: 0.82rem; font-weight: 700;
           color: #2e4a87; margin: 0 0 0.25rem 0;
         }
-        .sd-root.dark .welcome-policy-item-title { color: #7ba4e0; }
         .welcome-policy-item-body {
           font-size: 0.8rem; color: var(--text-muted);
           line-height: 1.55; margin: 0;

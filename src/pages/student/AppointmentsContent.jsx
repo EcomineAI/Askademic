@@ -1,4 +1,4 @@
-import { statusLabel, canEvaluate } from '../../utils/constants';
+import { statusLabel, canEvaluate, STATUS_COLOR_HEX, STATUS_BADGE_STYLES } from '../../utils/constants';
 import React, { useState, useEffect } from 'react';
 import { User, Archive, ClipboardList, Calendar, Clock, MapPin, ChevronRight, Star, ClipboardCheck } from 'lucide-react';
 import { useAuth } from '../../hooks/useAuth';
@@ -28,21 +28,9 @@ const isSlotExpiredToday = (slot, dateStr) => {
   return now >= slotEnd;
 };
 
-const STATUS_BAR = {
-  Approved:  '#16a34a',
-  Pending:   '#d97706',
-  Declined:  '#dc2626',
-  Cancelled: '#94a3b8',
-  Completed: '#64748b',
-};
+const STATUS_BAR = STATUS_COLOR_HEX;
 
-const STATUS_BADGE = {
-  Approved:  { bg: '#dcfce7', color: '#14532d' },
-  Pending:   { bg: '#fef9c3', color: '#713f12' },
-  Declined:  { bg: '#fee2e2', color: '#7f1d1d' },
-  Cancelled: { bg: '#f1f5f9', color: '#475569' },
-  Completed: { bg: '#e2e8f0', color: '#334155' },
-};
+const STATUS_BADGE = STATUS_BADGE_STYLES;
 
 const OVERLAY = {
   position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.45)',
@@ -137,9 +125,6 @@ const STYLES = `
   border-left: 3px solid #16a34a; background: #f0fdf4;
   border-radius: 0 8px 8px 0; padding: 0.65rem 0.9rem;
   font-size: 0.81rem; margin-bottom: 0.8rem; color: #14532d;
-}
-.dashboard-fixed-wrapper.dark .ac-detail-note {
-  background: rgba(22, 163, 74, 0.15); border-left-color: #22c55e; color: #bbf7d0;
 }
 .ac-detail-decline {
   border-left: 3px solid #ef4444; background: #fee2e2;

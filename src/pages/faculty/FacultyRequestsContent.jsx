@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Check, X, Search, Archive, Eye, Clock, Inbox, Ban, CheckCircle2, ChevronDown, ChevronUp, ClipboardCheck } from 'lucide-react';
-import { COMPLETION_STATUSES, statusLabel } from '../../utils/constants';
+import { COMPLETION_STATUSES, statusLabel, STATUS_BADGE_STYLES } from '../../utils/constants';
 import { useAuth } from '../../hooks/useAuth';
 import { AppointmentDetailsModal } from '../shared';
 import { getFacultyRequests, updateRequestStatus, deleteRequest, markRequestSeen } from '../../supabase/api';
@@ -285,14 +285,7 @@ const requestStyles = `
 }
 `;
 
-const STATUS_COLORS = {
-  Approved:  { bg: '#dcfce7', color: '#166534', border: '#bbf7d0' },
-  Pending:   { bg: '#fef3c7', color: '#7c5200', border: '#fde68a' },
-  Declined:  { bg: '#fee2e2', color: '#b91c1c', border: '#fecaca' },
-  Cancelled: { bg: '#f1f5f9', color: '#475569', border: '#cbd5e1' },
-  Completed: { bg: '#e2e8f0', color: '#334155', border: '#94a3b8' },
-  Expired:   { bg: '#f3f4f6', color: '#6b7280', border: '#e5e7eb' },
-};
+const STATUS_COLORS = STATUS_BADGE_STYLES;
 
 const AVATAR_COLORS = ['#2e4a87','#7c3aed','#0891b2','#0d9488','#d97706','#dc2626','#059669','#db2777'];
 const nameToAvatarColor = (name = '') => AVATAR_COLORS[(name.charCodeAt(0) || 0) % AVATAR_COLORS.length];
@@ -902,10 +895,10 @@ const FacultyRequestsContent = ({ initialFilter = 'All', focusRequestId = null, 
         const subtitle = [req?.name, req?.studentNo ? `#${req.studentNo}` : null, [req?.day, req?.date].filter(Boolean).join(', '), timeLabel].filter(Boolean).join(' · ');
         const closeModal = () => setCloseSessionModal({ open: false, req: null, outcome: 'completed', followupDate: '', note: '' });
         const outcomes = [
-          { key: 'completed',       label: 'Held',             color: '#16a34a', bg: '#dcfce7', border: '#86efac' },
-          { key: 'no_show_student', label: 'Student No-Show',  color: '#b45309', bg: '#fef3c7', border: '#fcd34d' },
-          { key: 'no_show_faculty', label: 'Faculty No-Show',  color: '#b91c1c', bg: '#fee2e2', border: '#fca5a5' },
-          { key: 'rescheduled',     label: 'Needs Follow-up',  color: '#6d28d9', bg: '#ede9fe', border: '#c4b5fd' },
+          { key: 'completed',       label: 'Held',             color: '#ffffff', bg: '#15803D', border: '#15803D' },
+          { key: 'no_show_student', label: 'Student No-Show',  color: '#ffffff', bg: '#A16207', border: '#A16207' },
+          { key: 'no_show_faculty', label: 'Faculty No-Show',  color: '#ffffff', bg: '#DC2626', border: '#DC2626' },
+          { key: 'rescheduled',     label: 'Needs Follow-up',  color: '#ffffff', bg: '#7C3AED', border: '#7C3AED' },
         ];
         return (
           <div className="frc-modal-overlay" onClick={closeModal}>
