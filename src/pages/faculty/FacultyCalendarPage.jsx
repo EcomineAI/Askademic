@@ -1,8 +1,8 @@
 import { statusLabel, institutionStatusLabel, ACTIVE_REQUEST_STATUSES, COMPLETION_STATUSES, DEPARTMENTS, DEAN_CLOSE_RANGE_MAX_DAYS, INSTITUTION_STATUS, INSTITUTION_BADGE_STATUSES, INSTITUTION_STATUS_FILTERS } from '../../utils/constants';
 import React, { useState, useEffect, useRef, useMemo } from 'react';
-import { CalendarDays, Clock, MapPin, Plus, Ban, Activity, Trash2, X, Pencil, Check, TriangleAlert } from 'lucide-react';
+import { CalendarDays, Clock, MapPin, Plus, Ban, Trash2, X, Pencil, Check, TriangleAlert } from 'lucide-react';
 import { useAuth } from '../../hooks/useAuth';
-import { getFacultyRequests, getFacultySchedules, createSchedule, updateSchedule, deleteSchedule, getBlockedDates, createBlockedDate, deleteBlockedDate, setOutOfOffice, getProfile, getDeanBlockedDates, removeDeanBlockedDate, notifyAllUsers, deanCountBookingsOnDate, deanCloseDate, deanCloseDateRange, getAllRequestsAdmin, getAllProfiles } from '../../supabase/api';
+import { getFacultyRequests, getFacultySchedules, createSchedule, updateSchedule, deleteSchedule, getBlockedDates, createBlockedDate, deleteBlockedDate, setOutOfOffice, restoreStatusIfNoActiveOoo, getProfile, getDeanBlockedDates, removeDeanBlockedDate, notifyAllUsers, deanCountBookingsOnDate, deanCloseDate, deanCloseDateRange, getAllRequestsAdmin, getAllProfiles } from '../../supabase/api';
 import { subscribeToRequests, subscribeToSchedules, subscribeToSlotFills, subscribeToStudentProfiles, subscribeToAllRequests } from '../../supabase/realtime';
 import { toast, optimistic } from '../../supabase/ux';
 import SharedCalendarGrid, { STATUS_STYLES, WEEKDAYS, MONTH_NAMES, fmt12, calendarSharedStyles } from '../../components/SharedCalendarGrid';
@@ -496,10 +496,13 @@ const fcpBlockedStyles = `
 }
 `;
 
-const FacultyCalendarPage = ({ onTabChange, role, mode = 'institution' }) => {
+const FacultyCalendarPage = ({ onTabChange, role, mode = 'institution', openBlockModalSignal = 0, onStatusUpdated }) => {
   const { user } = useAuth();
   const userRole = role ?? user?.role;
-  const isPersonal = mode === 'personal';
+  const isElevatedRole = userRole === 'dean' || userRole === 'program_chair';
+  const [calMode, setCalMode] = useState(mode);
+  useEffect(() => { setCalMode(mode); }, [mode]);
+  const isPersonal = calMode === 'personal';
   const isDean = !isPersonal && userRole === 'dean';
   const isPC = !isPersonal && userRole === 'program_chair';
   const [rawRequests, setRequests] = useState([]);
@@ -520,7 +523,7 @@ const FacultyCalendarPage = ({ onTabChange, role, mode = 'institution' }) => {
           return false;
         })
       : allProfiles;
-    return scoped.filter(p => p.role === 'faculty' || p.role === 'program_chair');
+    return scoped.filter(p => p.role === 'faculty' || p.role === 'program_chair' || p.role === 'dean');
   }, [allProfiles, institutionScopeProgram, isDean, pcWithoutProgram]);
   const institutionRequests = useMemo(() => {
     let list = rawRequests;
@@ -532,7 +535,7 @@ const FacultyCalendarPage = ({ onTabChange, role, mode = 'institution' }) => {
     return list;
   }, [rawRequests, isInstitutionScoped, institutionFacultyProfiles, facultyFilter]);
   const requests = useMemo(
-    () => withFollowupEvents(isInstitutionView ? institutionRequests : rawRequests),
+    () => withFollowupEvents(isInstitutionView ? institutionRequests : rawRequests).filter(r => r.status !== 'Pending'),
     [isInstitutionView, institutionRequests, rawRequests]
   );
   const [schedules, setSchedules] = useState([]);
@@ -578,6 +581,10 @@ const FacultyCalendarPage = ({ onTabChange, role, mode = 'institution' }) => {
   const rangeCheckRef = useRef(0);
 
   useEffect(() => {
+    if (openBlockModalSignal > 0) setModal('block');
+  }, [openBlockModalSignal]);
+
+  useEffect(() => {
     if (!user) return;
     const fetchData = async () => {
       if (isInstitutionView) {
@@ -589,6 +596,10 @@ const FacultyCalendarPage = ({ onTabChange, role, mode = 'institution' }) => {
         setBlockedDates(blocks.map(normBlock));
         setDeanBlockedList(deanBlocks || []);
         setViewerProgram(profile?.program || profile?.department || null);
+        if (profile) {
+          const parts = [profile.name_prefix, profile.full_name, profile.name_suffix].filter(Boolean);
+          setFacultyDisplayName(parts.join(' ') || 'Faculty');
+        }
         setLoading(false);
         return;
       }
@@ -834,19 +845,8 @@ const FacultyCalendarPage = ({ onTabChange, role, mode = 'institution' }) => {
   }, {});
 
   const bdRequestsInRange = bdFrom && bdTo
-    ? requests.filter(r => r.date >= bdFrom && r.date <= bdTo && ['Pending','Approved'].includes(r.status))
+    ? rawRequests.filter(r => r.date >= bdFrom && r.date <= bdTo && ['Pending','Approved'].includes(r.status))
     : [];
-
-  const mockActivityLog = [
-    ...requests.filter(r => r.status === 'Approved').slice(0,3).map(r => ({ id: `appr-${r.id}`, desc: `Approved ${r.name?.split('(')[0]?.trim() || 'student'} · ${r.day}, ${fmt12(r.startTime)}`, ts: r.date })),
-    ...requests.filter(r => r.status === 'Declined').slice(0,2).map(r => ({ id: `decl-${r.id}`, desc: `Declined ${r.name?.split('(')[0]?.trim() || 'student'} · ${r.day}, ${fmt12(r.startTime)}`, ts: r.date })),
-  ].sort((a,b) => (b.ts||'').localeCompare(a.ts||'')).slice(0,10);
-
-  const activityLogItems = isPC
-    ? [...deanBlockedList]
-        .sort((a, b) => b.date.localeCompare(a.date))
-        .map(bd => ({ id: `dean-${bd.id}`, desc: `Dean closed the institution on ${formatDate(bd.date)}`, ts: bd.reason ? `Reason: ${bd.reason}` : '' }))
-    : mockActivityLog;
 
   // Skeleton cells shown while data loads
   const skeletonCells = Array.from({ length: 35 }, (_, i) => (
@@ -1033,7 +1033,7 @@ const FacultyCalendarPage = ({ onTabChange, role, mode = 'institution' }) => {
             ? <span className="fcp-slot-badge ooo" title="Out of office">Out of office</span>
             : <span className="fcp-slot-badge blocked" title={block.reason || 'Blocked'}>Blocked</span>
         )}
-        {!isDeanBlocked && !block && badges.length > 0 && (
+        {!isDeanBlocked && badges.length > 0 && (
           <>
             <span className="fcp-inst-badges">
               {badges.map(b => {
@@ -1088,10 +1088,37 @@ const FacultyCalendarPage = ({ onTabChange, role, mode = 'institution' }) => {
     }
     const groups = [...groupsByFaculty.values()].sort((a, b) => a.name.localeCompare(b.name));
     const consultations = dayList.filter(r => !r.isFollowup);
-    const isPastDay = selectedDate < todayStr;
     const closedNote = deanBlockedDatesSet.has(selectedDate);
+    const personalBlock = findBlock(blockedDates, selectedDate);
     return (
       <div className="fcp-detail-card">
+        {personalBlock && (
+          <div className="fcp-block-banner">
+            <div>
+              <strong>{personalBlock.reason === 'Out of office' ? 'Out of office (personal).' : 'Personally blocked.'}</strong>
+              {personalBlock.reason && personalBlock.reason !== 'Out of office' && <> — <em>{personalBlock.reason}</em></>}
+              <div className="fcp-block-banner-sub">
+                {personalBlock.from === personalBlock.to ? 'Single day' : `Range: ${personalBlock.from} to ${personalBlock.to}`}
+              </div>
+            </div>
+            <button
+              className="fcp-block-banner-btn"
+              onClick={async () => {
+                const ok = await deleteBlockedDate(personalBlock.id);
+                if (ok) {
+                  setBlockedDates(prev => prev.filter(b => b.id !== personalBlock.id));
+                  if (personalBlock.reason === 'Out of office' && user?.id) {
+                    const restored = await restoreStatusIfNoActiveOoo(user.id);
+                    if (restored) onStatusUpdated?.('Available');
+                  }
+                  toast?.success?.('Date unblocked');
+                } else {
+                  toast?.error?.('Could not unblock. Try again.');
+                }
+              }}
+            >Unblock</button>
+          </div>
+        )}
         <div className="fcp-detail-header">
           <p className="fcp-detail-day-label">{selectedDayLabel}</p>
         </div>
@@ -1132,7 +1159,6 @@ const FacultyCalendarPage = ({ onTabChange, role, mode = 'institution' }) => {
               const completion = r.completionStatus === 'no_show_student' || r.completionStatus === 'no_show_faculty'
                 ? COMPLETION_STATUSES[r.completionStatus]
                 : null;
-              const unanswered = r.status === INSTITUTION_STATUS.PENDING && isPastDay;
               return (
                 <div key={r.id || ri} className="fcp-inst-row">
                   <div className="fcp-inst-row-top">
@@ -1144,14 +1170,9 @@ const FacultyCalendarPage = ({ onTabChange, role, mode = 'institution' }) => {
                     <MapPin size={12} aria-hidden="true" /><span>{r.room || 'TBA'}</span>
                   </span>
                   {r.subject && <span className="fcp-inst-subject">{r.subject}</span>}
-                  {(unanswered || completion) && (
+                  {completion && (
                     <span className="fcp-inst-flags">
-                      {unanswered && (
-                        <span className="fcp-inst-flag" style={{ background: STATUS_STYLES.Pending.bg, color: STATUS_STYLES.Pending.color, borderColor: STATUS_STYLES.Pending.border }}>Unanswered</span>
-                      )}
-                      {completion && (
-                        <span className="fcp-inst-flag" style={{ background: completion.bg, color: completion.color, borderColor: completion.border }}>{completion.label}</span>
-                      )}
+                      <span className="fcp-inst-flag" style={{ background: completion.bg, color: completion.color, borderColor: completion.border }}>{completion.label}</span>
                     </span>
                   )}
                 </div>
@@ -1179,8 +1200,7 @@ const FacultyCalendarPage = ({ onTabChange, role, mode = 'institution' }) => {
     const block = findBlock(blockedDates, dateStr);
     const totalSlots  = daySchedules.reduce((sum,s) => sum + (s.max_slots||0), 0);
     const filledSlots = dayRequests.filter(r => r.status === 'Approved' || r.status === 'Completed').length;
-    const hasBooked   = dayRequests.some(r => ['Pending','Approved','Completed'].includes(r.status));
-    const hasPending  = dayRequests.some(r => r.status === 'Pending');
+    const hasBooked   = dayRequests.some(r => ['Approved','Completed'].includes(r.status));
 
     // When a filter is active, only show badge if filtered requests exist for this day
     const isFiltered   = statusFilter !== 'All';
@@ -1207,7 +1227,7 @@ const FacultyCalendarPage = ({ onTabChange, role, mode = 'institution' }) => {
             : <span className="fcp-slot-badge blocked" title={block.reason || 'Blocked'}>Blocked</span>
         )}
         {!block && !isDeanBlocked && showBadge && (
-          <span className={`fcp-slot-badge${hasPending ? ' has-pending' : ''}`}>
+          <span className="fcp-slot-badge">
             {isFiltered
               ? `${dayRequests.length} ${statusFilter.toLowerCase()}`
               : totalSlots > 0
@@ -1226,7 +1246,6 @@ const FacultyCalendarPage = ({ onTabChange, role, mode = 'institution' }) => {
 
   const activityItems = [
     { label: 'Approved',  key: 'Approved',  dotColor: '#00c853', badgeBg: '#dcfce7', badgeColor: '#14532d', filter: 'Approved' },
-    { label: 'Pending',   key: 'Pending',   dotColor: '#d97706', badgeBg: '#fef3c7', badgeColor: '#7c5200', filter: 'Pending' },
     { label: 'Declined',  key: 'Declined',  dotColor: '#f87171', badgeBg: '#fee2e2', badgeColor: '#b91c1c', filter: 'History' },
     { label: 'Closed',    key: 'Completed', dotColor: '#38bdf8', badgeBg: '#e0f2fe', badgeColor: '#0369a1', filter: 'History' },
     { label: 'Cancelled', key: 'Cancelled', dotColor: '#9ca3af', badgeBg: '#f3f4f6', badgeColor: '#374151', filter: 'History' },
@@ -1246,7 +1265,27 @@ const FacultyCalendarPage = ({ onTabChange, role, mode = 'institution' }) => {
   // Header action buttons passed to SharedCalendarGrid via headerExtra
   const headerExtra = (
     <div className="fcp-actions">
-      {!isPC && (
+      {isElevatedRole && (
+        <div role="group" aria-label="Calendar scope" style={{ display: 'inline-flex', padding: 2, borderRadius: 8, background: '#eef2f7', border: '1px solid #cbd5e1' }}>
+          <button
+            type="button"
+            className={`fcp-action-btn${isPersonal ? ' active' : ''}`}
+            style={{ border: 'none', padding: '0.26rem 0.65rem' }}
+            onClick={() => { setCalMode('personal'); setSelectedDate(null); setStatusFilter('All'); }}
+          >
+            Personal
+          </button>
+          <button
+            type="button"
+            className={`fcp-action-btn${!isPersonal ? ' active' : ''}`}
+            style={{ border: 'none', padding: '0.26rem 0.65rem' }}
+            onClick={() => { setCalMode('institution'); setSelectedDate(null); setStatusFilter('All'); }}
+          >
+            {userRole === 'dean' ? 'College' : 'Program'}
+          </button>
+        </div>
+      )}
+      {!isInstitutionView && (
         <button
           className={`fcp-action-btn${modal === 'weekly' ? ' active' : ''}`}
           onClick={() => {
@@ -1259,19 +1298,14 @@ const FacultyCalendarPage = ({ onTabChange, role, mode = 'institution' }) => {
           <Clock size={11} /> Weekly hours
         </button>
       )}
-      {!isPC && (
-        <button
-          className={`fcp-action-btn${modal === 'block' ? ' active' : ''}`}
-          onClick={() => {
-            if (selectedDate) { setBdFrom(selectedDate); setBdTo(selectedDate); }
-            setModal('block');
-          }}
-        >
-          <Ban size={11} /> Block dates
-        </button>
-      )}
-      <button className={`fcp-action-btn${modal === 'activity' ? ' active' : ''}`} onClick={() => setModal('activity')}>
-        <Activity size={11} /> Activity log
+      <button
+        className={`fcp-action-btn${modal === 'block' ? ' active' : ''}`}
+        onClick={() => {
+          if (selectedDate) { setBdFrom(selectedDate); setBdTo(selectedDate); }
+          setModal('block');
+        }}
+      >
+        <Ban size={11} /> {isInstitutionView ? 'My block dates' : 'Block dates'}
       </button>
     </div>
   );
@@ -1292,15 +1326,14 @@ const FacultyCalendarPage = ({ onTabChange, role, mode = 'institution' }) => {
           todayStr={todayStr}
           selectedDate={selectedDate}
           statusFilter={statusFilter}
-          filterOptions={isInstitutionView ? INSTITUTION_STATUS_FILTERS : ['All', 'Approved', 'Pending']}
+          filterOptions={isInstitutionView ? INSTITUTION_STATUS_FILTERS : ['All', 'Approved']}
           cells={loading ? skeletonCells : cells}
           legendItems={isInstitutionView ? institutionLegend : [
             { color: '#3b82f6', label: 'Open slots' },
-            { color: '#d97706', label: 'Has pending' },
             { color: '#9ca3af', label: 'Blocked' },
             { color: '#dc2626', label: 'Institution Closed' },
           ]}
-          headerExtra={isDean ? null : headerExtra}
+          headerExtra={headerExtra}
           filterExtra={institutionFilterExtra}
           onPrev={prevMonth}
           onNext={nextMonth}
@@ -1359,7 +1392,14 @@ const FacultyCalendarPage = ({ onTabChange, role, mode = 'institution' }) => {
                       className="fcp-block-banner-btn"
                       onClick={async () => {
                         const ok = await deleteBlockedDate(block.id);
-                        if (ok) { setBlockedDates(prev => prev.filter(b => b.id !== block.id)); toast?.success?.('Date unblocked'); }
+                        if (ok) {
+                          setBlockedDates(prev => prev.filter(b => b.id !== block.id));
+                          if (block.reason === 'Out of office' && user?.id) {
+                            const restored = await restoreStatusIfNoActiveOoo(user.id);
+                            if (restored) onStatusUpdated?.('Available');
+                          }
+                          toast?.success?.('Date unblocked');
+                        }
                         else    { toast?.error?.('Could not unblock. Try again.'); }
                       }}
                     >Unblock</button>
@@ -1396,7 +1436,7 @@ const FacultyCalendarPage = ({ onTabChange, role, mode = 'institution' }) => {
                                 <div className="fcp-slot-time-label">{fmt12(group.schedule.start_time)} to {fmt12(group.schedule.end_time)}</div>
                                 <div className="fcp-slot-meta-row">
                                   {group.schedule.max_slots != null && (
-                                    <span>{group.requests.filter(r => ['Pending','Approved','Completed'].includes(r.status)).length} of {group.schedule.max_slots}</span>
+                                    <span>{group.requests.filter(r => ['Approved','Completed'].includes(r.status)).length} of {group.schedule.max_slots}</span>
                                   )}
                                   {group.schedule.room && <><span>·</span><MapPin size={9} /><span>{group.schedule.room}</span></>}
                                 </div>
@@ -1556,7 +1596,7 @@ const FacultyCalendarPage = ({ onTabChange, role, mode = 'institution' }) => {
             </div>
           )}
 
-          {userRole === 'dean' && (
+          {isDean && (
             <div className="sc-section fcp-blocked-section">
               <div className="sc-section-title">Block Institution Dates</div>
               <div className="fcp-close-mode" role="group" aria-label="Closure type">
@@ -1624,7 +1664,7 @@ const FacultyCalendarPage = ({ onTabChange, role, mode = 'institution' }) => {
             if (!bd) return null;
             return (
               <div className="sc-section">
-                <div className="sc-section-title">Activity</div>
+                <div className="sc-section-title">Institution Closure</div>
                 <div className="fcp-blocked-item">
                   <span className="fcp-blocked-item-date">{formatDate(bd.date)}</span>
                   <span className="fcp-blocked-item-reason">{bd.reason}</span>
@@ -1869,15 +1909,15 @@ const FacultyCalendarPage = ({ onTabChange, role, mode = 'institution' }) => {
     )}
 
     {/* ══════════════════════════════════════
-        BLOCK DATES MODAL
+        BLOCK DATES & OUT OF OFFICE MODAL
     ══════════════════════════════════════ */}
     {modal === 'block' && (
       <div className="fcp-modal-overlay" onClick={() => setModal(null)}>
         <div className="fcp-modal" onClick={e => e.stopPropagation()}>
           <div className="fcp-modal-header">
             <div>
-              <p className="fcp-modal-title">Block dates</p>
-              <p className="fcp-modal-sub">Students won't be able to book these dates.</p>
+              <p className="fcp-modal-title">Block dates &amp; Out of office</p>
+              <p className="fcp-modal-sub">Block specific dates or schedule an Out of Office period.</p>
             </div>
             <button className="fcp-modal-close" onClick={() => setModal(null)} aria-label="Close"><X size={18} /></button>
           </div>
@@ -1897,13 +1937,18 @@ const FacultyCalendarPage = ({ onTabChange, role, mode = 'institution' }) => {
               <label className="fcp-bd-label" style={{ marginTop: '0.85rem', display: 'block' }}>Reason (Optional)</label>
               <select className="fcp-bd-select" value={bdReason} onChange={e => setBdReason(e.target.value)}>
                 <option value="">Select a reason</option>
-                <option value="Out of office">Out of office</option>
+                <option value="Out of office">Out of office (cancels bookings &amp; updates status)</option>
                 <option value="Holiday">Holiday</option>
                 <option value="Personal">Personal</option>
                 <option value="Conference / Event">Conference / Event</option>
                 <option value="Other">Other</option>
               </select>
             </div>
+            {bdReason === 'Out of office' && (
+              <div className="fcp-bd-info warning" style={{ marginTop: '0.6rem' }}>
+                Out of office cancels active Pending/Approved bookings in this range, notifies students, and sets your live status if active today.
+              </div>
+            )}
             {bdFrom && bdTo && (
               <div className={`fcp-bd-info${bdRequestsInRange.length > 0 ? ' warning' : ''}`}>
                 {bdRequestsInRange.length > 0 ? (
@@ -1912,6 +1957,39 @@ const FacultyCalendarPage = ({ onTabChange, role, mode = 'institution' }) => {
                     {`${bdRequestsInRange.length} active booking${bdRequestsInRange.length > 1 ? 's' : ''} fall in this range.`}
                   </span>
                 ) : 'No bookings fall in this range.'}
+              </div>
+            )}
+            {blockedDates.length > 0 && (
+              <div style={{ marginTop: '1rem', paddingTop: '0.85rem', borderTop: '1px solid var(--border-color, #e5e8f0)' }}>
+                <div className="fcp-bd-label" style={{ marginBottom: '0.45rem' }}>Active blocked / Out of office dates</div>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem', maxHeight: 160, overflowY: 'auto' }}>
+                  {blockedDates.map(b => (
+                    <div key={b.id} className="fcp-blocked-item">
+                      <span className="fcp-blocked-item-date">{b.from === b.to ? formatDate(b.from) : `${formatDate(b.from)} – ${formatDate(b.to)}`}</span>
+                      <span className="fcp-blocked-item-reason">{b.reason || 'Blocked'}</span>
+                      <button
+                        type="button"
+                        className="fcp-blocked-del-btn"
+                        title="Unblock"
+                        onClick={async () => {
+                          const ok = await deleteBlockedDate(b.id);
+                          if (ok) {
+                            setBlockedDates(prev => prev.filter(item => item.id !== b.id));
+                            if (b.reason === 'Out of office' && user?.id) {
+                              const restored = await restoreStatusIfNoActiveOoo(user.id);
+                              if (restored) onStatusUpdated?.('Available');
+                            }
+                            toast?.success?.('Date unblocked');
+                          } else {
+                            toast?.error?.('Could not unblock. Try again.');
+                          }
+                        }}
+                      >
+                        <Trash2 size={13} />
+                      </button>
+                    </div>
+                  ))}
+                </div>
               </div>
             )}
           </div>
@@ -1929,6 +2007,7 @@ const FacultyCalendarPage = ({ onTabChange, role, mode = 'institution' }) => {
                   const result = await setOutOfOffice(user.id, bdFrom, bdTo, facultyDisplayName || 'Faculty');
                   row = result?.block || null;
                   if (row) {
+                    if (result.statusUpdated) onStatusUpdated?.('Out of office');
                     const n = result.cancelledCount || 0;
                     toast?.success?.(
                       n > 0
@@ -1949,41 +2028,8 @@ const FacultyCalendarPage = ({ onTabChange, role, mode = 'institution' }) => {
                 }
               }}
             >
-              {bdSaving ? 'Blocking…' : 'Block dates'}
+              {bdSaving ? 'Saving…' : bdReason === 'Out of office' ? 'Set Out of office' : 'Block dates'}
             </button>
-          </div>
-        </div>
-      </div>
-    )}
-
-    {/* ══════════════════════════════════════
-        ACTIVITY LOG MODAL
-    ══════════════════════════════════════ */}
-    {modal === 'activity' && (
-      <div className="fcp-modal-overlay" onClick={() => setModal(null)}>
-        <div className="fcp-modal" onClick={e => e.stopPropagation()}>
-          <div className="fcp-modal-header">
-            <div>
-              <p className="fcp-modal-title">Activity log</p>
-              <p className="fcp-modal-sub">{isPC ? 'Institution closed dates set by the Dean' : 'Schedule and availability updates'}</p>
-            </div>
-            <button className="fcp-modal-close" onClick={() => setModal(null)} aria-label="Close"><X size={18} /></button>
-          </div>
-          <hr className="fcp-modal-divider" style={{ margin: '1rem 0 0' }} />
-          <div className="fcp-modal-body">
-            {activityLogItems.length === 0 ? (
-              <div style={{ textAlign: 'center', padding: '2rem 0', color: 'var(--text-muted)', fontSize: '0.82rem' }}>No activity recorded yet.</div>
-            ) : (
-              activityLogItems.map(item => (
-                <div key={item.id} className="fcp-al-item">
-                  <p className="fcp-al-desc">{item.desc}</p>
-                  <p className="fcp-al-time">{item.ts}</p>
-                </div>
-              ))
-            )}
-          </div>
-          <div className="fcp-modal-footer">
-            <button className="fcp-modal-btn-cancel" onClick={() => setModal(null)}>Close</button>
           </div>
         </div>
       </div>

@@ -276,10 +276,9 @@ const AppointmentsContent = ({ initialFilter = 'All', onResetFilter, focusAppoin
   const [reschedBlockedDates, setReschedBlockedDates] = useState(new Set());
   const [reschedDeanBlocked, setReschedDeanBlocked] = useState({});
   const [deleteModal, setDeleteModal] = useState(null);
-  const [historyRange, setHistoryRange] = useState('30d');
   const [page, setPage] = useState(1);
   const PAGE_SIZE = 15;
-  useEffect(() => { setPage(1); }, [activeFilter, historyRange]);
+  useEffect(() => { setPage(1); }, [activeFilter]);
 
   useEffect(() => {
     if (!user) return;
@@ -318,23 +317,10 @@ const AppointmentsContent = ({ initialFilter = 'All', onResetFilter, focusAppoin
     return new Date(y, m - 1, d).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
   };
 
-  const cutoff30d = (() => {
-    const d = new Date();
-    d.setDate(d.getDate() - 30);
-    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-  })();
-
   const HISTORY_STATUSES = ['Completed','Declined','Cancelled','Expired'];
   const filteredData = requests.filter(app => {
     if (activeFilter === 'All') return true;
-    if (activeFilter === 'History') {
-      if (!HISTORY_STATUSES.includes(app.status)) return false;
-      if (historyRange === '30d') {
-        const d = app.date || app.created_at?.slice(0, 10) || '';
-        return d >= cutoff30d;
-      }
-      return true;
-    }
+    if (activeFilter === 'History') return HISTORY_STATUSES.includes(app.status);
     return app.status === activeFilter;
   });
 
@@ -345,7 +331,7 @@ const AppointmentsContent = ({ initialFilter = 'All', onResetFilter, focusAppoin
   const todayStr = todayLocal();
 
   const groups = activeFilter === 'History'
-    ? [{ key: 'history', label: historyRange === '30d' ? 'History (Last 30 days)' : 'History (All time)', items: paginatedData }].filter(g => g.items.length > 0)
+    ? [{ key: 'history', label: 'History', items: paginatedData }].filter(g => g.items.length > 0)
     : [
         { key: 'upcoming', label: 'This Week & Upcoming', items: paginatedData.filter(a => a.date >= todayStr) },
         { key: 'past',     label: 'Past',                 items: paginatedData.filter(a => a.date < todayStr) },
@@ -377,7 +363,8 @@ const AppointmentsContent = ({ initialFilter = 'All', onResetFilter, focusAppoin
       getDeanBlockedDates(),
     ]);
     setReschedSchedules(schedules);
-    setReschedDeanBlocked(Object.fromEntries((deanBlocks || []).map(d => [d.date, d.reason || 'Institution closed'])));
+    const deanMap = Object.fromEntries((deanBlocks || []).map(d => [d.date, d.reason || 'Institution closed']));
+    setReschedDeanBlocked(deanMap);
     const today = new Date(); today.setHours(0,0,0,0);
     const dateStrings = Array.from({ length: 7 }, (_, i) => {
       const d = new Date(today); d.setDate(today.getDate() + i);
@@ -385,10 +372,27 @@ const AppointmentsContent = ({ initialFilter = 'All', onResetFilter, focusAppoin
     });
     const blocked = new Set(dateStrings.filter(ds => (blocks || []).some(b => ds >= b.from_date && ds <= b.to_date)));
     setReschedBlockedDates(blocked);
+    const firstOpen = dateStrings.findIndex((ds, i) => {
+      if (blocked.has(ds) || deanMap[ds]) return false;
+      const d = new Date(today); d.setDate(today.getDate() + i);
+      const dayName = DAY_NAMES[d.getDay()];
+      const daySlots = [
+        ...(schedules || []).filter(s => s.schedule_type !== 'one-time' && s.day === dayName),
+        ...(schedules || []).filter(s => s.schedule_type === 'one-time' && s.specific_date === ds),
+      ];
+      return daySlots.some(s => {
+        const isCurrent = s.id === app.schedule_id && ds === app.date;
+        const isExpired = isSlotExpiredToday(s, ds);
+        const isFull = (s.filledByDate?.[ds] || 0) >= s.max_slots;
+        return !isCurrent && !isExpired && !isFull;
+      });
+    });
+    if (firstOpen !== -1) setReschedDateIdx(firstOpen);
     setReschedLoading(false);
   };
   const buildReschedDates = () => {
     const today = new Date(); today.setHours(0,0,0,0);
+    const curApp = reschedModal?.app;
     return Array.from({ length: 7 }, (_, i) => {
       const d = new Date(today); d.setDate(today.getDate() + i);
       const dayName = DAY_NAMES[d.getDay()];
@@ -396,12 +400,18 @@ const AppointmentsContent = ({ initialFilter = 'All', onResetFilter, focusAppoin
       const daySlots = reschedSchedules.filter(s => s.schedule_type !== 'one-time' && s.day === dayName);
       const oneTime  = reschedSchedules.filter(s => s.schedule_type === 'one-time' && s.specific_date === dateStr);
       const allSlots = [...daySlots, ...oneTime];
-      const totalLeft = allSlots.reduce((sum, s) => (
-        isSlotExpiredToday(s, dateStr) ? sum : sum + Math.max(0, s.max_slots - (s.filledByDate?.[dateStr] || 0))
-      ), 0);
+      const totalLeft = allSlots.reduce((sum, s) => {
+        const isCurrent = curApp && s.id === curApp.schedule_id && dateStr === curApp.date;
+        if (isCurrent || isSlotExpiredToday(s, dateStr)) return sum;
+        return sum + Math.max(0, s.max_slots - (s.filledByDate?.[dateStr] || 0));
+      }, 0);
+      const allExpired = allSlots.length > 0 && allSlots.every(s => isSlotExpiredToday(s, dateStr));
+      const onlyCurrent = allSlots.length > 0 && !allExpired && allSlots.every(s =>
+        isSlotExpiredToday(s, dateStr) || (curApp && s.id === curApp.schedule_id && dateStr === curApp.date)
+      );
       const isDeanBlocked = !!reschedDeanBlocked[dateStr];
       const isBlocked = reschedBlockedDates.has(dateStr) || isDeanBlocked;
-      return { d, dayName, dateStr, allSlots, totalLeft, hasSlots: allSlots.length > 0, isToday: i === 0, isBlocked, isDeanBlocked };
+      return { d, dayName, dateStr, allSlots, totalLeft, allExpired, onlyCurrent, hasSlots: allSlots.length > 0, isToday: i === 0, isBlocked, isDeanBlocked };
     });
   };
   const executeResched = async () => {
@@ -599,21 +609,6 @@ const AppointmentsContent = ({ initialFilter = 'All', onResetFilter, focusAppoin
         ].map(({ key, label }) => (
           <button key={key} className={`ac-chip${activeFilter === key ? ' active' : ''}`} onClick={() => handleFilterClick(key)}>{label}</button>
         ))}
-        {activeFilter === 'History' && (
-          <div style={{ display: 'flex', gap: '0.35rem', marginLeft: 'auto', alignItems: 'center' }}>
-            {[['30d', 'Last 30 days'], ['all', 'All time']].map(([val, lbl]) => (
-              <button
-                key={val}
-                type="button"
-                className={`ac-chip${historyRange === val ? ' active' : ''}`}
-                onClick={() => setHistoryRange(val)}
-                style={{ fontSize: '0.72rem', padding: '0.28rem 0.7rem' }}
-              >
-                {lbl}
-              </button>
-            ))}
-          </div>
-        )}
       </div>
 
       {/* Split layout */}
@@ -877,7 +872,13 @@ const AppointmentsContent = ({ initialFilter = 'All', onResetFilter, focusAppoin
                     <div className="rs-date-strip">
                       {dateCells.map((cell, i) => {
                         const unavailable = !cell.hasSlots || cell.isBlocked;
-                        const sub = cell.isDeanBlocked ? 'Closed' : cell.isBlocked ? 'Blocked' : !cell.hasSlots ? 'No Hours' : cell.totalLeft === 0 ? 'Full' : `${cell.totalLeft} Left`;
+                        const sub = cell.isDeanBlocked ? 'Closed'
+                          : cell.isBlocked ? 'Blocked'
+                          : !cell.hasSlots ? 'No Hours'
+                          : cell.allExpired ? 'Ended'
+                          : cell.onlyCurrent ? 'Current'
+                          : cell.totalLeft === 0 ? 'Full'
+                          : `${cell.totalLeft} Left`;
                         return (
                           <button key={i} className={`rs-date-cell${i === reschedDateIdx ? ' sel' : ''}${unavailable ? ' nohours' : ''}`}
                             onClick={() => { if (!unavailable) { setReschedDateIdx(i); setReschedSlotIdx(null); } }}>
@@ -893,14 +894,18 @@ const AppointmentsContent = ({ initialFilter = 'All', onResetFilter, focusAppoin
                         <div style={{ fontSize: '0.65rem', fontWeight: 800, letterSpacing: '0.09em', textTransform: 'uppercase', color: '#6b7280', margin: '1rem 0 0.5rem' }}>Select Time Slot</div>
                         <div className="rs-chips">
                           {selectedCell.allSlots.map((slot, i) => {
-                            const isFull = (slot.filledByDate?.[selectedCell.dateStr] || 0) >= slot.max_slots;
+                            const isCurrent = slot.id === app.schedule_id && selectedCell.dateStr === app.date;
                             const isExpired = isSlotExpiredToday(slot, selectedCell.dateStr);
-                            const isSlotDisabled = isFull || isExpired;
+                            const isFull = !isCurrent && (slot.filledByDate?.[selectedCell.dateStr] || 0) >= slot.max_slots;
+                            const isSlotDisabled = isCurrent || isFull || isExpired;
                             return (
                               <button key={i} type="button" className={`rs-chip${reschedSlotIdx === i ? ' sel' : ''}`}
-                                disabled={isSlotDisabled} title={isExpired ? 'Time slot has ended' : isFull ? 'Fully booked' : undefined} onClick={() => !isSlotDisabled && setReschedSlotIdx(i)}>
+                                disabled={isSlotDisabled} title={isCurrent ? 'Your current appointment slot' : isExpired ? 'Time slot has ended' : isFull ? 'Fully booked' : undefined} onClick={() => !isSlotDisabled && setReschedSlotIdx(i)}>
                                 <span style={{ fontSize: '0.8rem', fontWeight: 700, color: '#1f2937' }}>{formatTimeRange(slot.start_time, slot.end_time)}</span>
-                                {isExpired ? <span style={{ fontSize: '0.67rem', color: '#6b7280' }}>Ended</span> : slot.room && <span style={{ fontSize: '0.67rem', color: '#6b7280' }}>Rm. {slot.room}</span>}
+                                {isCurrent ? <span style={{ fontSize: '0.67rem', color: '#1d4ed8', fontWeight: 700 }}>Current</span>
+                                  : isExpired ? <span style={{ fontSize: '0.67rem', color: '#6b7280' }}>Ended</span>
+                                  : isFull ? <span style={{ fontSize: '0.67rem', color: '#dc2626' }}>Full</span>
+                                  : slot.room && <span style={{ fontSize: '0.67rem', color: '#6b7280' }}>Rm. {slot.room}</span>}
                               </button>
                             );
                           })}

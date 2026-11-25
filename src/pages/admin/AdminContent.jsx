@@ -1,9 +1,10 @@
-import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { RefreshCw, Users, GraduationCap, CalendarClock, CheckCircle, XCircle, Clock, X, BarChart2, Download, Search, ListFilter, Star, Flag, MessageSquare, Send, ChevronDown, ChevronUp, UserCog, ChevronRight, SearchX, LayoutDashboard, AlertCircle, Layers } from 'lucide-react';
+import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
+import { Users, GraduationCap, CalendarClock, CheckCircle, XCircle, Clock, X, BarChart2, Download, Search, ListFilter, Star, Flag, MessageSquare, Send, ChevronDown, ChevronUp, UserCog, SearchX, Printer, History, CalendarX2 } from 'lucide-react';
 import { getAllProfiles, getAllRequestsAdmin, submitPCReport, submitDeanIntervention, toggleUserActive, updateUserRole } from '../../supabase/api';
+import { subscribeToAllRequests, subscribeToAllProfiles } from '../../supabase/realtime';
 import { toast } from '../../supabase/ux';
 import { useAuth } from '../../hooks/useAuth';
-import { getInitials, fmt12, formatTime, formatRelativeTime } from '../../utils/dateUtils';
+import { getInitials, fmt12 } from '../../utils/dateUtils';
 import { ALL_ROLES, DEPARTMENTS, statusLabel } from '../../utils/constants';
 
 const PROGRAM_SCOPES = ['All', ...DEPARTMENTS];
@@ -33,21 +34,14 @@ const STATUS_COLORS = {
 };
 
 const STATUS_DOT_COLOR = {
-  Available:   '#16a34a',
-  Busy:        '#dc2626',
-  Unavailable: '#b91c1c',
+  Available:      '#16a34a',
+  Busy:           '#dc2626',
+  'In a meeting': '#f59e0b',
+  'Out of office':'#64748b',
+  Unavailable:    '#b91c1c',
 };
 
-const PIPE_TONE = {
-  Pending:   'var(--adm-pending)',
-  Approved:  'var(--adm-approved)',
-  Completed: 'var(--adm-completed)',
-  Declined:  'var(--adm-declined)',
-  Cancelled: 'var(--adm-cancelled)',
-  Expired:   'var(--adm-expired)',
-};
-
-const KPI_STATUSES = ['Pending', 'Approved', 'Completed', 'Declined', 'Cancelled'];
+const KPI_STATUSES = ['Pending', 'Approved', 'Completed', 'Declined', 'Cancelled', 'Expired'];
 
 const AVATAR_COLORS = ['#5bc8c8','#2e4a87','#7c3aed','#0891b2','#0d9488','#6366f1'];
 const nameToColor = (name = '') => AVATAR_COLORS[(name.charCodeAt(0) || 0) % AVATAR_COLORS.length];
@@ -262,9 +256,10 @@ const adminStyles = `
 
 .admin-header {
   display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px 16px;
-  padding: 14px 16px; margin-bottom: 4px; border-radius: 12px;
-  background: var(--adm-primary); color: #FFFFFF;
-  border: 1px solid transparent;
+  padding: 18px 24px; margin-bottom: 16px; border-radius: 16px;
+  background: linear-gradient(135deg, #0e2246 0%, #132d5e 100%); color: #FFFFFF;
+  border: 1px solid rgba(255,255,255,0.08);
+  box-shadow: 0 4px 18px rgba(14, 34, 70, 0.14);
 }
 .dark .admin-header { border-color: rgba(255,255,255,0.1); }
 .admin-header :is(button, input, select):focus-visible { outline-color: #93C5FD; }
@@ -342,120 +337,216 @@ const adminStyles = `
 @keyframes admin-spin { to { transform: rotate(360deg); } }
 .spin { animation: admin-spin 0.8s linear infinite; }
 
-.admin-overview { container-type: inline-size; display: flex; flex-direction: column; gap: 12px; padding-bottom: 16px; }
+.admin-overview { container-type: inline-size; display: flex; flex-direction: column; gap: 16px; padding-bottom: 24px; }
 
-.admin-kpis { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 12px; }
-.admin-kpi {
-  --tone: var(--adm-cancelled);
-  grid-column: span 2; position: relative; min-width: 0;
-  display: flex; flex-direction: column; align-items: flex-start; gap: 4px;
-  padding: 12px 16px; text-align: left; cursor: pointer; font-family: inherit;
-  background: var(--adm-card); color: var(--adm-ink);
-  border: 1px solid var(--adm-border); border-radius: 10px; box-shadow: var(--adm-shadow);
-  transition: background-color 150ms var(--adm-ease), border-color 150ms var(--adm-ease), box-shadow 150ms var(--adm-ease);
+/* ── Overview Page Header ── */
+.adm-ov-page-head {
+  display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; flex-wrap: wrap;
 }
-.admin-kpi:hover { border-color: var(--adm-accent-line); background: var(--adm-hover); }
-.admin-kpi[aria-pressed="true"] { border-color: var(--adm-accent); background: var(--adm-accent-wash); box-shadow: 0 0 0 1px var(--adm-accent); }
-.admin-kpi.is-hero { grid-column: span 4; background: var(--adm-pending-wash); }
-.admin-kpi.is-hero:hover { background: var(--adm-pending-wash); }
-.admin-kpi.is-hero[aria-pressed="true"] { background: var(--adm-accent-wash); }
-.admin-kpi.tone-pending   { --tone: var(--adm-pending); }
-.admin-kpi.tone-approved  { --tone: var(--adm-approved); }
-.admin-kpi.tone-completed { --tone: var(--adm-completed); }
-.admin-kpi.tone-declined  { --tone: var(--adm-declined); }
-.admin-kpi.tone-cancelled { --tone: var(--adm-cancelled); }
-.admin-kpi-label { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; line-height: 18px; font-weight: 500; color: var(--adm-muted); }
-.admin-kpi-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--tone); flex-shrink: 0; }
-.admin-kpi-value { font-size: 24px; line-height: 32px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--adm-ink); }
-.admin-kpi.is-hero .admin-kpi-value { font-size: 32px; line-height: 36px; color: var(--adm-pending-ink); }
-.admin-kpi-sub { font-size: 12px; line-height: 16px; color: var(--adm-muted); font-variant-numeric: tabular-nums; }
-@container (max-width: 900px) {
-  .admin-kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-  .admin-kpi { grid-column: span 1; }
-  .admin-kpi.is-hero { grid-column: span 4; }
+.adm-ov-title {
+  margin: 0; font-size: 1.7rem; font-weight: 800; color: #0f172a; letter-spacing: -0.025em; line-height: 1.15;
 }
-@container (max-width: 520px) {
-  .admin-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .admin-kpi.is-hero { grid-column: span 2; }
+.adm-ov-date {
+  margin: 3px 0 0; font-size: 0.82rem; color: #64748b; font-weight: 500;
+}
+.adm-live-pill {
+  display: inline-flex; align-items: center; gap: 7px;
+  font-size: 0.78rem; font-weight: 600; color: #475569;
+}
+.adm-live-dot {
+  width: 7px; height: 7px; border-radius: 50%; background: #16a34a; flex-shrink: 0;
 }
 
-.admin-ov-row { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: 12px; align-items: stretch; }
-@container (max-width: 760px) { .admin-ov-row { grid-template-columns: minmax(0, 1fr); } }
-
-.admin-card {
-  background: var(--adm-card); border: 1px solid var(--adm-border); border-radius: 12px;
-  box-shadow: var(--adm-shadow); min-width: 0;
-  display: flex; flex-direction: column;
+/* ── Dark Navy Hero Banner ── */
+.adm-hero-banner {
+  background: linear-gradient(135deg, #0e2246 0%, #132d5e 100%);
+  border-radius: 16px;
+  padding: 1.35rem 1.55rem;
+  color: #fff;
+  display: flex; flex-direction: column; gap: 1rem;
+  box-shadow: 0 4px 18px rgba(14, 34, 70, 0.14);
 }
-.admin-card-head {
-  display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 12px;
-  min-height: 44px; padding: 8px 16px; box-sizing: border-box;
-  background: var(--adm-head); border-bottom: 1px solid var(--adm-border-soft); border-radius: 11px 11px 0 0;
+.adm-hero-title { margin: 0; font-size: 1.05rem; font-weight: 700; color: #fff; }
+.adm-hero-sub { margin: 2px 0 0; font-size: 0.78rem; color: rgba(255,255,255,0.68); }
+.adm-hero-bottom {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
 }
-.admin-card-title { margin: 0; display: inline-flex; align-items: center; gap: 8px; font-size: 15px; line-height: 20px; font-weight: 600; letter-spacing: 0; color: var(--adm-primary-ink); }
-.admin-card-title svg { color: currentColor; flex-shrink: 0; }
-.admin-card-note { font-size: 12px; line-height: 16px; font-weight: 400; color: var(--adm-muted); font-variant-numeric: tabular-nums; }
-.admin-card-body { padding: 8px; flex: 1; display: flex; flex-direction: column; min-width: 0; }
-
-.admin-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; background: var(--adm-cancelled); }
-.admin-dot.is-pending { background: var(--adm-pending); }
-.admin-dot.is-neg { background: var(--adm-declined); }
-.admin-dot.is-pos { background: var(--adm-completed); }
-.admin-attn-status { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; line-height: 18px; font-weight: 500; color: var(--adm-muted); }
-
-.admin-list { display: flex; flex-direction: column; flex: 1; gap: 2px; }
-.admin-row {
-  flex: 1; width: 100%; display: grid; grid-template-columns: minmax(0, 1fr) auto 16px; align-items: center; gap: 12px;
-  min-height: 52px; padding: 8px 10px 8px 12px; text-align: left; box-sizing: border-box;
-  border: none; border-radius: 8px; background: transparent; color: var(--adm-ink); font-family: inherit; cursor: pointer;
-  transition: background-color 150ms var(--adm-ease), box-shadow 150ms var(--adm-ease);
+.adm-hero-scopes { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.adm-hero-scope-btn {
+  border: 1px solid rgba(255,255,255,0.16);
+  background: rgba(255,255,255,0.10);
+  color: rgba(255,255,255,0.88);
+  border-radius: 8px;
+  padding: 0.36rem 0.82rem;
+  font-size: 0.78rem;
+  font-weight: 600;
+  font-family: inherit;
+  cursor: pointer;
+  transition: all 0.15s ease;
 }
-.admin-row.no-chev { grid-template-columns: minmax(0, 1fr) auto; }
-.admin-row + .admin-row { box-shadow: 0 -1px 0 var(--adm-border-soft); }
-.admin-row:hover { background: var(--adm-hover); }
-.admin-row[aria-pressed="true"] { background: var(--adm-accent-wash); box-shadow: inset 0 0 0 1px var(--adm-accent); }
-.admin-row-text { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-.admin-row-label { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; line-height: 20px; font-weight: 500; color: var(--adm-ink); }
-.admin-row-sub { font-size: 12px; line-height: 16px; color: var(--adm-muted); }
-.admin-row-value { font-size: 24px; line-height: 28px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--adm-ink); text-align: right; min-width: 2ch; }
-.admin-row-value.is-zero { color: var(--adm-muted); }
-.admin-row-value.is-pending { color: var(--adm-pending-ink); }
-.admin-row-value.is-neg { color: var(--adm-declined-ink); }
-.admin-row-chev { color: var(--adm-muted); }
+.adm-hero-scope-btn:hover { background: rgba(255,255,255,0.18); color: #fff; }
+.adm-hero-scope-btn[aria-pressed="true"] {
+  background: #fff; color: #0e2246; border-color: #fff; font-weight: 700;
+}
+.adm-hero-people {
+  display: inline-flex; align-items: center; gap: 8px; margin-left: auto;
+  padding-left: 14px; border-left: 1px solid rgba(255,255,255,0.16);
+  font-size: 0.8rem; color: rgba(255,255,255,0.85);
+}
+.adm-hero-people-btn {
+  background: transparent; border: none; color: #fff; font-weight: 700;
+  font-size: 0.8rem; font-family: inherit; cursor: pointer; padding: 2px 4px; border-radius: 5px;
+  transition: background 0.15s;
+}
+.adm-hero-people-btn:hover { background: rgba(255,255,255,0.14); text-decoration: underline; }
+.adm-hero-people-btn[aria-pressed="true"] { background: rgba(255,255,255,0.22); }
 
-.admin-pipe { container-type: inline-size; }
-.admin-pipe-total {
-  display: inline-flex; align-items: baseline; gap: 6px; min-height: 32px; padding: 4px 10px;
-  border: 1px solid var(--adm-border); border-radius: 8px; background: var(--adm-card); color: var(--adm-ink);
+/* ── 3 Equal-Width Royal-Navy KPI Cards (Pending, Approved, History) ── */
+.adm-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+@container (max-width: 760px) { .adm-kpi-grid { grid-template-columns: minmax(0, 1fr); } }
+.adm-kpi-card {
+  position: relative; overflow: hidden;
+  border-radius: 14px; padding: 1.15rem 1.3rem;
+  background-color: #0b1e54;
+  background-image: url('/dashboard-card-bg.jpg');
+  background-size: cover;
+  background-position: center;
+  color: #fff; border: none;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.16);
+  display: flex; flex-direction: column; justify-content: space-between; min-height: 126px;
+  text-align: left; font-family: inherit;
+}
+.adm-kpi-card.is-clickable { cursor: pointer; transition: transform 0.15s ease, box-shadow 0.15s ease; }
+.adm-kpi-card.is-clickable:hover { transform: translateY(-2px); box-shadow: 0 8px 20px rgba(11, 30, 84, 0.24); }
+.adm-kpi-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.adm-kpi-name { font-size: 0.85rem; font-weight: 600; color: rgba(255,255,255,0.9); }
+.adm-kpi-icon {
+  width: 34px; height: 34px; border-radius: 10px;
+  background: rgba(255,255,255,0.14);
+  display: flex; align-items: center; justify-content: center; color: #fff; flex-shrink: 0;
+}
+.adm-kpi-val { font-size: 2rem; font-weight: 800; line-height: 1.1; margin: 0.35rem 0 0.25rem; font-variant-numeric: tabular-nums; display: flex; align-items: baseline; gap: 8px; }
+.adm-kpi-val-sub { font-size: 0.78rem; font-weight: 500; color: rgba(255,255,255,0.72); }
+.adm-kpi-sub { font-size: 0.76rem; color: rgba(255,255,255,0.75); font-weight: 500; }
+.adm-kpi-breakdown {
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px;
+  margin-top: 0.65rem; padding-top: 0.65rem; border-top: 1px solid rgba(255,255,255,0.16);
+}
+.adm-kpi-bd-val { font-size: 0.92rem; font-weight: 800; color: #fff; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.adm-kpi-bd-lbl { font-size: 0.68rem; color: rgba(255,255,255,0.72); margin-top: 2px; }
+
+/* ── Middle 2-Column Row (Needs Attention + Availability) ── */
+.adm-mid-grid {
+  display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); gap: 14px; align-items: stretch;
+}
+@container (max-width: 820px) { .adm-mid-grid { grid-template-columns: minmax(0, 1fr); } }
+.adm-panel {
+  background: #fff; border: 1px solid #e2e8f0; border-radius: 16px;
+  padding: 1.2rem 1.35rem; box-shadow: 0 1px 4px rgba(15,23,42,0.04);
+  display: flex; flex-direction: column; min-width: 0;
+}
+.adm-panel-head {
+  display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; margin-bottom: 0.9rem;
+}
+.adm-panel-title { margin: 0; font-size: 0.98rem; font-weight: 700; color: #0f172a; }
+.adm-panel-sub { margin: 2px 0 0; font-size: 0.76rem; color: #64748b; }
+.adm-attn-pill {
+  padding: 0.24rem 0.65rem; border-radius: 999px; font-size: 0.72rem; font-weight: 700; white-space: nowrap;
+}
+.adm-attn-pill.open { background: #fef3c7; color: #b45309; border: 1px solid #fde68a; }
+.adm-attn-pill.clear { background: #dcfce7; color: #15803d; border: 1px solid #bbf7d0; }
+.adm-attn-list { display: flex; flex-direction: column; gap: 8px; flex: 1; justify-content: center; }
+.adm-attn-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 0.75rem 0.85rem; border-radius: 12px;
+  border: 1px solid #f1f5f9; background: #fafbfd;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+.adm-attn-row:hover { background: #f1f5f9; border-color: #cbd5e1; }
+.adm-attn-row-left { display: flex; align-items: flex-start; gap: 10px; min-width: 0; }
+.adm-attn-dot { width: 7px; height: 7px; border-radius: 50%; margin-top: 6px; flex-shrink: 0; }
+.adm-attn-label { margin: 0; font-size: 0.85rem; font-weight: 700; color: #0f172a; }
+.adm-attn-desc { margin: 2px 0 0; font-size: 0.74rem; color: #64748b; }
+.adm-attn-right { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
+.adm-attn-num {
+  min-width: 24px; height: 24px; padding: 0 7px; border-radius: 7px;
+  display: inline-flex; align-items: center; justify-content: center;
+  font-size: 0.8rem; font-weight: 700; font-variant-numeric: tabular-nums;
+}
+.adm-attn-num.has { background: #fee2e2; color: #dc2626; }
+.adm-attn-num.zero { background: transparent; color: #0f172a; font-size: 1rem; font-weight: 800; }
+.adm-review-btn {
+  padding: 0.36rem 0.78rem; border-radius: 8px;
+  border: 1px solid #cbd5e1; background: #fff; color: #0f172a;
+  font-size: 0.76rem; font-weight: 700; font-family: inherit; cursor: pointer;
+  transition: all 0.15s ease; white-space: nowrap;
+}
+.adm-review-btn:hover { background: #0e2246; color: #fff; border-color: #0e2246; }
+
+/* ── Availability Card ── */
+.adm-avail-pill {
+  padding: 0.24rem 0.7rem; border-radius: 999px; font-size: 0.72rem; font-weight: 700; white-space: nowrap;
+}
+.adm-avail-meta { margin: 0.2rem 0 0.85rem; }
+.adm-avail-today-lbl { font-size: 0.74rem; color: #64748b; margin: 0 0 2px; }
+.adm-avail-today-val { font-size: 0.88rem; font-weight: 700; color: #0f172a; margin: 0; }
+.adm-avail-actions { display: flex; gap: 10px; margin-top: auto; flex-wrap: wrap; }
+.adm-btn-outline {
+  flex: 1; min-width: 130px; padding: 0.56rem 0.9rem; border-radius: 10px;
+  border: 1px solid #cbd5e1; background: #fff; color: #0f172a;
+  font-size: 0.8rem; font-weight: 700; font-family: inherit; cursor: pointer;
+  transition: background 0.15s, border-color 0.15s;
+}
+.adm-btn-outline:hover { background: #f8fafc; border-color: #94a3b8; }
+.adm-btn-primary {
+  flex: 1; min-width: 130px; padding: 0.56rem 0.9rem; border-radius: 10px;
+  border: none; background: #1d4ed8; color: #fff;
+  font-size: 0.8rem; font-weight: 700; font-family: inherit; cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  transition: background 0.15s;
+}
+.adm-btn-primary:hover { background: #1e40af; }
+.adm-avail-popover {
+  margin-top: 0.85rem; padding-top: 0.85rem; border-top: 1px solid #e2e8f0;
+  display: flex; flex-direction: column; gap: 0.6rem;
+}
+.adm-avail-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.adm-avail-chip {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 0.34rem 0.68rem; border-radius: 8px; border: 1px solid #cbd5e1;
+  background: #fff; color: #1e293b; font-size: 0.75rem; font-weight: 600;
   font-family: inherit; cursor: pointer;
-  transition: background-color 150ms var(--adm-ease), border-color 150ms var(--adm-ease);
 }
-.admin-pipe-total:hover { border-color: var(--adm-accent-line); }
-.admin-pipe-total[aria-pressed="true"] { border-color: var(--adm-accent); background: var(--adm-accent-wash); }
-.admin-pipe-total-value { font-size: 16px; line-height: 20px; font-weight: 600; font-variant-numeric: tabular-nums; }
-.admin-pipe-total-label { font-size: 13px; line-height: 18px; color: var(--adm-muted); }
-.admin-pipe-body { padding: 12px 16px 8px; }
-.admin-pipe-hint { margin: 0 0 8px; font-size: 12px; line-height: 16px; color: var(--adm-muted); }
-.admin-pipe-bar {
-  display: flex; gap: 2px; height: 14px; border-radius: 4px; overflow: hidden;
-  background: var(--adm-surface); margin-bottom: 8px;
+.adm-avail-chip.active { background: #0e2246; color: #fff; border-color: #0e2246; }
+
+/* ── User Directory Card ── */
+.adm-dir-card {
+  background: #fff; border: 1px solid #e2e8f0; border-radius: 16px;
+  box-shadow: 0 1px 4px rgba(15,23,42,0.04); overflow: hidden;
 }
-.admin-pipe-seg { flex-basis: 0; min-width: 4px; }
-.admin-pipe-legend { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2px 12px; margin: 0 -8px; }
-@container (max-width: 760px) { .admin-pipe-legend { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@container (max-width: 480px) { .admin-pipe-legend { grid-template-columns: minmax(0, 1fr); } }
-.admin-pipe-row {
-  display: grid; grid-template-columns: 10px minmax(0, 1fr) auto 4.5ch; align-items: center; gap: 10px;
-  min-height: 36px; padding: 0 8px; width: 100%; box-sizing: border-box; text-align: left;
-  border: none; border-radius: 6px; background: transparent; color: var(--adm-ink); font-family: inherit; cursor: pointer;
-  transition: background-color 150ms var(--adm-ease), box-shadow 150ms var(--adm-ease);
+.adm-dir-head {
+  padding: 1.15rem 1.35rem; border-bottom: 1px solid #f1f5f9;
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
 }
-.admin-pipe-row:hover { background: var(--adm-hover); }
-.admin-pipe-row[aria-pressed="true"] { background: var(--adm-accent-wash); box-shadow: inset 0 0 0 1px var(--adm-accent); }
-.admin-pipe-dot { width: 10px; height: 10px; border-radius: 3px; }
-.admin-pipe-row-label { font-size: 13px; line-height: 18px; color: var(--adm-ink); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.admin-pipe-row-value { font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--adm-ink); text-align: right; }
-.admin-pipe-row-pct { font-size: 12px; font-variant-numeric: tabular-nums; color: var(--adm-muted); text-align: right; }
+.adm-dir-tools { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.adm-dir-search {
+  display: inline-flex; align-items: center; gap: 7px;
+  padding: 0 12px; height: 36px; border-radius: 999px;
+  border: 1px solid #e2e8f0; background: #f8fafc; min-width: 220px;
+}
+.adm-dir-search input {
+  border: none; background: transparent; outline: none; font-size: 0.78rem;
+  color: #0f172a; font-family: inherit; width: 100%;
+}
+.adm-dir-footer {
+  padding: 0.75rem 1.35rem; border-top: 1px solid #f1f5f9;
+  display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+  font-size: 0.76rem; color: #64748b; background: #fafbfd;
+}
 
 .admin-section {
   background: var(--bg-secondary); border: 1px solid var(--border-color);
@@ -786,31 +877,66 @@ const adminStyles = `
 .fb-no-evals { font-size: 0.82rem; color: var(--text-muted); padding: 0.6rem 0.2rem; }
 `;
 
-const readComments = (raw) => {
-  if (!raw) return '';
+const parseFeedbackNotes = (raw) => {
+  if (!raw) return { preparedness: '', communication: '', helpfulness: '', professionalism: '', comments: '' };
   try {
     const parsed = JSON.parse(raw);
-    if (parsed && typeof parsed === 'object') return parsed.comments || '';
+    if (parsed && typeof parsed === 'object') {
+      return {
+        preparedness: parsed.preparedness ?? '',
+        communication: parsed.communication ?? '',
+        helpfulness: parsed.helpfulness ?? '',
+        professionalism: parsed.professionalism ?? '',
+        comments: parsed.comments || '',
+      };
+    }
   } catch { /* plain-text legacy note */ }
-  return raw;
+  return { preparedness: '', communication: '', helpfulness: '', professionalism: '', comments: raw };
 };
 
-const AdminContent = ({ viewerRole = 'dean', viewerProgram = null, focusRequestId = null, onFocusHandled = null }) => {
+const readComments = (raw) => parseFeedbackNotes(raw).comments;
+
+const AdminContent = ({
+  viewerRole = 'dean',
+  viewerProgram = null,
+  activeSection = null,
+  onSectionChange = null,
+  initialApptStatus = null,
+  onClearInitialApptStatus = null,
+  onUnresolvedFlagsChange = null,
+  profileStatus = 'Available',
+  resetTimer = null,
+  onChangeStatus = null,
+  onSelectResetTimer = null,
+  onOpenBlockDates = null,
+  focusRequestId = null,
+  onFocusHandled = null,
+}) => {
   const isPC = viewerRole === 'program_chair';
   const isDean = !isPC;
   const { user } = useAuth();
-  const [tab, setTab] = useState('overview');
+  const [tabState, setTabState] = useState('overview');
+  const tab = activeSection || tabState;
+  const setTab = useCallback((next, opts) => {
+    if (onSectionChange) {
+      onSectionChange(next, opts);
+    } else {
+      if (opts?.apptStatus) setApptStatus(opts.apptStatus);
+      setTabState(next);
+    }
+  }, [onSectionChange]);
   const [allProfiles, setAllProfiles] = useState([]);
   const [allRequests, setAllRequests] = useState([]);
   const [loading, setLoading]   = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
   const hasLoadedRef = useRef(false);
+  const userDirRef = useRef(null);
   const [selectedUser, setSelectedUser] = useState(null);
   const [togglingActive, setTogglingActive] = useState(false);
   const [activeFilter, setActiveFilter] = useState(null);
+  const [showAllUsers, setShowAllUsers] = useState(false);
+  const [availMenuOpen, setAvailMenuOpen] = useState(false);
   const [programFilter, setProgramFilter] = useState('All');
   const [userSearch, setUserSearch] = useState('');
-  const [lastUpdated, setLastUpdated] = useState(null);
 
   // Appointments tab filters
   const [apptSearch,      setApptSearch]      = useState('');
@@ -825,6 +951,7 @@ const AdminContent = ({ viewerRole = 'dean', viewerProgram = null, focusRequestI
 
   // Ratings tab
   const [ratingFacultyId,  setRatingFacultyId]  = useState(null);
+  const [includeOwnEvals,  setIncludeOwnEvals]  = useState(true);
   const [pcReportModal,    setPCReportModal]     = useState(null);
   const [pcRemarks,        setPCRemarks]         = useState('');
   const [deanModal,        setDeanModal]         = useState(null);
@@ -843,27 +970,55 @@ const AdminContent = ({ viewerRole = 'dean', viewerProgram = null, focusRequestI
   const [apptPage, setApptPage] = useState(1);
   const APPT_PAGE_SIZE = 20;
 
-  const load = useCallback(async () => {
-    if (hasLoadedRef.current) setRefreshing(true);
-    else setLoading(true);
+  const load = useCallback(async (silent = false) => {
+    if (!silent && !hasLoadedRef.current) setLoading(true);
     try {
       const results = await Promise.all([getAllProfiles(), getAllRequestsAdmin()]);
       setAllProfiles(results[0]);
       setAllRequests(results[1]);
-      const now = new Date();
-      setLastUpdated(`${now.getHours()}:${String(now.getMinutes()).padStart(2, '0')}`);
       return results[1];
     } catch {
-      toast.error('Failed to load dashboard data. Please refresh.');
+      if (!silent) toast.error('Failed to load dashboard data.');
       return null;
     } finally {
       hasLoadedRef.current = true;
       setLoading(false);
-      setRefreshing(false);
     }
-  }, [isPC]);
+  }, []);
 
   useEffect(() => { load(); }, [load]);
+
+  // R9: Live Realtime auto-updates (requests + profiles, 250ms debounced)
+  useEffect(() => {
+    if (!user?.id) return;
+    let timer = null;
+    const debouncedRefresh = () => {
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => { load(true); }, 250);
+    };
+    const unsubReqs = subscribeToAllRequests(() => Promise.resolve(null), debouncedRefresh, `admin-${user.id}`);
+    const unsubProfs = subscribeToAllProfiles(debouncedRefresh, `admin-${user.id}`);
+    return () => {
+      if (timer) clearTimeout(timer);
+      unsubReqs();
+      unsubProfs();
+    };
+  }, [user?.id, load]);
+
+  // R21: Unscoped deterministic student numbering fallback (1-based)
+  const studentNumberMap = useMemo(() => {
+    const map = new Map();
+    const sorted = [...allProfiles]
+      .filter(p => p.role === 'student')
+      .sort((a, b) => (a.created_at || '').localeCompare(b.created_at || '') || String(a.id).localeCompare(String(b.id)));
+    sorted.forEach((p, idx) => map.set(p.id, idx + 1));
+    return map;
+  }, [allProfiles]);
+
+  const getAnonStudentLabel = useCallback((req) => {
+    const num = req?.studentUserNumber ?? studentNumberMap.get(req?.studentId);
+    return num ? `Student #${num}` : 'Student';
+  }, [studentNumberMap]);
 
   useEffect(() => {
     if (!focusRequestId) return;
@@ -1150,8 +1305,12 @@ const AdminContent = ({ viewerRole = 'dean', viewerProgram = null, focusRequestI
 
   const handleDeanIntervention = async () => {
     if (!deanNoteText.trim()) { toast.error('Please add an intervention note.'); return; }
-    setReportSubmitting(true);
     const { req } = deanModal;
+    if (req.facultyId === user?.id) {
+      toast.error('Conflict of interest: you cannot add intervention notes on your own consultation.');
+      return;
+    }
+    setReportSubmitting(true);
     const deanProfile = allProfiles.find(p => p.role === 'dean');
     const deanName = deanProfile?.full_name || 'Dean';
     const ok = await submitDeanIntervention(req.id, deanNoteText.trim(), req.facultyId, req.facultyName, deanName);
@@ -1180,35 +1339,33 @@ const AdminContent = ({ viewerRole = 'dean', viewerProgram = null, focusRequestI
   const metricByFilter = Object.fromEntries(metrics.map(m => [m.filter, m]));
   const filterLabel = activeFilter ? (metricByFilter[activeFilter]?.label || statusLabel(activeFilter)) : '';
 
-  const unresolvedFlags = flaggedRequests.filter(r => !r.pcRemarks && !r.deanNotes).length;
+  const unresolvedFlags = flaggedRequests.filter(r => !r.pcRemarks && !r.deanNotes && !(isDean && r.facultyId === user?.id)).length;
   const facultyNoShows = requests.filter(r => r.completionStatus === 'no_show_faculty').length;
-  const attentionTotal = counts.Pending + unresolvedFlags + facultyNoShows;
-  const oldestPending = requests
-    .filter(r => r.status === 'Pending' && r.createdAt)
-    .reduce((min, r) => (!min || new Date(r.createdAt).getTime() < new Date(min).getTime() ? r.createdAt : min), null);
+  const attentionTotal = unresolvedFlags + facultyNoShows;
+
+  useEffect(() => {
+    onUnresolvedFlagsChange?.(unresolvedFlags);
+  }, [unresolvedFlags, onUnresolvedFlagsChange]);
+
+  useEffect(() => {
+    if (!initialApptStatus) return;
+    setApptStatus(initialApptStatus);
+    onClearInitialApptStatus?.();
+  }, [initialApptStatus, onClearInitialApptStatus]);
+
   const attentionItems = [
     { key: 'flagged', label: 'Flagged sessions', sub: 'Low ratings or no-shows awaiting review', value: unresolvedFlags },
-    { key: 'noshow',  label: 'Faculty no-shows', sub: 'Closed sessions the faculty missed',       value: facultyNoShows },
+    { key: 'noshow',  label: 'Faculty no-shows', sub: facultyNoShows > 0 ? 'Closed sessions missed by faculty' : 'No closed sessions missed by faculty', value: facultyNoShows },
   ];
-
-  const chairCount = faculty.filter(p => p.role === 'program_chair').length;
-  const deanCount = faculty.filter(p => p.role === 'dean').length;
-  const inactiveStudents = students.filter(p => p.is_active === false).length;
-  const peopleTiles = [
-    { ...metricByFilter.Faculty, sub: [chairCount && `${chairCount} program chair${chairCount !== 1 ? 's' : ''}`, deanCount && `${deanCount} dean`].filter(Boolean).join(' · ') },
-    { ...metricByFilter.Students, sub: inactiveStudents ? `${inactiveStudents} deactivated` : '' },
-  ];
-
-  const pipeline = ALL_STATUSES.map(s => ({ status: s, label: statusLabel(s), value: counts[s], color: PIPE_TONE[s] }));
-  const pipelineSummary = requests.length === 0
-    ? 'No requests yet'
-    : `Request status distribution: ${pipeline.filter(s => s.value > 0).map(s => `${s.label} ${s.value}`).join(', ')}`;
 
   const userQuery = userSearch.trim().toLowerCase();
   const visibleProfiles = userQuery
     ? filteredProfiles.filter(p => [p.full_name, p.email, p.program, p.department].some(v => v && String(v).toLowerCase().includes(userQuery)))
     : filteredProfiles;
-  const usersSubtitle = !activeFilter ? 'Select a user to see their request history'
+  const isFilteringUsers = Boolean(showAllUsers || userQuery || activeFilter);
+  const displayedProfiles = isFilteringUsers ? visibleProfiles : visibleProfiles.slice(0, 4);
+  const usersSubtitle = !activeFilter
+    ? (isPC ? 'Program accounts and request activity' : 'College accounts and request activity')
     : activeFilter === 'Faculty' ? 'Faculty, program chairs and dean'
     : activeFilter === 'Students' ? 'Student accounts'
     : activeFilter === 'Total Requests' ? 'Users involved in at least one request'
@@ -1220,8 +1377,23 @@ const AdminContent = ({ viewerRole = 'dean', viewerProgram = null, focusRequestI
       ? 'All programs · users and consultation requests'
       : `${programFilter} only · users and consultation requests`;
 
+  const historyTotal = counts.Completed + counts.Declined + counts.Cancelled + counts.Expired;
+  const historyBreakdown = [
+    { label: 'Closed',    value: counts.Completed },
+    { label: 'Declined',  value: counts.Declined },
+    { label: 'Cancelled', value: counts.Cancelled },
+    { label: 'Expired',   value: counts.Expired },
+  ];
+
+  const availStatusMeta = {
+    Available:       { bg: '#dcfce7', color: '#15803d', phrase: 'Available for consultations', note: 'Students can request a consultation with you.' },
+    Busy:            { bg: '#fee2e2', color: '#dc2626', phrase: 'Busy today',                  note: 'Students see that you are currently busy.' },
+    'In a meeting':  { bg: '#fef3c7', color: '#b45309', phrase: 'In a meeting',                note: 'Students see that you are in a meeting.' },
+    'Out of office': { bg: '#f1f5f9', color: '#475569', phrase: 'Out of office today',         note: 'Students see that you are out of office.' },
+  }[profileStatus] || { bg: '#dcfce7', color: '#15803d', phrase: 'Available for consultations', note: 'Students can request a consultation with you.' };
+
   const adminTabs = [
-    { id: 'overview',     label: 'Overview',     icon: LayoutDashboard },
+    { id: 'overview',     label: 'Overview',     icon: CalendarClock },
     { id: 'appointments', label: 'Appointments', icon: CalendarClock },
     { id: 'reports',      label: 'Reports',      icon: BarChart2 },
     { id: 'ratings',      label: 'Ratings',      icon: Star, badge: unresolvedFlags },
@@ -1232,256 +1404,300 @@ const AdminContent = ({ viewerRole = 'dean', viewerProgram = null, focusRequestI
     <div className="admin-container">
       <style>{adminStyles}</style>
 
-      <header className="admin-header">
-        <div className="admin-header-main">
-          <h2>{isPC ? 'Program chair dashboard' : 'Dean dashboard'}</h2>
-          <p>{headerSubtitle}</p>
-        </div>
-        <div className="admin-header-right">
-          {isDean && (
-            <div className="admin-scope" role="group" aria-label="Program scope">
-              {PROGRAM_SCOPES.map(val => (
-                <button
-                  key={val}
-                  type="button"
-                  className="admin-scope-btn"
-                  aria-pressed={programFilter === val}
-                  title={DEPT_NAMES[val] || val}
-                  onClick={() => setProgramFilter(val)}
-                >{val}</button>
-              ))}
-            </div>
-          )}
-          {tab === 'reports' && (
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap' }}>
-              <input
-                type="month"
-                value={reportMonth}
-                onChange={e => setReportMonth(e.target.value)}
-                aria-label="Report month"
-                style={{ padding: '0.36rem 0.6rem', borderRadius: 8, border: '1.5px solid #d1d5db', fontFamily: 'inherit', fontSize: '0.78rem', fontWeight: 600, color: '#1f2937', background: '#fff' }}
-              />
-              <button className="admin-export-btn" onClick={exportMonthlyCSV}>
-                <Download size={16} strokeWidth={1.5} aria-hidden="true" /> Monthly CSV
-              </button>
-              <button className="admin-export-btn" onClick={() => exportCSV(filteredRequests, profiles)}>
+      {tab !== 'overview' && (
+        <header className="admin-header">
+          <div className="admin-header-main">
+            <h2>{tab.charAt(0).toUpperCase() + tab.slice(1)}</h2>
+            <p>{headerSubtitle}</p>
+          </div>
+          <div className="admin-header-right">
+            {isDean && (
+              <div className="admin-scope" role="group" aria-label="Program scope">
+                {PROGRAM_SCOPES.map(val => (
+                  <button
+                    key={val}
+                    type="button"
+                    className="admin-scope-btn"
+                    aria-pressed={programFilter === val}
+                    title={DEPT_NAMES[val] || val}
+                    onClick={() => setProgramFilter(val)}
+                  >{val}</button>
+                ))}
+              </div>
+            )}
+            {tab === 'reports' && (
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap' }}>
+                <input
+                  type="month"
+                  value={reportMonth}
+                  onChange={e => setReportMonth(e.target.value)}
+                  aria-label="Report month"
+                  style={{ padding: '0.36rem 0.6rem', borderRadius: 8, border: '1.5px solid #d1d5db', fontFamily: 'inherit', fontSize: '0.78rem', fontWeight: 600, color: '#1f2937', background: '#fff' }}
+                />
+                <button className="admin-export-btn" onClick={exportMonthlyCSV}>
+                  <Download size={16} strokeWidth={1.5} aria-hidden="true" /> Monthly CSV
+                </button>
+                <button className="admin-export-btn" onClick={() => exportCSV(filteredRequests, profiles)}>
+                  <Download size={16} strokeWidth={1.5} aria-hidden="true" /> Export CSV
+                </button>
+              </div>
+            )}
+            {tab === 'appointments' && (
+              <button className="admin-export-btn" onClick={exportApptsCSV}>
                 <Download size={16} strokeWidth={1.5} aria-hidden="true" /> Export CSV
               </button>
-            </div>
-          )}
-          {tab === 'appointments' && (
-            <button className="admin-export-btn" onClick={exportApptsCSV}>
-              <Download size={16} strokeWidth={1.5} aria-hidden="true" /> Export CSV
-            </button>
-          )}
-          <div className="admin-refresh-wrap">
-            {lastUpdated && !loading && (
-              <span className="admin-updated" aria-live="polite">Updated {formatTime(lastUpdated)}</span>
             )}
-            <button type="button" className="admin-refresh-btn" onClick={load} disabled={loading || refreshing}>
-              <RefreshCw size={16} strokeWidth={1.5} className={loading || refreshing ? 'spin' : ''} aria-hidden="true" />
-              {loading ? 'Loading…' : refreshing ? 'Refreshing…' : 'Refresh'}
-            </button>
           </div>
-        </div>
-      </header>
+        </header>
+      )}
 
-      <nav className="admin-tab-bar" aria-label="Dashboard sections">
-        {adminTabs.map(t => (
-          <button
-            key={t.id}
-            type="button"
-            className={`admin-tab${tab === t.id ? ' active' : ''}`}
-            aria-current={tab === t.id ? 'page' : undefined}
-            onClick={() => setTab(t.id)}
-          >
-            <t.icon size={16} strokeWidth={1.75} aria-hidden="true" />
-            {t.label}
-            {t.badge > 0 && (
-              <>
-                <span className="admin-tab-count" aria-hidden="true">{t.badge}</span>
-                <span className="admin-sr">, {t.badge} flagged session{t.badge !== 1 ? 's' : ''} awaiting review</span>
-              </>
-            )}
-          </button>
-        ))}
-      </nav>
+      {!activeSection && (
+        <nav className="admin-tab-bar" aria-label="Dashboard sections">
+          {adminTabs.map(t => (
+            <button
+              key={t.id}
+              type="button"
+              className={`admin-tab${tab === t.id ? ' active' : ''}`}
+              aria-current={tab === t.id ? 'page' : undefined}
+              onClick={() => setTab(t.id)}
+            >
+              <t.icon size={16} strokeWidth={1.75} aria-hidden="true" />
+              {t.label}
+              {t.badge > 0 && (
+                <>
+                  <span className="admin-tab-count" aria-hidden="true">{t.badge}</span>
+                  <span className="admin-sr">, {t.badge} flagged session{t.badge !== 1 ? 's' : ''} awaiting review</span>
+                </>
+              )}
+            </button>
+          ))}
+        </nav>
+      )}
 
       {/* ── OVERVIEW TAB ── */}
       {tab === 'overview' && (
         <div className="admin-overview">
-          <div className="admin-kpis" role="group" aria-label="Filter users by request status">
-            {KPI_STATUSES.map(s => {
-              const isActive = activeFilter === s;
-              const isHero = s === 'Pending';
-              const value = counts[s];
-              const sub = loading ? ' '
-                : isHero ? (oldestPending ? `Oldest sent ${formatRelativeTime(oldestPending)}` : 'Nothing waiting on faculty')
-                : requests.length === 0 ? 'No requests yet'
-                : `${Math.round((value / requests.length) * 100)}% of requests`;
-              return (
-                <button
-                  key={s}
-                  type="button"
-                  className={`admin-kpi tone-${s.toLowerCase()}${isHero ? ' is-hero' : ''}`}
-                  aria-pressed={isActive}
-                  onClick={() => toggleFilter(s)}
-                >
-                  <span className="admin-kpi-label"><span className="admin-kpi-dot" aria-hidden="true" />{statusLabel(s)}</span>
-                  <span className="admin-kpi-value">{loading ? <span className="admin-skel" /> : value}</span>
-                  <span className="admin-kpi-sub">{sub}</span>
-                </button>
-              );
-            })}
-          </div>
-
-          <div className="admin-ov-row">
-            <section className="admin-card admin-attn" aria-labelledby="admin-attn-title">
-              <div className="admin-card-head">
-                <h3 id="admin-attn-title" className="admin-card-title">
-                  <AlertCircle size={16} strokeWidth={1.75} aria-hidden="true" />Needs attention
-                </h3>
-                {!loading && (
-                  <span className="admin-attn-status">
-                    <span className={`admin-dot ${attentionTotal > 0 ? 'is-pending' : 'is-pos'}`} aria-hidden="true" />
-                    {attentionTotal > 0
-                      ? `${attentionTotal} open item${attentionTotal !== 1 ? 's' : ''}`
-                      : 'All clear'}
-                  </span>
-                )}
-              </div>
-              <div className="admin-card-body">
-                <div className="admin-list">
-                  <button
-                    type="button"
-                    className="admin-row no-chev"
-                    aria-pressed={activeFilter === 'Pending'}
-                    onClick={() => toggleFilter('Pending')}
-                  >
-                    <span className="admin-row-text">
-                      <span className="admin-row-label">
-                        <span className={`admin-dot${!loading && counts.Pending > 0 ? ' is-pending' : ''}`} aria-hidden="true" />
-                        Pending requests
-                      </span>
-                      <span className="admin-row-sub">Awaiting a faculty response</span>
-                    </span>
-                    <span className={`admin-row-value${!loading && counts.Pending > 0 ? ' is-pending' : ' is-zero'}`}>
-                      {loading ? <span className="admin-skel" /> : counts.Pending}
-                    </span>
-                  </button>
-                  {attentionItems.map(a => (
-                    <button
-                      key={a.key}
-                      type="button"
-                      className="admin-row"
-                      onClick={() => setTab('ratings')}
-                      aria-label={`${a.label}: ${loading ? 'loading' : a.value}. Open Ratings`}
-                    >
-                      <span className="admin-row-text">
-                        <span className="admin-row-label">
-                          <span className={`admin-dot${!loading && a.value > 0 ? ' is-neg' : ''}`} aria-hidden="true" />
-                          {a.label}
-                        </span>
-                        <span className="admin-row-sub">{a.sub}</span>
-                      </span>
-                      <span className={`admin-row-value${!loading && a.value > 0 ? ' is-neg' : ' is-zero'}`}>
-                        {loading ? <span className="admin-skel" /> : a.value}
-                      </span>
-                      <ChevronRight size={16} strokeWidth={1.75} className="admin-row-chev" aria-hidden="true" />
-                    </button>
-                  ))}
-                </div>
-              </div>
-            </section>
-
-            <section className="admin-card admin-people" aria-labelledby="admin-people-title">
-              <div className="admin-card-head">
-                <h3 id="admin-people-title" className="admin-card-title">
-                  <Users size={16} strokeWidth={1.75} aria-hidden="true" />People
-                </h3>
-                {!loading && <span className="admin-card-note">{faculty.length + students.length} accounts</span>}
-              </div>
-              <div className="admin-card-body">
-                <div className="admin-list">
-                  {peopleTiles.map(m => (
-                    <button
-                      key={m.filter}
-                      type="button"
-                      className="admin-row no-chev"
-                      aria-pressed={activeFilter === m.filter}
-                      onClick={() => toggleFilter(m.filter)}
-                    >
-                      <span className="admin-row-text">
-                        <span className="admin-row-label">{m.label}</span>
-                        {!loading && m.sub && <span className="admin-row-sub">{m.sub}</span>}
-                      </span>
-                      <span className="admin-row-value">{loading ? <span className="admin-skel" /> : m.value}</span>
-                    </button>
-                  ))}
-                </div>
-              </div>
-            </section>
-          </div>
-
-          <section className="admin-card admin-pipe" aria-labelledby="admin-pipe-title">
-            <div className="admin-card-head">
-              <h3 id="admin-pipe-title" className="admin-card-title">
-                <Layers size={16} strokeWidth={1.75} aria-hidden="true" />Requests by status
-              </h3>
-              <button
-                type="button"
-                className="admin-pipe-total"
-                aria-pressed={activeFilter === 'Total Requests'}
-                onClick={() => toggleFilter('Total Requests')}
-              >
-                <span className="admin-pipe-total-value">{loading ? <span className="admin-skel" /> : requests.length}</span>
-                <span className="admin-pipe-total-label">total requests</span>
-              </button>
+          {/* Page Header */}
+          <div className="adm-ov-page-head">
+            <div>
+              <h1 className="adm-ov-title">{isPC ? 'Program overview' : 'College overview'}</h1>
+              <p className="adm-ov-date">{new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}</p>
             </div>
-            <div className="admin-pipe-body">
-              <p className="admin-pipe-hint">Select a status to list the users involved</p>
-              <div className="admin-pipe-bar" role="img" aria-label={pipelineSummary}>
-                {!loading && pipeline.filter(s => s.value > 0).map(s => (
-                  <span key={s.status} className="admin-pipe-seg" style={{ flexGrow: s.value, background: s.color }} title={`${s.label}: ${s.value}`} />
-                ))}
-              </div>
-              <div className="admin-pipe-legend">
-                {pipeline.filter(s => s.status !== 'Expired' || s.value > 0).map(s => (
-                  <button
-                    key={s.status}
-                    type="button"
-                    className="admin-pipe-row"
-                    aria-pressed={activeFilter === s.status}
-                    onClick={() => toggleFilter(s.status)}
-                  >
-                    <span className="admin-pipe-dot" style={{ background: s.color }} aria-hidden="true" />
-                    <span className="admin-pipe-row-label">{s.label}</span>
-                    <span className="admin-pipe-row-value">{loading ? '–' : s.value}</span>
-                    <span className="admin-pipe-row-pct">{loading || requests.length === 0 ? '' : `${Math.round((s.value / requests.length) * 100)}%`}</span>
-                  </button>
-                ))}
+            <div className="adm-live-pill" aria-live="polite">
+              <span className="adm-live-dot" aria-hidden="true" />
+              Updates automatically
+            </div>
+          </div>
+
+          {/* Dark Navy Hero Banner */}
+          <section className="adm-hero-banner" aria-label="Dashboard summary">
+            <div>
+              <h2 className="adm-hero-title">{isPC ? 'Program chair dashboard' : 'Dean dashboard'}</h2>
+              <p className="adm-hero-sub">{headerSubtitle}</p>
+            </div>
+            <div className="adm-hero-bottom">
+              {isDean ? (
+                <div className="adm-hero-scopes" role="group" aria-label="Program scope">
+                  {PROGRAM_SCOPES.map(val => (
+                    <button
+                      key={val}
+                      type="button"
+                      className="adm-hero-scope-btn"
+                      aria-pressed={programFilter === val}
+                      title={DEPT_NAMES[val] || val}
+                      onClick={() => setProgramFilter(val)}
+                    >{val}</button>
+                  ))}
+                </div>
+              ) : <span />}
+              <div className="adm-hero-people">
+                <Users size={15} aria-hidden="true" />
+                <button
+                  type="button"
+                  className="adm-hero-people-btn"
+                  aria-pressed={activeFilter === 'Faculty'}
+                  onClick={() => { toggleFilter('Faculty'); userDirRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }}
+                >
+                  {loading ? '–' : faculty.length} faculty
+                </button>
+                <span aria-hidden="true">·</span>
+                <button
+                  type="button"
+                  className="adm-hero-people-btn"
+                  aria-pressed={activeFilter === 'Students'}
+                  onClick={() => { toggleFilter('Students'); userDirRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }}
+                >
+                  {loading ? '–' : students.length} students
+                </button>
               </div>
             </div>
           </section>
 
-          <section className="admin-card admin-users" aria-labelledby="admin-users-title">
-            <div className="admin-card-head">
-              <div className="admin-users-head-text">
-                <h3 id="admin-users-title" className="admin-card-title">
-                  <UserCog size={16} strokeWidth={1.75} aria-hidden="true" />
-                  {activeFilter ? filterLabel : 'User roles'}
-                  <span className="admin-count-pill">{loading ? '–' : visibleProfiles.length}</span>
-                </h3>
-                <p className="admin-users-sub">{usersSubtitle}</p>
+          {/* 3 Equal-Width KPI Cards (Pending, Approved, History) */}
+          <div className="adm-kpi-grid" role="group" aria-label="Consultation request summary">
+            <button
+              type="button"
+              className="adm-kpi-card is-clickable"
+              onClick={() => setTab('appointments', { apptStatus: 'Pending' })}
+            >
+              <div className="adm-kpi-top">
+                <span className="adm-kpi-name">Pending</span>
+                <span className="adm-kpi-icon" aria-hidden="true"><Clock size={16} /></span>
               </div>
-              <div className="admin-users-tools">
-                {activeFilter && (
-                  <button type="button" className="admin-filter-chip" onClick={() => setActiveFilter(null)} aria-label={`Clear filter: ${filterLabel}`}>
-                    <ListFilter size={16} strokeWidth={1.75} aria-hidden="true" />{filterLabel}<X size={16} strokeWidth={1.75} aria-hidden="true" />
-                  </button>
+              <div className="adm-kpi-val">{loading ? '–' : counts.Pending}</div>
+              <div className="adm-kpi-sub">View requests →</div>
+            </button>
+
+            <div className="adm-kpi-card">
+              <div className="adm-kpi-top">
+                <span className="adm-kpi-name">Approved</span>
+                <span className="adm-kpi-icon" aria-hidden="true"><CheckCircle size={16} /></span>
+              </div>
+              <div className="adm-kpi-val">{loading ? '–' : counts.Approved}</div>
+              <div className="adm-kpi-sub">Confirmed</div>
+            </div>
+
+            <div className="adm-kpi-card">
+              <div className="adm-kpi-top">
+                <span className="adm-kpi-name">History</span>
+                <span className="adm-kpi-icon" aria-hidden="true"><History size={16} /></span>
+              </div>
+              <div className="adm-kpi-val">
+                <span>{loading ? '–' : historyTotal}</span>
+                <span className="adm-kpi-val-sub">past requests</span>
+              </div>
+              <div className="adm-kpi-breakdown">
+                {historyBreakdown.map(item => (
+                  <div key={item.label}>
+                    <div className="adm-kpi-bd-val">{loading ? '–' : item.value}</div>
+                    <div className="adm-kpi-bd-lbl">{item.label}</div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          {/* Middle Row: Needs Attention + Availability */}
+          <div className="adm-mid-grid">
+            <section className="adm-panel" aria-labelledby="admin-attn-title">
+              <div className="adm-panel-head">
+                <div>
+                  <h3 id="admin-attn-title" className="adm-panel-title">Needs attention</h3>
+                  <p className="adm-panel-sub">
+                    {isDean ? "Review issues that need a dean's decision." : 'Review flagged sessions in your program.'}
+                  </p>
+                </div>
+                {!loading && (
+                  <span className={`adm-attn-pill ${attentionTotal > 0 ? 'open' : 'clear'}`}>
+                    {attentionTotal > 0 ? `${attentionTotal} open item${attentionTotal !== 1 ? 's' : ''}` : 'All clear'}
+                  </span>
                 )}
-                <div className="admin-user-search">
-                  <Search size={16} strokeWidth={1.75} aria-hidden="true" />
+              </div>
+              <div className="adm-attn-list">
+                {attentionItems.map(a => (
+                  <div key={a.key} className="adm-attn-row">
+                    <div className="adm-attn-row-left">
+                      <span className="adm-attn-dot" style={{ background: !loading && a.value > 0 ? '#dc2626' : '#64748b' }} aria-hidden="true" />
+                      <div>
+                        <p className="adm-attn-label">{a.label}</p>
+                        <p className="adm-attn-desc">{a.sub}</p>
+                      </div>
+                    </div>
+                    <div className="adm-attn-right">
+                      <span className={`adm-attn-num ${!loading && a.value > 0 ? 'has' : 'zero'}`}>
+                        {loading ? '–' : a.value}
+                      </span>
+                      {(a.key === 'flagged' || a.value > 0) && (
+                        <button type="button" className="adm-review-btn" onClick={() => setTab('ratings')}>
+                          Review →
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </section>
+
+            <section className="adm-panel" aria-labelledby="admin-avail-title">
+              <div className="adm-panel-head">
+                <div>
+                  <h3 id="admin-avail-title" className="adm-panel-title">{isDean ? 'Dean availability' : 'Your availability'}</h3>
+                  <p className="adm-panel-sub">{availStatusMeta.note}</p>
+                </div>
+                <span className="adm-avail-pill" style={{ background: availStatusMeta.bg, color: availStatusMeta.color }}>
+                  {profileStatus}
+                </span>
+              </div>
+              <div className="adm-avail-meta">
+                <p className="adm-avail-today-lbl">Today</p>
+                <p className="adm-avail-today-val">{availStatusMeta.phrase}</p>
+              </div>
+              <div className="adm-avail-actions">
+                <button type="button" className="adm-btn-outline" onClick={() => setAvailMenuOpen(v => !v)}>
+                  Manage availability
+                </button>
+                <button type="button" className="adm-btn-primary" onClick={() => onOpenBlockDates?.()}>
+                  <CalendarX2 size={15} aria-hidden="true" /> Block dates
+                </button>
+              </div>
+              {availMenuOpen && (
+                <div className="adm-avail-popover">
+                  <div className="adm-avail-chips">
+                    {[
+                      { label: 'Available',     color: '#16a34a' },
+                      { label: 'Busy',          color: '#dc2626' },
+                      { label: 'In a meeting',  color: '#f59e0b' },
+                      { label: 'Out of office', color: '#64748b' },
+                    ].map(opt => (
+                      <button
+                        key={opt.label}
+                        type="button"
+                        className={`adm-avail-chip${profileStatus === opt.label ? ' active' : ''}`}
+                        onClick={() => { onChangeStatus?.(opt.label); setAvailMenuOpen(false); }}
+                      >
+                        <span style={{ width: 8, height: 8, borderRadius: '50%', background: opt.color }} />
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+                  {onSelectResetTimer && (
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                      <span style={{ fontSize: '0.72rem', color: '#64748b', fontWeight: 600 }}>Auto-reset:</span>
+                      {['End of day', '30 min', '1 hour', '2 hours'].map(t => (
+                        <button
+                          key={t}
+                          type="button"
+                          className={`adm-avail-chip${resetTimer === t ? ' active' : ''}`}
+                          style={{ padding: '0.22rem 0.5rem', fontSize: '0.7rem' }}
+                          onClick={() => onSelectResetTimer(t)}
+                        >
+                          {t}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+            </section>
+          </div>
+
+          {/* User Directory Card */}
+          <section ref={userDirRef} className="adm-dir-card" aria-labelledby="admin-users-title">
+            <div className="adm-dir-head">
+              <div>
+                <h3 id="admin-users-title" className="adm-panel-title" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                  {activeFilter ? filterLabel : 'User directory'}
+                  {activeFilter && (
+                    <button type="button" className="admin-filter-chip" onClick={() => setActiveFilter(null)} aria-label={`Clear filter: ${filterLabel}`}>
+                      <ListFilter size={13} aria-hidden="true" />{filterLabel}<X size={13} aria-hidden="true" />
+                    </button>
+                  )}
+                </h3>
+                <p className="adm-panel-sub">{usersSubtitle}</p>
+              </div>
+              <div className="adm-dir-tools">
+                <div className="adm-dir-search">
+                  <Search size={14} color="#64748b" aria-hidden="true" />
                   <input
                     type="search"
                     value={userSearch}
@@ -1490,20 +1706,28 @@ const AdminContent = ({ viewerRole = 'dean', viewerProgram = null, focusRequestI
                     aria-label="Search users"
                   />
                 </div>
+                <button
+                  type="button"
+                  className="adm-btn-outline"
+                  style={{ flex: 'none', minWidth: 'auto', padding: '0.45rem 0.9rem', fontSize: '0.78rem' }}
+                  onClick={() => setShowAllUsers(v => !v)}
+                >
+                  {showAllUsers ? 'Show top 4' : 'View all users'}
+                </button>
               </div>
             </div>
             <div className="admin-body">
               <div className="admin-left">
                 {loading ? (
                   <div className="admin-users-skel" aria-busy="true" aria-label="Loading users">
-                    {[0, 1, 2, 3, 4].map(i => (
+                    {[0, 1, 2, 3].map(i => (
                       <div key={i} className="admin-skel-row">
                         <span className="admin-skel admin-skel-avatar" />
                         <span className="admin-skel admin-skel-line" />
                       </div>
                     ))}
                   </div>
-                ) : visibleProfiles.length === 0 ? (
+                ) : displayedProfiles.length === 0 ? (
                   <div className="admin-empty admin-users-empty">
                     <SearchX size={24} strokeWidth={1.5} aria-hidden="true" />
                     <p>{userQuery ? `No users match “${userSearch.trim()}”` : 'No users match this filter'}</p>
@@ -1527,7 +1751,7 @@ const AdminContent = ({ viewerRole = 'dean', viewerProgram = null, focusRequestI
                         </tr>
                       </thead>
                       <tbody>
-                        {visibleProfiles.map(p => {
+                        {displayedProfiles.map(p => {
                           const dotColor = STATUS_DOT_COLOR[p.status] || '#9ca3af';
                           const isSelected = selectedUser?.id === p.id;
                           const reqCount = getUserReqCount(p.id, p.role);
@@ -1711,6 +1935,10 @@ const AdminContent = ({ viewerRole = 'dean', viewerProgram = null, focusRequestI
                   </div>
                 </div>
               )}
+            </div>
+            <div className="adm-dir-footer">
+              <span>Showing {displayedProfiles.length} of {visibleProfiles.length} accounts</span>
+              <span>{requests.length} total requests across all statuses</span>
             </div>
           </section>
         </div>
@@ -1965,8 +2193,168 @@ const AdminContent = ({ viewerRole = 'dean', viewerProgram = null, focusRequestI
       )}
 
       {/* ── RATINGS TAB ── */}
-      {tab === 'ratings' && (
+      {tab === 'ratings' && (() => {
+        const isEvalRow = (r) => r.status === 'Completed' && (r.satisfactionRating || r.completionStatus === 'no_show_faculty') && r.completionStatus !== 'no_show_student';
+        const exportableEvaluations = (() => {
+          const base = requests.filter(isEvalRow);
+          if (!isDean || !includeOwnEvals || !user?.id) {
+            return [...base].sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+          }
+          const byId = new Map(base.map(r => [r.id, r]));
+          allRequests.filter(r => r.facultyId === user.id && isEvalRow(r)).forEach(r => byId.set(r.id, r));
+          return [...byId.values()].sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+        })();
+
+        const outcomeLabel = (cs) => (
+          cs === 'no_show_faculty' ? 'Faculty No-Show'
+            : cs === 'no_show_student' ? 'Student No-Show'
+            : cs === 'rescheduled' ? 'Needs Follow-up'
+            : 'Held'
+        );
+
+        const exportEvaluationsCSV = () => {
+          if (exportableEvaluations.length === 0) {
+            toast.info('No evaluation records to export.');
+            return;
+          }
+          const headers = [
+            'Date', 'Student ID', 'Faculty', 'Department', 'Subject',
+            'Overall Rating', 'Preparedness', 'Communication', 'Helpfulness', 'Professionalism',
+            'Concern Addressed', 'Outcome', 'Comments', 'PC Remarks', 'Dean Notes',
+          ];
+          const csvEscape = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+          const rows = exportableEvaluations.map(r => {
+            const notes = parseFeedbackNotes(r.feedbackNotes);
+            return [
+              r.date || '',
+              getAnonStudentLabel(r),
+              r.facultyName || '—',
+              r.facultyDept || 'CCS',
+              r.subject || '—',
+              r.satisfactionRating ?? '',
+              notes.preparedness,
+              notes.communication,
+              notes.helpfulness,
+              notes.professionalism,
+              r.concernAddressed === true ? 'Yes' : r.concernAddressed === false ? 'No' : '',
+              outcomeLabel(r.completionStatus),
+              notes.comments,
+              r.pcRemarks || '',
+              r.deanNotes || '',
+            ].map(csvEscape).join(',');
+          });
+          const csv = '\uFEFF' + [headers.map(csvEscape).join(','), ...rows].join('\r\n');
+          const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = `askademic_evaluations_${isoDate(new Date())}.csv`;
+          a.click();
+          URL.revokeObjectURL(url);
+          toast.success(`Exported ${exportableEvaluations.length} evaluation record${exportableEvaluations.length !== 1 ? 's' : ''}.`);
+        };
+
+        const exportEvaluationsPDF = () => {
+          if (exportableEvaluations.length === 0) {
+            toast.info('No evaluation records to export.');
+            return;
+          }
+          const esc = (v) => String(v ?? '')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;');
+          const ratedOnly = exportableEvaluations.filter(r => r.satisfactionRating);
+          const avgStr = ratedOnly.length > 0
+            ? (ratedOnly.reduce((s, r) => s + r.satisfactionRating, 0) / ratedOnly.length).toFixed(2)
+            : '—';
+          const tableRows = exportableEvaluations.map(r => {
+            const notes = parseFeedbackNotes(r.feedbackNotes);
+            const criteria = [
+              notes.preparedness !== '' ? `Prep:${notes.preparedness}` : '',
+              notes.communication !== '' ? `Comm:${notes.communication}` : '',
+              notes.helpfulness !== '' ? `Help:${notes.helpfulness}` : '',
+              notes.professionalism !== '' ? `Prof:${notes.professionalism}` : '',
+            ].filter(Boolean).join(' · ') || '—';
+            return `<tr>
+              <td>${esc(r.date || '—')}</td>
+              <td><strong>${esc(getAnonStudentLabel(r))}</strong></td>
+              <td>${esc(r.facultyName || '—')}</td>
+              <td>${esc(r.facultyDept || 'CCS')}</td>
+              <td>${esc(r.satisfactionRating ? `${r.satisfactionRating}/5` : '—')}</td>
+              <td>${esc(criteria)}</td>
+              <td>${esc(outcomeLabel(r.completionStatus))}</td>
+              <td>${esc(notes.comments || '—')}</td>
+            </tr>`;
+          }).join('');
+          const win = window.open('', '_blank', 'width=1024,height=760');
+          if (!win) {
+            toast.error('Pop-up blocked. Allow pop-ups to export PDF.');
+            return;
+          }
+          const scopeText = isPC ? (viewerProgram || 'Program') : programFilter;
+          win.document.write(`<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>Askademic Evaluation Report</title>
+  <style>
+    body { font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; color: #1e293b; margin: 28px; }
+    h1 { font-size: 20px; margin: 0 0 4px; color: #1a2d5a; }
+    .meta { font-size: 12px; color: #475569; margin-bottom: 16px; }
+    .stats { display: flex; gap: 16px; margin-bottom: 16px; font-size: 13px; }
+    .stat { background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 6px; padding: 8px 12px; }
+    table { width: 100%; border-collapse: collapse; font-size: 11px; }
+    th, td { border: 1px solid #cbd5e1; padding: 6px 8px; text-align: left; vertical-align: top; }
+    th { background: #f1f5f9; font-weight: 700; color: #0f172a; }
+    @media print { body { margin: 12mm; } }
+  </style>
+</head>
+<body>
+  <h1>Askademic — Faculty Evaluation Report</h1>
+  <div class="meta">Scope: ${esc(scopeText)} · Generated ${esc(new Date().toLocaleString())}${isDean ? (includeOwnEvals ? ' · Includes Dean own evaluations' : ' · Excludes Dean own evaluations') : ''}</div>
+  <div class="stats">
+    <div class="stat"><strong>Total Records:</strong> ${exportableEvaluations.length}</div>
+    <div class="stat"><strong>Rated Sessions:</strong> ${ratedOnly.length}</div>
+    <div class="stat"><strong>Average Rating:</strong> ${esc(avgStr)}</div>
+  </div>
+  <table>
+    <thead>
+      <tr>
+        <th>Date</th><th>Student ID</th><th>Faculty</th><th>Dept</th><th>Rating</th><th>Criteria</th><th>Outcome</th><th>Comments</th>
+      </tr>
+    </thead>
+    <tbody>${tableRows}</tbody>
+  </table>
+  <script>window.onload = function() { window.print(); };</script>
+</body>
+</html>`);
+          win.document.close();
+        };
+
+        return (
         <>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.75rem', flexWrap: 'wrap', marginBottom: '1rem' }}>
+            {isDean ? (
+              <label style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem', fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-primary)', cursor: 'pointer' }}>
+                <input
+                  type="checkbox"
+                  checked={includeOwnEvals}
+                  onChange={e => setIncludeOwnEvals(e.target.checked)}
+                />
+                Include my own evaluations in export
+              </label>
+            ) : <span />}
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+              <button type="button" className="admin-export-btn" onClick={exportEvaluationsCSV}>
+                <Download size={15} strokeWidth={1.5} aria-hidden="true" /> Export CSV
+              </button>
+              <button type="button" className="admin-export-btn" onClick={exportEvaluationsPDF}>
+                <Printer size={15} strokeWidth={1.5} aria-hidden="true" /> Export PDF
+              </button>
+            </div>
+          </div>
+
           {/* Summary cards */}
           <div style={{ display: 'flex', gap: '0.85rem', marginBottom: '1.4rem', flexWrap: 'wrap' }}>
             {[
@@ -2025,14 +2413,15 @@ const AdminContent = ({ viewerRole = 'dean', viewerProgram = null, focusRequestI
                       {isExpanded && (
                         <div style={{ borderTop: '1px solid var(--border-color)', padding: '0.8rem 1.1rem', display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
                           {f.fReqs.map(req => {
-                            const isFlagged = req.completionStatus === 'no_show_faculty' || (req.satisfactionRating && req.satisfactionRating <= 2);
+                            const isFlagged = req.completionStatus === 'no_show_faculty' || (req.satisfactionRating && req.satisfactionRating <= 2 && req.completionStatus !== 'no_show_student');
+                            const isOwnConsultation = req.facultyId === user?.id;
                             const hasPCReport = !!req.pcRemarks;
                             const hasDeanNote = !!req.deanNotes;
                             return (
                               <div key={req.id} style={{ background: isFlagged ? '#fff5f5' : 'var(--bg-primary)', border: `1px solid ${isFlagged ? '#fca5a5' : 'var(--border-color)'}`, borderRadius: 9, padding: '0.65rem 0.85rem' }}>
                                 <div style={{ display: 'flex', alignItems: 'flex-start', gap: '0.75rem', flexWrap: 'wrap' }}>
                                   <div style={{ flex: 1, minWidth: 0 }}>
-                                    <div style={{ fontWeight: 600, fontSize: '0.83rem', color: 'var(--text-primary)' }}>{req.studentName}</div>
+                                    <div style={{ fontWeight: 600, fontSize: '0.83rem', color: 'var(--text-primary)' }}>{getAnonStudentLabel(req)}</div>
                                     <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)', marginTop: 2 }}>
                                       {fmtDate(req.date)} · {req.subject || '—'}
                                       {req.completionStatus && <span style={{ marginLeft: 6, fontWeight: 700, color: req.completionStatus === 'no_show_faculty' ? '#dc2626' : req.completionStatus === 'no_show_student' ? '#b45309' : req.completionStatus === 'rescheduled' ? '#6d28d9' : '#16a34a' }}>· {req.completionStatus === 'no_show_faculty' ? 'Faculty No-Show' : req.completionStatus === 'no_show_student' ? 'Student No-Show' : req.completionStatus === 'rescheduled' ? 'Needs Follow-up' : 'Held'}</span>}
@@ -2047,7 +2436,7 @@ const AdminContent = ({ viewerRole = 'dean', viewerProgram = null, focusRequestI
                                     {hasDeanNote && <div style={{ fontSize: '0.72rem', color: '#7c3aed', marginTop: 3, fontStyle: 'italic' }}><MessageSquare size={10} style={{ verticalAlign: 'middle', marginRight: 3 }} />Dean: {req.deanNotes}</div>}
                                   </div>
                                   <div style={{ display: 'flex', gap: '0.4rem', flexShrink: 0 }}>
-                                    {isPC && isFlagged && !hasPCReport && (
+                                    {isPC && isFlagged && !hasPCReport && !isOwnConsultation && (
                                       <button onClick={() => { setPCReportModal({ req }); setPCRemarks(''); }}
                                         style={{ display: 'flex', alignItems: 'center', gap: 4, padding: '0.35rem 0.7rem', borderRadius: 7, border: '1.5px solid #fca5a5', background: '#fff5f5', color: '#b91c1c', fontSize: '0.75rem', fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}>
                                         <Send size={11} /> Flag to Dean
@@ -2056,7 +2445,12 @@ const AdminContent = ({ viewerRole = 'dean', viewerProgram = null, focusRequestI
                                     {isPC && hasPCReport && !hasDeanNote && (
                                       <span style={{ fontSize: '0.72rem', color: '#0891b2', fontWeight: 600 }}>Sent to Dean</span>
                                     )}
-                                    {!isPC && isFlagged && (
+                                    {!isPC && isFlagged && isOwnConsultation && (
+                                      <span style={{ fontSize: '0.72rem', color: '#475569', fontWeight: 700, padding: '0.32rem 0.65rem', borderRadius: 7, background: '#f1f5f9', border: '1px solid #cbd5e1' }}>
+                                        View only — own evaluation
+                                      </span>
+                                    )}
+                                    {!isPC && isFlagged && !isOwnConsultation && (
                                       <button onClick={() => { setDeanModal({ req }); setDeanNoteText(req.deanNotes || ''); }}
                                         style={{ display: 'flex', alignItems: 'center', gap: 4, padding: '0.35rem 0.7rem', borderRadius: 7, border: '1.5px solid #c4b5fd', background: '#f5f3ff', color: '#6d28d9', fontSize: '0.75rem', fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}>
                                         <MessageSquare size={11} /> {hasDeanNote ? 'Edit Note' : 'Add Note'}
@@ -2076,7 +2470,8 @@ const AdminContent = ({ viewerRole = 'dean', viewerProgram = null, focusRequestI
             )}
           </div>
         </>
-      )}
+        );
+      })()}
 
       {/* ── FEEDBACK TAB (PC only) ── */}
       {tab === 'feedback' && isPC && (() => {
@@ -2183,7 +2578,7 @@ const AdminContent = ({ viewerRole = 'dean', viewerProgram = null, focusRequestI
                                   onClick={() => setFeedbackExpandedRow(isRowExpanded ? null : rowKey)}
                                 >
                                   <div className="fb-eval-top">
-                                    <span className="fb-eval-student">{ev.studentName || 'Anonymous'}</span>
+                                    <span className="fb-eval-student">{getAnonStudentLabel(ev)}</span>
                                     <span className="fb-eval-date">{fmtDate(ev.date)}</span>
                                     <div className="fb-stars">
                                       {[1,2,3,4,5].map(s => (
@@ -2222,7 +2617,7 @@ const AdminContent = ({ viewerRole = 'dean', viewerProgram = null, focusRequestI
           <div style={{ background: '#fff', borderRadius: 16, width: '93%', maxWidth: 480, maxHeight: 'calc(100dvh - 2rem)', overflowY: 'auto', boxShadow: '0 24px 60px rgba(0,0,0,0.22)', padding: '1.6rem 1.8rem', animation: 'fadeIn 0.17s ease' }} onClick={e => e.stopPropagation()}>
             <h2 style={{ fontSize: '1.15rem', fontWeight: 800, color: '#1f2937', margin: '0 0 0.3rem' }}>Flag Concern to Dean</h2>
             <p style={{ fontSize: '0.84rem', color: '#6b7280', marginBottom: '1.2rem', lineHeight: 1.5 }}>
-              Flagging session with <strong style={{ color: '#1a2d5a' }}>{pcReportModal.req.facultyName}</strong> for <strong>{pcReportModal.req.studentName}</strong> on {fmtDate(pcReportModal.req.date)}.
+              Flagging session with <strong style={{ color: '#1a2d5a' }}>{pcReportModal.req.facultyName}</strong> for <strong>{getAnonStudentLabel(pcReportModal.req)}</strong> on {fmtDate(pcReportModal.req.date)}.
               <br />The Dean will be notified and can review this concern.
             </p>
             <div style={{ fontSize: '0.68rem', fontWeight: 800, letterSpacing: '0.08em', textTransform: 'uppercase', color: '#9ca3af', marginBottom: '0.4rem' }}>Your remarks</div>
@@ -2249,7 +2644,7 @@ const AdminContent = ({ viewerRole = 'dean', viewerProgram = null, focusRequestI
           <div style={{ background: '#fff', borderRadius: 16, width: '93%', maxWidth: 480, maxHeight: 'calc(100dvh - 2rem)', overflowY: 'auto', boxShadow: '0 24px 60px rgba(0,0,0,0.22)', padding: '1.6rem 1.8rem', animation: 'fadeIn 0.17s ease' }} onClick={e => e.stopPropagation()}>
             <h2 style={{ fontSize: '1.15rem', fontWeight: 800, color: '#1f2937', margin: '0 0 0.3rem' }}>Dean Intervention</h2>
             <p style={{ fontSize: '0.84rem', color: '#6b7280', marginBottom: '1.2rem', lineHeight: 1.5 }}>
-              Session: <strong style={{ color: '#1a2d5a' }}>{deanModal.req.facultyName}</strong> with <strong>{deanModal.req.studentName}</strong> on {fmtDate(deanModal.req.date)}.
+              Session: <strong style={{ color: '#1a2d5a' }}>{deanModal.req.facultyName}</strong> with <strong>{getAnonStudentLabel(deanModal.req)}</strong> on {fmtDate(deanModal.req.date)}.
               {deanModal.req.pcRemarks && <><br /><span style={{ color: '#0891b2' }}>PC Remarks: {deanModal.req.pcRemarks}</span></>}
               <br /><span style={{ fontSize: '0.78rem' }}>Your note will be sent as a notification to the faculty member.</span>
             </p>

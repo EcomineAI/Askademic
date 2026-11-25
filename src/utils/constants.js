@@ -69,8 +69,8 @@ export const INSTITUTION_STATUS = Object.freeze({
   DECLINED: 'Declined',
   CANCELLED: 'Cancelled',
 });
-export const INSTITUTION_BADGE_STATUSES = [INSTITUTION_STATUS.PENDING, INSTITUTION_STATUS.APPROVED, INSTITUTION_STATUS.COMPLETED];
-export const INSTITUTION_STATUS_FILTERS = ['All', ...Object.values(INSTITUTION_STATUS)];
+export const INSTITUTION_BADGE_STATUSES = [INSTITUTION_STATUS.APPROVED, INSTITUTION_STATUS.COMPLETED];
+export const INSTITUTION_STATUS_FILTERS = ['All', ...Object.values(INSTITUTION_STATUS).filter(s => s !== INSTITUTION_STATUS.PENDING)];
 
 // Institution calendar uses "Completed" where STATUS_LABELS shows "Closed" (which collides with institution closures)
 export const institutionStatusLabel = (status) => (status === INSTITUTION_STATUS.COMPLETED ? 'Completed' : statusLabel(status));

@@ -991,7 +991,7 @@ const SharedCalendarGrid = ({
   year,
   month,
   statusFilter,
-  filterOptions = ['All', 'Approved', 'Pending'],
+  filterOptions = ['All', 'Approved'],
   cells,
   legendItems,
   headerExtra,

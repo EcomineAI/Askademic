@@ -695,7 +695,7 @@ const StudentDashboard = () => {
             <div className="sd-topbar-page-title">
               <div>
                 {activeTab === 'Dashboard'
-                  ? `${getGreeting()}, ${formatFirstName(realName)}!`
+                  ? `${getGreeting()}, ${profilePrefix ? `${profilePrefix} ` : ''}${formatFirstName(realName)}!`
                   : (pageTitles[activeTab] || activeTab)
                 }
               </div>

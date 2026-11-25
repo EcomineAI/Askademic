@@ -650,10 +650,14 @@ export const setOutOfOffice = async (facultyId, fromDate, toDate, facultyNameFal
     }
   }
 
-  // 4. Update faculty status
-  await updateProfile(facultyId, { status: 'Out of office' });
+  // 4. Update faculty status only if OOO range includes today
+  const today = todayLocal();
+  const isActiveToday = fromDate <= today && toDate >= today;
+  if (isActiveToday) {
+    await updateProfile(facultyId, { status: 'Out of office' });
+  }
 
-  return { block, cancelledCount: (reqs || []).length };
+  return { block, cancelledCount: (reqs || []).length, statusUpdated: isActiveToday };
 };
 
 /** Delete a blocked date range by id. */
@@ -664,6 +668,23 @@ export const deleteBlockedDate = async (id) => {
     .eq('id', id);
   if (error) { logError('Error deleting blocked date:', error); return false; }
   return true;
+};
+
+/** If user has no remaining Out of office block covering today, restore status from 'Out of office' to 'Available'. */
+export const restoreStatusIfNoActiveOoo = async (facultyId) => {
+  if (!facultyId) return false;
+  const today = todayLocal();
+  const blocks = await getBlockedDates(facultyId);
+  const stillOooToday = (blocks || []).some(
+    b => b.reason === 'Out of office' && b.from_date <= today && b.to_date >= today
+  );
+  if (stillOooToday) return false;
+  const { data: prof } = await supabase.from('profiles').select('status').eq('id', facultyId).maybeSingle();
+  if (prof?.status === 'Out of office') {
+    await updateProfile(facultyId, { status: 'Available' });
+    return true;
+  }
+  return false;
 };
 
 /** Check if a specific date (YYYY-MM-DD) is blocked for a faculty member. */
@@ -819,6 +840,7 @@ export const getAllRequestsAdmin = async () => {
     deanReviewedAt: r.dean_reviewed_at || null,
     requiresFollowup: r.requires_followup || false,
     followupDate: r.followup_date || null,
+    studentUserNumber: r.student_user_number ?? null,
   }));
 };
 
@@ -852,6 +874,11 @@ export const submitPCReport = async (requestId, pcRemarks, deanUserId, facultyNa
 };
 
 export const submitDeanIntervention = async (requestId, notes, facultyId, facultyName, deanNameFallback) => {
+  const { data: { user: authUser } = {} } = await supabase.auth.getUser();
+  if (authUser?.id && facultyId && authUser.id === facultyId) {
+    logError('Conflict of interest: Dean cannot add intervention notes on own consultation', new Error('COI_SELF_NOTE'));
+    return false;
+  }
   const deanName = (await getMyName()) || deanNameFallback;
   const deanLabel = !deanName || /^dean\b/i.test(deanName) ? 'The Dean' : `The Dean, ${deanName},`;
   const { data: saved, error } = await supabase.rpc('dean_submit_intervention', { p_request_id: requestId, p_notes: notes });

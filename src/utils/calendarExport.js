@@ -43,17 +43,15 @@ const formatCompactDateTime = (dateStr, t) =>
 
 export const canExportToCalendar = (app) =>
   (app?.status === 'Approved' && !!app?.date) ||
-  (app?.status === 'Follow-up' && !!app?.date) ||
-  (app?.status === 'Completed' && app?.completionStatus === 'rescheduled' && !!app?.followupDate);
+  (app?.status === 'Follow-up' && !!app?.date);
 
 export const buildAppointmentCalendarPayload = (app, role = 'student') => {
-  const isRescheduledFollowup = app?.status === 'Completed' && app?.completionStatus === 'rescheduled';
-  const isFollowup = app?.status === 'Follow-up' || isRescheduledFollowup;
-  const date = (isRescheduledFollowup ? app?.followupDate : app?.date) || '';
+  const isFollowup = app?.status === 'Follow-up';
+  const date = app?.date || '';
 
   const parsedRange = extractTimesFromRange(app?.time);
-  const start = (!isRescheduledFollowup ? parseTime24(app?.startTime) : null) || (!isRescheduledFollowup ? parsedRange.start : null);
-  let end = (!isRescheduledFollowup ? parseTime24(app?.endTime) : null) || (!isRescheduledFollowup ? parsedRange.end : null);
+  const start = parseTime24(app?.startTime) || parsedRange.start;
+  let end = parseTime24(app?.endTime) || parsedRange.end;
 
   let allDay = false;
   let startTime = start;

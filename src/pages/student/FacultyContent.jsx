@@ -1641,12 +1641,13 @@ const FacultyContent = ({ initialFacultyId = null, onTabChange }) => {
           const totalLeft = allSlots.reduce((sum, s) => (
             isSlotExpiredToday(s, dateStr) ? sum : sum + Math.max(0, s.max_slots - (s.filledByDate?.[dateStr] || 0))
           ), 0);
+          const allExpired = allSlots.length > 0 && allSlots.every(s => isSlotExpiredToday(s, dateStr));
           const block = findBlock(facultyBlockedDates, dateStr);
           const deanReason = deanBlockedMap[dateStr] || null;
           const isDeanBlocked = !!deanReason;
           const isBlocked = !!block || isDeanBlocked;
           const isOoo = !isDeanBlocked && block?.reason === 'Out of office';
-          return { d, dayName, dateNum, dateStr, allSlots, totalLeft, hasSlots: allSlots.length > 0, isToday: i === 0, isBlocked, isDeanBlocked, isOoo, blockReason: deanReason || block?.reason || null };
+          return { d, dayName, dateNum, dateStr, allSlots, totalLeft, allExpired, hasSlots: allSlots.length > 0, isToday: i === 0, isBlocked, isDeanBlocked, isOoo, blockReason: deanReason || block?.reason || null };
         });
 
         const selected = dateCells[selectedDateIdx];
@@ -1681,6 +1682,7 @@ const FacultyContent = ({ initialFacultyId = null, onTabChange }) => {
                     else if (cell.isOoo) sub = 'Out of office';
                     else if (cell.isBlocked) sub = 'Blocked';
                     else if (!cell.hasSlots) sub = 'No Hours';
+                    else if (cell.allExpired) sub = 'Ended';
                     else sub = cell.totalLeft === 0 ? 'Full' : `${cell.totalLeft} Left`;
                     return (
                       <button

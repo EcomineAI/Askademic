@@ -110,7 +110,7 @@ const DashboardContent = ({ onTabChange }) => {
 
   const weekDays = getWeekDays();
   const apptsByDay = (dateStr) =>
-    requests.filter(r => r.date === dateStr && ['Approved', 'Pending'].includes(r.status));
+    requests.filter(r => r.date === dateStr && r.status === 'Approved');
 
   return (
     <>

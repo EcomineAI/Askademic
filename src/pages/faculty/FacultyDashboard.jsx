@@ -1,9 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { supabase, ensureProfile } from '../../supabase/supabase';
-import { updateProfile, updateFacultyStatus, setOutOfOffice } from '../../supabase/api';
+import { updateProfile, updateFacultyStatus } from '../../supabase/api';
 import { toast } from '../../supabase/ux';
-import { Layout, Calendar, CalendarDays, Clock, Bell, User, ChevronDown, CheckCircle, AlertCircle, XCircle, Settings, Menu, X as CloseIcon, Info, LogOut, FileText, ShieldCheck } from 'lucide-react';
+import { Layout, LayoutGrid, Calendar, CalendarCheck, CalendarDays, Clock, Bell, User, ChevronDown, CheckCircle, AlertCircle, XCircle, Settings, Menu, X as CloseIcon, Info, LogOut, FileText, Star, MessageSquare, BarChart2 } from 'lucide-react';
 import { getInitials } from '../../utils/dateUtils';
 import FacultyDashboardContent from './FacultyDashboardContent';
 
@@ -299,15 +299,122 @@ const facultyDashStyles = `
   border-radius: 10px;
 }
 
-/* User chip at sidebar bottom */
+/* User chip at sidebar bottom (matches Student sidebar profile chip) */
 .fac-user-chip {
   display: flex; align-items: center; gap: 0.7rem;
-  padding: 0.75rem 1rem;
-  border-top: 1px solid var(--sidebar-border, rgba(255,255,255,0.1));
-  margin-top: 0.4rem; cursor: pointer;
-  transition: background 0.15s;
+  padding: 0.75rem calc((68px - 36px) / 2);
+  border-top: 1px solid var(--sidebar-border, rgba(255,255,255,0.12));
+  margin-top: 0.35rem; cursor: pointer;
+  transition: background 0.15s, padding 0.28s cubic-bezier(0.4,0,0.2,1);
 }
+.fac-sidebar:hover .fac-user-chip,
+.fac-sidebar.fac-sidebar-expanded .fac-user-chip { padding: 0.8rem 1rem; }
 .fac-user-chip:hover { background: var(--sidebar-hover, rgba(255,255,255,0.08)); }
+.fac-user-avatar {
+  width: 36px; height: 36px; border-radius: 50%; flex-shrink: 0;
+  border: 2px solid rgba(255,255,255,0.35);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 0.8rem; font-weight: 800; color: #fff;
+}
+.fac-user-chip-text {
+  min-width: 0; max-width: 0; opacity: 0; overflow: hidden; white-space: nowrap;
+  transition: max-width 0.28s cubic-bezier(0.4,0,0.2,1), opacity 0.2s ease;
+}
+.fac-sidebar:hover .fac-user-chip-text,
+.fac-sidebar.fac-sidebar-expanded .fac-user-chip-text { max-width: 175px; opacity: 1; }
+.fac-user-name {
+  margin: 0; font-weight: 700; font-size: 0.86rem; color: #fff;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.fac-user-role {
+  margin: 1px 0 0; font-size: 0.72rem; color: rgba(255,255,255,0.55);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+
+/* ── Hover-expandable dual-section dark-navy sidebar for Dean & Program Chair ── */
+.fac-sidebar.fac-sidebar-expanded {
+  width: 68px;
+  background: #0c1b3a;
+}
+.fac-sidebar.fac-sidebar-expanded:hover { width: 260px; }
+.fac-sidebar.fac-sidebar-expanded .fac-section-label {
+  font-size: 0.64rem;
+  letter-spacing: 0.09em;
+  color: rgba(255,255,255,0.45);
+  padding-top: 0.55rem;
+  padding-bottom: 0.2rem;
+}
+.fac-sidebar-section-sub {
+  max-height: 0;
+  opacity: 0;
+  overflow: hidden;
+  padding: 0 1.15rem;
+  font-size: 0.68rem;
+  color: rgba(255,255,255,0.42);
+  white-space: nowrap;
+  transition: max-height 0.22s ease, opacity 0.18s ease, padding 0.22s ease;
+}
+.fac-sidebar.fac-sidebar-expanded:hover .fac-sidebar-section-sub {
+  max-height: 28px;
+  opacity: 1;
+  padding: 0 1.15rem 0.35rem;
+}
+.fac-sidebar.fac-sidebar-expanded .fac-nav-item.active {
+  background: rgba(255,255,255,0.12);
+  box-shadow: none;
+}
+.fac-nav-badge {
+  margin-left: auto;
+  background: #ef4444;
+  color: #fff;
+  font-size: 0.68rem;
+  font-weight: 800;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  max-width: 0;
+  overflow: hidden;
+  transition: opacity 0.18s ease, max-width 0.22s ease;
+}
+.fac-sidebar:hover .fac-nav-badge {
+  opacity: 1;
+  max-width: 36px;
+}
+.fac-callout-card {
+  max-height: 0;
+  opacity: 0;
+  overflow: hidden;
+  margin: 0 0.75rem;
+  padding: 0 0.9rem;
+  border-radius: 12px;
+  background: rgba(255,255,255,0.06);
+  border: 0 solid rgba(255,255,255,0.1);
+  transition: max-height 0.25s ease, opacity 0.2s ease, margin 0.25s ease, padding 0.25s ease, border-width 0.25s ease;
+}
+.fac-sidebar.fac-sidebar-expanded:hover .fac-callout-card {
+  max-height: 110px;
+  opacity: 1;
+  margin: 0.85rem 0.75rem 0.4rem;
+  padding: 0.8rem 0.9rem;
+  border-width: 1px;
+}
+.fac-callout-title {
+  margin: 0 0 0.2rem;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #fff;
+}
+.fac-callout-body {
+  margin: 0;
+  font-size: 0.7rem;
+  line-height: 1.4;
+  color: rgba(255,255,255,0.58);
+}
 
 /* ── Main area ── */
 .fac-main-area {
@@ -320,6 +427,12 @@ const facultyDashStyles = `
   background: transparent;
   padding-left: 68px;
   min-height: 0;
+}
+.fac-main-area.fac-main-admin {
+  background: #f4f7fb;
+}
+.fac-main-area.fac-main-admin::before {
+  display: none;
 }
 .fac-main-area::before {
   content: '';
@@ -351,9 +464,28 @@ const facultyDashStyles = `
 .fac-sidebar:hover ~ .fac-main-area .fac-topbar {
   padding-left: calc(270px - 68px + 2rem);
 }
+.fac-sidebar.fac-sidebar-expanded:hover ~ .fac-main-area .fac-topbar {
+  padding-left: calc(260px - 68px + 2rem);
+}
+.fac-topbar.fac-topbar-compact {
+  padding: 0.72rem 2rem;
+  min-height: 54px;
+}
+.fac-breadcrumb {
+  font-size: 0.8rem;
+  color: #64748b;
+  font-weight: 500;
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+.fac-breadcrumb-current {
+  color: #0f172a;
+  font-weight: 600;
+}
 
 .fac-topbar-icon-btn {
-  width: 54px; height: 54px; border-radius: 50%;
+  width: 44px; height: 44px; border-radius: 50%;
   border: none; background: transparent;
   color: var(--text-muted);
   cursor: pointer;
@@ -363,22 +495,6 @@ const facultyDashStyles = `
 }
 .fac-topbar-icon-btn:hover { background: var(--accent-light); color: var(--accent, #2e4a87); }
 
-.fac-topbar-divider { width: 1px; height: 22px; background: var(--topbar-border, #e5e8f0); }
-
-.fac-profile-chip {
-  display: flex;
-  align-items: center;
-  gap: 0.7rem;
-  cursor: pointer;
-  padding: 0.3rem 0.6rem;
-  border-radius: 10px;
-  transition: background 0.15s;
-}
-.fac-profile-chip:hover { background: var(--accent-light); }
-
-.fac-profile-name { font-weight: 700; font-size: 1.05rem; color: var(--text-primary); margin: 0; white-space: nowrap; max-width: 200px; overflow: hidden; text-overflow: ellipsis; }
-.fac-profile-role { font-size: 0.82rem; color: var(--text-muted); margin: 0; }
-
 .faculty-main-content {
   flex: 1;
   min-height: 0;
@@ -386,6 +502,10 @@ const facultyDashStyles = `
   padding: 1.6rem 2rem;
   scrollbar-width: none;
   -ms-overflow-style: none;
+}
+.faculty-main-content.fac-content-admin {
+  zoom: 1 !important;
+  padding: 1.5rem 2rem 2rem;
 }
 
 .fac-mode-switch {
@@ -869,23 +989,18 @@ const computeResetDeadline = (label) => {
 };
 
 const FacultyDashboard = () => {
-  const [portalMode, setPortalMode] = useState(() => sessionStorage.getItem('askademic_portal_mode') || 'portal');
   const [activeTab, setActiveTab] = useState(() => {
     const role = sessionStorage.getItem('askademic_role') || '';
-    const savedMode = sessionStorage.getItem('askademic_portal_mode') || 'portal';
-    if ((role === 'dean' || role === 'program_chair') && savedMode === 'portal') return 'Overview';
+    if (role === 'dean' || role === 'program_chair') return 'Overview';
     return localStorage.getItem('gcas_faculty_tab') || 'Dashboard';
   });
+  const [unresolvedFlagsCount, setUnresolvedFlagsCount] = useState(0);
+  const [initialApptStatus, setInitialApptStatus] = useState(null);
+  const [calendarViewMode, setCalendarViewMode] = useState('personal');
 
   const handleActiveTabSet = (tab) => {
     setActiveTab(tab);
     localStorage.setItem('gcas_faculty_tab', tab);
-  };
-
-  const switchPortalMode = (mode) => {
-    setPortalMode(mode);
-    sessionStorage.setItem('askademic_portal_mode', mode);
-    handleActiveTabSet(mode === 'portal' ? 'Overview' : 'Dashboard');
   };
   const [textSize, setTextSize] = useState(() => localStorage.getItem('gcas_faculty_text_size') || 'medium');
   const [accessibilityPrefs, setAccessibilityPrefs] = useState({ reducedMotion: false, dyslexicFont: false });
@@ -898,7 +1013,7 @@ const FacultyDashboard = () => {
   const [profileStatus, setProfileStatus] = useState('Available');
   const [isStatusOpen, setIsStatusOpen] = useState(false);
   const [resetTimer, setResetTimer] = useState(null);
-  const [oooDate, setOooDate] = useState('');
+  const [openBlockModalSignal, setOpenBlockModalSignal] = useState(0);
   const saveStatus = (uid, s) => updateFacultyStatus(uid, s);
 
   const resetKey = user?.id ? `askademic_status_reset_${user.id}` : null;
@@ -1073,33 +1188,61 @@ const FacultyDashboard = () => {
   const renderContent = () => {
     const isDeanRole = user?.role === 'dean' || user?.id === 'admin-bypass';
     const isPCRole = user?.role === 'program_chair';
-    const inPortal = (isDeanRole || isPCRole) && portalMode === 'portal';
+    const isElevatedRole = isDeanRole || isPCRole;
+    const rawProg = profileData?.program || profileData?.department || null;
+    const pcProgram = rawProg ? ((rawProg.match(/\(([^)]+)\)/) || [])[1] || rawProg) : null;
 
     // While auth is still resolving, show nothing to avoid flashing wrong skeleton
     if (!user) return null;
 
-    // Elevated roles in Portal mode stay on AdminContent except for Institution Calendar and Settings
-    if (inPortal) {
-      if (activeTab === 'Calendar') return <FacultyCalendarPage onTabChange={handleTabChange} role={user?.role} mode="institution" />;
-      if (activeTab !== 'Settings') {
-        const rawProg = profileData?.program || profileData?.department || null;
-        const pcProgram = rawProg ? ((rawProg.match(/\(([^)]+)\)/) || [])[1] || rawProg) : null;
-        return <AdminContent viewerRole={user?.role || 'dean'} viewerProgram={pcProgram} focusRequestId={focusRequestId} onFocusHandled={() => setFocusRequestId(null)} />;
-      }
+    if (isElevatedRole && ['Overview', 'Appointments', 'Reports', 'Ratings', 'Feedback'].includes(activeTab)) {
+      return (
+        <AdminContent
+          viewerRole={user?.role || 'dean'}
+          viewerProgram={pcProgram}
+          activeSection={activeTab.toLowerCase()}
+          onSectionChange={(sec, opts) => {
+            const map = { overview: 'Overview', appointments: 'Appointments', reports: 'Reports', ratings: 'Ratings', feedback: 'Feedback' };
+            if (opts?.apptStatus) setInitialApptStatus(opts.apptStatus);
+            handleActiveTabSet(map[sec] || 'Overview');
+          }}
+          initialApptStatus={initialApptStatus}
+          onClearInitialApptStatus={() => setInitialApptStatus(null)}
+          onUnresolvedFlagsChange={setUnresolvedFlagsCount}
+          profileStatus={profileStatus}
+          resetTimer={resetTimer}
+          onChangeStatus={(next) => {
+            setProfileStatus(next);
+            saveStatus(user?.id, next);
+            if (next === 'Available') clearResetTimer();
+            toast.success(`Status set to ${next}`);
+          }}
+          onSelectResetTimer={handleSelectResetTimer}
+          onOpenBlockDates={() => {
+            setCalendarViewMode('personal');
+            handleActiveTabSet('Calendar');
+            setOpenBlockModalSignal(s => s + 1);
+          }}
+          focusRequestId={focusRequestId}
+          onFocusHandled={() => setFocusRequestId(null)}
+        />
+      );
     }
 
     switch (activeTab) {
-      case 'Overview': {
-        const rawProg = profileData?.program || profileData?.department || null;
-        const pcProgram = rawProg ? ((rawProg.match(/\(([^)]+)\)/) || [])[1] || rawProg) : null;
-        return <AdminContent viewerRole={user?.role || 'dean'} viewerProgram={pcProgram} />;
-      }
       case 'Dashboard':
         return <FacultyDashboardContent onTabChange={handleTabChange} />;
       case 'Calendar':
-        return <FacultyCalendarPage onTabChange={handleTabChange} role={user?.role} mode={inPortal ? 'institution' : 'personal'} />;
       case 'Schedule':
-        return <FacultyCalendarPage onTabChange={handleTabChange} role={user?.role} mode={inPortal ? 'institution' : 'personal'} />;
+        return (
+          <FacultyCalendarPage
+            onTabChange={handleTabChange}
+            role={user?.role}
+            mode={isElevatedRole ? calendarViewMode : 'personal'}
+            openBlockModalSignal={openBlockModalSignal}
+            onStatusUpdated={setProfileStatus}
+          />
+        );
       case 'Requests':
         return <FacultyRequestsContent
           initialFilter={requestFilter}
@@ -1124,31 +1267,50 @@ const FacultyDashboard = () => {
           />
         );
       default:
-        return isDeanRole || isPCRole
-          ? <AdminContent viewerRole={user?.role || 'dean'} viewerProgram={profileData?.program || null} />
+        return isElevatedRole
+          ? <AdminContent viewerRole={user?.role || 'dean'} viewerProgram={pcProgram} activeSection="overview" onSectionChange={(sec) => handleActiveTabSet(sec.charAt(0).toUpperCase() + sec.slice(1))} onUnresolvedFlagsChange={setUnresolvedFlagsCount} />
           : <FacultyDashboardContent onTabChange={handleTabChange} />;
     }
   };
 
   const isDeanRole = user?.role === 'dean' || user?.id === 'admin-bypass';
   const isPCRole = user?.role === 'program_chair';
-  const inPortalMode = (isDeanRole || isPCRole) && portalMode === 'portal';
+  const isElevatedRole = isDeanRole || isPCRole;
+  const isAdminSection = isElevatedRole && ['Overview', 'Appointments', 'Reports', 'Ratings', 'Feedback'].includes(activeTab);
 
-  const navItems = inPortalMode
-    ? [{ id: 'Overview', icon: ShieldCheck }, { id: 'Calendar', icon: Calendar }]
+  const mgmtNavItems = [
+    { id: 'Overview',     icon: LayoutGrid,    label: 'Overview' },
+    { id: 'Appointments', icon: CalendarCheck, label: 'Appointments' },
+    { id: 'Reports',      icon: BarChart2,     label: 'Reports' },
+    { id: 'Ratings',      icon: Star,          label: 'Ratings', badge: unresolvedFlagsCount },
+    ...(isPCRole ? [{ id: 'Feedback', icon: MessageSquare, label: 'Feedback' }] : []),
+  ];
+  const teachingNavItems = [
+    { id: 'Dashboard', icon: Layout,       label: 'Dashboard' },
+    { id: 'Calendar',  icon: CalendarDays, label: 'Calendar' },
+    { id: 'Requests',  icon: Clock,        label: 'Requests' },
+  ];
+  const navItems = isElevatedRole
+    ? [...mgmtNavItems, ...teachingNavItems]
     : [
-        { id: 'Dashboard', icon: Layout },
-        { id: 'Calendar', icon: CalendarDays },
-        { id: 'Requests', icon: Clock },
-        { id: 'About', icon: Info },
+        { id: 'Dashboard', icon: Layout,       label: 'Dashboard' },
+        { id: 'Calendar',  icon: CalendarDays, label: 'Calendar' },
+        { id: 'Requests',  icon: Clock,        label: 'Requests' },
+        { id: 'About',     icon: Info,         label: 'About' },
       ];
+
+  const fullFormattedName = `${profilePrefix ? `${profilePrefix} ` : ''}${profileName || 'Faculty'}${profileSuffix ? `, ${profileSuffix}` : ''}`;
+  const sidebarRoleSubtitle = isDeanRole ? 'Dean · Instructor' : isPCRole ? 'Program Chair · Instructor' : `${profileDept} Faculty`;
+  const breadcrumbRoot = isAdminSection
+    ? (isDeanRole ? 'College management' : 'Program management')
+    : 'My teaching';
 
   return (
     <div className={`faculty-dashboard-wrapper text-${textSize} ${accessibilityPrefs.reducedMotion ? 'reduced-motion' : ''} ${accessibilityPrefs.dyslexicFont ? 'dyslexic-font' : ''}`}>
       <style>{facultyDashStyles}</style>
 
       {/* ── Sidebar ── */}
-      <aside className="fac-sidebar">
+      <aside className={`fac-sidebar${isElevatedRole ? ' fac-sidebar-expanded' : ''}`}>
         <div className="fac-sidebar-brand">
           <img src={logo} alt="Askademic" />
           <div className="fac-sidebar-brand-text">
@@ -1157,81 +1319,137 @@ const FacultyDashboard = () => {
           </div>
         </div>
 
-        {(isDeanRole || isPCRole) && (
-          <div className="fac-mode-switch" role="tablist" aria-label="Workspace mode">
-            <button
-              type="button"
-              className={`fac-mode-btn ${portalMode === 'portal' ? 'active' : ''}`}
-              onClick={() => switchPortalMode('portal')}
-            >
-              Portal
-            </button>
-            <button
-              type="button"
-              className={`fac-mode-btn ${portalMode === 'teaching' ? 'active' : ''}`}
-              onClick={() => switchPortalMode('teaching')}
-            >
-              Teaching
-            </button>
-          </div>
+        {isElevatedRole ? (
+          <>
+            <div className="fac-section-label">
+              {isDeanRole ? 'College management' : 'Program management'}
+            </div>
+            {mgmtNavItems.map(({ id, icon: Icon, label, badge }) => (
+              <button
+                key={id}
+                data-label={label}
+                className={`fac-nav-item ${activeTab === id ? 'active' : ''}`}
+                onClick={() => handleActiveTabSet(id)}
+              >
+                <span className="fac-nav-icon"><Icon size={17} /></span>
+                <span className="fac-nav-label">{label}</span>
+                {badge > 0 && <span className="fac-nav-badge">{badge}</span>}
+              </button>
+            ))}
+
+            <div className="fac-section-label" style={{ marginTop: '0.55rem' }}>
+              My teaching
+            </div>
+            <div className="fac-sidebar-section-sub">Your instructor workspace</div>
+            {teachingNavItems.map(({ id, icon: Icon, label }) => (
+              <button
+                key={id}
+                data-label={label}
+                className={`fac-nav-item ${activeTab === id ? 'active' : ''}`}
+                onClick={() => handleActiveTabSet(id)}
+              >
+                <span className="fac-nav-icon"><Icon size={17} /></span>
+                <span className="fac-nav-label">{label}</span>
+              </button>
+            ))}
+
+            <div className="fac-callout-card">
+              <p className="fac-callout-title">One account. Two roles.</p>
+              <p className="fac-callout-body">
+                {isDeanRole
+                  ? 'Manage your college or your own consultations from here.'
+                  : 'Manage your program or your own consultations from here.'}
+              </p>
+            </div>
+          </>
+        ) : (
+          <>
+            <div className="fac-section-label">Faculty Workplace</div>
+            {navItems.map(({ id, icon: Icon }) => (
+              <button
+                key={id}
+                data-label={id}
+                className={`fac-nav-item ${activeTab === id ? 'active' : ''}`}
+                onClick={() => handleActiveTabSet(id)}
+              >
+                <span className="fac-nav-icon"><Icon size={18} /></span>
+                <span className="fac-nav-label">{id}</span>
+              </button>
+            ))}
+          </>
         )}
 
-        <div className="fac-section-label">
-          {inPortalMode ? (isDeanRole ? 'Dean Portal' : 'Program Chair') : 'Faculty Workplace'}
-        </div>
-
-        {navItems.map(({ id, icon: Icon }) => (
-          <button
-            key={id}
-            data-label={id}
-            className={`fac-nav-item ${activeTab === id ? 'active' : ''}`}
-            onClick={() => handleActiveTabSet(id)}
-          >
-            <span className="fac-nav-icon"><Icon size={18} /></span>
-            <span className="fac-nav-label">{id}</span>
-          </button>
-        ))}
-
         <div className="fac-sidebar-bottom">
+          {isElevatedRole && (
+            <button data-label="About" className={`fac-nav-item ${activeTab === 'About' ? 'active' : ''}`} onClick={() => handleActiveTabSet('About')}>
+              <span className="fac-nav-icon"><Info size={17} /></span>
+              <span className="fac-nav-label">About</span>
+            </button>
+          )}
           <button data-label="Terms & Policy" className="fac-nav-item" onClick={() => { setTermsReadOnly(true); setShowTerms(true); }}>
-            <span className="fac-nav-icon"><FileText size={18} /></span>
+            <span className="fac-nav-icon"><FileText size={17} /></span>
             <span className="fac-nav-label">Terms &amp; Policy</span>
           </button>
           <button data-label="Settings" className={`fac-nav-item ${activeTab === 'Settings' ? 'active' : ''}`} onClick={() => handleActiveTabSet('Settings')}>
-            <span className="fac-nav-icon"><Settings size={18} /></span>
+            <span className="fac-nav-icon"><Settings size={17} /></span>
             <span className="fac-nav-label">Settings</span>
           </button>
           <button data-label="Log Out" className="fac-nav-item" onClick={handleLogout} style={{ color: '#f87171' }}>
-            <span className="fac-nav-icon"><LogOut size={18} /></span>
+            <span className="fac-nav-icon"><LogOut size={17} /></span>
             <span className="fac-nav-label">Log Out</span>
           </button>
+
+          <div className="fac-user-chip" onClick={openProfileModal} title="Edit Profile" role="button" tabIndex={0} onKeyDown={e => e.key === 'Enter' && openProfileModal()}>
+            <div className="fac-user-avatar" style={{ background: facAvatarColor }}>
+              {getInitials(profileName)}
+            </div>
+            <div className="fac-user-chip-text">
+              <p className="fac-user-name">{fullFormattedName}</p>
+              <p className="fac-user-role">{sidebarRoleSubtitle}</p>
+            </div>
+          </div>
         </div>
 
       </aside>
 
       {/* ── Main area ── */}
-      <div className="fac-main-area">
+      <div className={`fac-main-area${isAdminSection ? ' fac-main-admin' : ''}`}>
 
         {/* Desktop topbar */}
-        <div className="fac-topbar">
+        <div className={`fac-topbar${isAdminSection ? ' fac-topbar-compact' : ''}`}>
           <div>
-            <span style={{ fontWeight: 800, fontSize: '1.5rem', color: 'var(--text-primary)', letterSpacing: '-0.3px', lineHeight: 1.2 }}>
-              {activeTab === 'Dashboard'
-                ? `${(() => { const h = new Date().getHours(); return h < 12 ? 'Good Morning' : h < 17 ? 'Good Afternoon' : 'Good Evening'; })()}, ${profileName.split(' ')[0] || 'Faculty'}!`
-                : activeTab === 'Terms' ? 'Terms & Policy' : activeTab}
-            </span>
-            <div style={{ fontSize: '0.8rem', fontWeight: 500, color: 'var(--text-muted)', marginTop: '2px' }}>
-              {new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}
-            </div>
+            {isAdminSection ? (
+              <div className="fac-breadcrumb">
+                <span>{breadcrumbRoot}</span>
+                <span>/</span>
+                <span className="fac-breadcrumb-current">{activeTab}</span>
+              </div>
+            ) : (
+              <>
+                <span style={{ fontWeight: 800, fontSize: '1.5rem', color: 'var(--text-primary)', letterSpacing: '-0.3px', lineHeight: 1.2 }}>
+                  {activeTab === 'Dashboard'
+                    ? `${(() => { const h = new Date().getHours(); return h < 12 ? 'Good Morning' : h < 17 ? 'Good Afternoon' : 'Good Evening'; })()}, ${profilePrefix ? `${profilePrefix} ` : ''}${(() => {
+                        const n = (profileName || '').trim();
+                        if (!n) return 'Faculty';
+                        if (n.includes(',')) return (n.split(',')[1] || '').trim().split(' ')[0] || 'Faculty';
+                        return n.split(' ')[0];
+                      })()}!`
+                    : activeTab === 'Terms' ? 'Terms & Policy' : activeTab}
+                </span>
+                <div style={{ fontSize: '0.8rem', fontWeight: 500, color: 'var(--text-muted)', marginTop: '2px' }}>
+                  {new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}
+                </div>
+              </>
+            )}
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
             <button className="fac-topbar-icon-btn" aria-label="Notifications" onClick={() => setIsNotifOpen(!isNotifOpen)} title="Notifications" style={{ position: 'relative' }}>
-              <Bell size={24} />
+              <Bell size={22} />
               {unreadCount > 0 && (
                 <span className="fac-notif-badge" style={{ top: 2, right: 2 }}>{unreadCount}</span>
               )}
             </button>
-            {!inPortalMode && <div style={{ position: 'relative' }}>
+            {!isAdminSection && <div style={{ position: 'relative' }}>
               <button
                 onClick={() => setIsStatusOpen(v => !v)}
                 style={{ display: 'flex', alignItems: 'center', gap: '0.55rem', padding: '0.55rem 1.1rem', borderRadius: 20, border: '1.5px solid var(--topbar-border, #e5e8f0)', background: 'var(--card-bg, #fff)', fontSize: '1rem', fontWeight: 700, color: 'var(--text-primary)', cursor: 'pointer', fontFamily: 'inherit', transition: 'background 0.15s' }}
@@ -1290,32 +1508,23 @@ const FacultyDashboard = () => {
                       ))}
                     </div>
 
-                    {/* Out of office */}
-                    <p style={{ margin: '0 0 0.2rem', fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: 500 }}>Away for several days</p>
-                    <p style={{ margin: '0 0 0.4rem', fontSize: '0.78rem', color: 'var(--text-primary)', fontWeight: 500 }}>Out of office through</p>
-                    <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', marginBottom: '0.9rem' }}>
-                      <input type="date" value={oooDate} onChange={e => setOooDate(e.target.value)}
-                        style={{ flex: 1, padding: '0.55rem 0.7rem', borderRadius: 9, border: '1.5px solid var(--border-color,#e5e8f0)', fontFamily: 'inherit', fontSize: '0.82rem', color: 'var(--text-primary)', background: 'var(--bg-primary,#f0f2f8)', outline: 'none' }}
-                      />
-                      <button onClick={async () => {
-                          if (!oooDate || !user?.id) return;
-                          const today2 = new Date();
-                          const fromDate = `${today2.getFullYear()}-${String(today2.getMonth()+1).padStart(2,'0')}-${String(today2.getDate()).padStart(2,'0')}`;
-                          const name = [profilePrefix, profileName, profileSuffix].filter(Boolean).join(' ') || 'Faculty';
-                          const result = await setOutOfOffice(user.id, fromDate, oooDate, name);
-                          setProfileStatus('Out of office');
-                          if (result?.cancelledCount > 0) {
-                            toast.success(`Out of office set. ${result.cancelledCount} appointment${result.cancelledCount !== 1 ? 's' : ''} cancelled and students notified.`);
-                          } else {
-                            toast.success('Out of office set. No appointments were affected.');
-                          }
-                          setOooDate('');
-                        }}
-                        style={{ padding: '0.55rem 0.9rem', borderRadius: 9, border: '1.5px solid var(--border-color,#e5e8f0)', background: 'transparent', fontFamily: 'inherit', fontSize: '0.82rem', fontWeight: 700, cursor: 'pointer', color: 'var(--text-primary)', transition: 'background 0.15s' }}
-                        onMouseEnter={e => e.currentTarget.style.background = 'var(--bg-primary,#f0f2f8)'}
-                        onMouseLeave={e => e.currentTarget.style.background = 'transparent'}
-                      >Set</button>
-                    </div>
+                    {/* Out of office / Block dates shortcut */}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsStatusOpen(false);
+                        handleActiveTabSet('Calendar');
+                        setOpenBlockModalSignal(s => s + 1);
+                      }}
+                      style={{
+                        width: '100%', padding: '0.55rem 0.75rem', borderRadius: 9,
+                        border: '1.5px solid var(--border-color,#e5e8f0)', background: 'var(--bg-primary,#f0f2f8)',
+                        fontFamily: 'inherit', fontSize: '0.8rem', fontWeight: 700,
+                        color: 'var(--text-primary)', cursor: 'pointer', marginBottom: '0.65rem', textAlign: 'left',
+                      }}
+                    >
+                      Out of office / Block dates →
+                    </button>
 
                     <p style={{ margin: 0, fontSize: '0.72rem', color: 'var(--text-muted)', lineHeight: 1.45 }}>
                       Status only affects today. Future dates follow your weekly hours and blocked dates.
@@ -1324,19 +1533,6 @@ const FacultyDashboard = () => {
                 </>
               )}
             </div>}
-
-            <div className="fac-topbar-divider" />
-            <div className="fac-profile-chip" onClick={openProfileModal} title="Edit Profile">
-              <div style={{ lineHeight: 1.2 }}>
-                <p className="fac-profile-name">{profilePrefix ? `${profilePrefix} ` : ''}{profileName || 'Faculty'}{profileSuffix ? `, ${profileSuffix}` : ''}</p>
-                <p className="fac-profile-role">
-                  {isDeanRole ? 'Dean' : isPCRole ? 'Program Chair' : profileDept}
-                </p>
-              </div>
-              <div className={`prof-avatar ${profileStatus?.toLowerCase().replace(/\s+/g,'-')}`} style={{ '--prof-avatar-color': facAvatarColor }}>
-                <span style={{ fontSize: '0.75rem', fontWeight: 800, color: '#fff' }}>{getInitials(profileName)}</span>
-              </div>
-            </div>
           </div>
         </div>
 
@@ -1355,15 +1551,15 @@ const FacultyDashboard = () => {
         </div>
 
         {/* Scrollable content */}
-        <main className={`faculty-main-content${activeTab === 'Calendar' ? ' fac-calendar-tab' : ''}`}>
+        <main className={`faculty-main-content${activeTab === 'Calendar' ? ' fac-calendar-tab' : ''}${isAdminSection ? ' fac-content-admin' : ''}`}>
           <ErrorBoundary key={activeTab}>
             {renderContent()}
           </ErrorBoundary>
         </main>
 
         <div className="bottom-nav">
-          {(inPortalMode
-            ? navItems
+          {(isElevatedRole
+            ? [{ id: 'Overview', icon: LayoutGrid }, { id: 'Appointments', icon: CalendarCheck }, { id: 'Dashboard', icon: Layout }, { id: 'Calendar', icon: CalendarDays }]
             : [{ id: 'Dashboard', icon: Layout }, { id: 'Calendar', icon: CalendarDays }, { id: 'Requests', icon: Clock }]
           ).map((item) => (
             <button key={item.id} className={`bottom-nav-item ${activeTab === item.id ? 'active' : ''}`} onClick={() => handleActiveTabSet(item.id)}>
@@ -1384,14 +1580,10 @@ const FacultyDashboard = () => {
             if (notif.request_id) {
               setFocusRequestId(notif.request_id);
               const isTeachingNotif = ['new_request', 'cancelled', 'rescheduled'].includes(notif.type);
-              if ((isDeanRole || isPCRole) && isTeachingNotif) {
-                setPortalMode('teaching');
-                sessionStorage.setItem('askademic_portal_mode', 'teaching');
+              if (isElevatedRole && isTeachingNotif) {
                 handleActiveTabSet('Requests');
-              } else if (isDeanRole || isPCRole) {
-                setPortalMode('portal');
-                sessionStorage.setItem('askademic_portal_mode', 'portal');
-                handleActiveTabSet('Overview');
+              } else if (isElevatedRole) {
+                handleActiveTabSet('Ratings');
               } else {
                 handleActiveTabSet('Requests');
               }
@@ -1452,30 +1644,15 @@ const FacultyDashboard = () => {
                 {getInitials(profileName)}
               </div>
               <div>
-                <p style={{ margin: 0, fontWeight: 700, fontSize: '1rem', color: '#fff' }}>{profileName}</p>
-                <p style={{ margin: 0, fontSize: '0.78rem', color: 'rgba(255,255,255,0.5)' }}>{profileDept}</p>
+                <p style={{ margin: 0, fontWeight: 700, fontSize: '1rem', color: '#fff' }}>
+                  {fullFormattedName}
+                </p>
+                <p style={{ margin: 0, fontSize: '0.78rem', color: 'rgba(255,255,255,0.5)' }}>
+                  {sidebarRoleSubtitle}
+                </p>
               </div>
             </div>
-            {(isDeanRole || isPCRole) && (
-              <div style={{ display: 'flex', gap: 6, marginBottom: '0.9rem', padding: 4, borderRadius: 10, background: 'rgba(255,255,255,0.08)', border: '1px solid rgba(255,255,255,0.12)' }}>
-                <button
-                  type="button"
-                  className={`fac-mode-btn ${portalMode === 'portal' ? 'active' : ''}`}
-                  onClick={() => { switchPortalMode('portal'); closeDrawer(); }}
-                >
-                  Portal
-                </button>
-                <button
-                  type="button"
-                  className={`fac-mode-btn ${portalMode === 'teaching' ? 'active' : ''}`}
-                  onClick={() => { switchPortalMode('teaching'); closeDrawer(); }}
-                >
-                  Teaching
-                </button>
-              </div>
-            )}
             {/* Availability status picker */}
-            {!inPortalMode && (
             <div style={{ background: 'rgba(255,255,255,0.07)', borderRadius: 12, padding: '0.75rem 1rem', marginBottom: '1.25rem' }}>
               <p style={{ margin: '0 0 0.5rem', fontSize: '0.68rem', fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase', color: 'rgba(255,255,255,0.4)' }}>Availability</p>
               <div style={{ display: 'flex', flexDirection: 'column', gap: '0.15rem' }}>
@@ -1518,35 +1695,21 @@ const FacultyDashboard = () => {
                       ))}
                     </div>
                   </div>
-                  {/* Out of office */}
-                  <div>
-                    <p style={{ margin: '0 0 0.4rem', fontSize: '0.7rem', color: 'rgba(255,255,255,0.45)', fontWeight: 600 }}>Out of office through</p>
-                    <div style={{ display: 'flex', gap: '0.4rem', alignItems: 'center' }}>
-                      <input type="date" value={oooDate} onChange={e => setOooDate(e.target.value)}
-                        style={{ flex: 1, padding: '0.45rem 0.6rem', borderRadius: 8, border: '1.5px solid rgba(255,255,255,0.15)', fontFamily: 'Outfit, sans-serif', fontSize: '0.78rem', color: '#fff', background: 'rgba(255,255,255,0.08)', outline: 'none', colorScheme: 'dark' }}
-                      />
-                      <button onClick={async () => {
-                          if (!oooDate || !user?.id) return;
-                          const today2 = new Date();
-                          const fromDate = `${today2.getFullYear()}-${String(today2.getMonth()+1).padStart(2,'0')}-${String(today2.getDate()).padStart(2,'0')}`;
-                          const name = [profilePrefix, profileName, profileSuffix].filter(Boolean).join(' ') || 'Faculty';
-                          const result = await setOutOfOffice(user.id, fromDate, oooDate, name);
-                          setProfileStatus('Out of office');
-                          if (result?.cancelledCount > 0) {
-                            toast.success(`Out of office set. ${result.cancelledCount} appointment${result.cancelledCount !== 1 ? 's' : ''} cancelled and students notified.`);
-                          } else {
-                            toast.success('Out of office set. No appointments were affected.');
-                          }
-                          setOooDate('');
-                        }}
-                        style={{ padding: '0.45rem 0.8rem', borderRadius: 8, border: '1.5px solid rgba(255,255,255,0.2)', background: 'rgba(255,255,255,0.12)', fontFamily: 'Outfit, sans-serif', fontSize: '0.78rem', fontWeight: 700, cursor: 'pointer', color: '#fff' }}
-                      >Set</button>
-                    </div>
-                  </div>
+                  {/* Out of office / Block dates shortcut */}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      handleActiveTabSet('Calendar');
+                      setOpenBlockModalSignal(s => s + 1);
+                      closeDrawer();
+                    }}
+                    style={{ width: '100%', padding: '0.5rem 0.65rem', borderRadius: 8, border: '1.5px solid rgba(255,255,255,0.2)', background: 'rgba(255,255,255,0.1)', fontFamily: 'Outfit, sans-serif', fontSize: '0.78rem', fontWeight: 700, cursor: 'pointer', color: '#fff', textAlign: 'left' }}
+                  >
+                    Out of office / Block dates →
+                  </button>
                 </div>
               )}
             </div>
-            )}
             <div className="drawer-links">
               {navItems.map(({ id, icon: Icon }) => (
                 <button key={id} className={`drawer-link ${activeTab === id ? 'active' : ''}`} onClick={() => { handleActiveTabSet(id); closeDrawer(); }}>

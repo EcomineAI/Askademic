@@ -340,12 +340,11 @@ const FacultyRequestsContent = ({ initialFilter = 'All', focusRequestId = null, 
   const [cancelModal,  setCancelModal]  = useState({ open: false, req: null, reason: '', note: '' });
   const [closeSessionModal, setCloseSessionModal] = useState({ open: false, req: null, outcome: 'completed', followupDate: '', note: '' });
   const [deleteModal, setDeleteModal]   = useState({ open: false, reqId: null });
-  const [historyRange, setHistoryRange] = useState('30d');
   const [page, setPage] = useState(1);
   const PAGE_SIZE = 15;
 
   useEffect(() => { setFilter(initialFilter); }, [initialFilter]);
-  useEffect(() => { setPage(1); }, [filter, searchTerm, historyRange]);
+  useEffect(() => { setPage(1); }, [filter, searchTerm]);
 
   // Deep-link from a notification click → open the details modal
   useEffect(() => {
@@ -391,22 +390,13 @@ const FacultyRequestsContent = ({ initialFilter = 'All', focusRequestId = null, 
     return requests.filter(r => r.status === f).length;
   };
 
-  const cutoff30d = (() => {
-    const d = new Date();
-    d.setDate(d.getDate() - 30);
-    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-  })();
-
   const filtered = requests.filter(r => {
     const matchFilter = filter === 'All' ? true
       : filter === 'History' ? ['Completed','Cancelled','Declined','Expired'].includes(r.status)
       : r.status === filter;
-    const matchRange = (filter === 'History' && historyRange === '30d')
-      ? ((r.date || r.created_at?.slice(0, 10) || '') >= cutoff30d)
-      : true;
     const q = searchTerm.toLowerCase();
     const matchSearch = !q || (r.name || '').toLowerCase().includes(q) || (r.subject || '').toLowerCase().includes(q) || (r.details || '').toLowerCase().includes(q);
-    return matchFilter && matchRange && matchSearch;
+    return matchFilter && matchSearch;
   });
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const paginated = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
@@ -523,21 +513,6 @@ const FacultyRequestsContent = ({ initialFilter = 'All', focusRequestId = null, 
             </button>
           ))}
         </div>
-        {filter === 'History' && (
-          <div style={{ display: 'flex', gap: '0.35rem', alignItems: 'center' }}>
-            {[['30d', 'Last 30 days'], ['all', 'All time']].map(([val, lbl]) => (
-              <button
-                key={val}
-                type="button"
-                className={`frc-chip${historyRange === val ? ' active' : ''}`}
-                onClick={() => setHistoryRange(val)}
-                style={{ fontSize: '0.74rem', padding: '0.28rem 0.7rem' }}
-              >
-                {lbl}
-              </button>
-            ))}
-          </div>
-        )}
         <div className="frc-search">
           <Search size={15} className="frc-search-icon" />
           <input

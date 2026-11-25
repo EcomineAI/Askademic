@@ -139,7 +139,7 @@ export const subscribeToFacultyStatus = (callback, userId = 'anon') => {
         table: 'profiles',
       },
       (payload) => {
-        if (payload.new?.role === 'faculty') callback(payload);
+        if (['faculty', 'program_chair', 'dean'].includes(payload.new?.role)) callback(payload);
       }
     )
     .subscribe();
@@ -162,7 +162,29 @@ export const subscribeToFacultyProfiles = (callback, userId = 'anon') => {
       'postgres_changes',
       { event: 'UPDATE', schema: 'public', table: 'profiles' },
       (payload) => {
-        if (payload.new?.role === 'faculty') callback(payload.new);
+        if (['faculty', 'program_chair', 'dean'].includes(payload.new?.role)) callback(payload.new);
+      }
+    )
+    .subscribe();
+
+  return () => {
+    if (channel) supabase.removeChannel(channel);
+  };
+};
+
+/**
+ * Subscribe to any profile change across the institution (Dean / Program Chair views).
+ * @param {Function} callback - Called when any profile is inserted, updated, or deleted
+ * @returns {Function} unsubscribe function
+ */
+export const subscribeToAllProfiles = (callback, userId = 'anon') => {
+  const channel = supabase
+    .channel(`all-profiles-${userId}`)
+    .on(
+      'postgres_changes',
+      { event: '*', schema: 'public', table: 'profiles' },
+      () => {
+        callback();
       }
     )
     .subscribe();
