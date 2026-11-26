@@ -707,8 +707,21 @@ const facultyDashStyles = `
 }
 
 .faculty-main-content.fac-calendar-tab {
-  padding: 1.2rem 1.2rem;
+  zoom: 1 !important;
+  padding: 1.6rem 2rem;
   overflow-y: auto;
+}
+@media (max-width: 1024px) {
+  .faculty-main-content.fac-calendar-tab { padding: 1.2rem 1.5rem; }
+}
+@media (max-width: 768px) {
+  .faculty-main-content.fac-calendar-tab { padding: 1rem; }
+}
+@media (max-width: 430px) {
+  .faculty-main-content.fac-calendar-tab { padding: 0.8rem 0.75rem; }
+}
+@media (min-width: 1440px) {
+  .faculty-main-content.fac-calendar-tab { padding: 2rem 2.5rem; }
 }
 
 .edit-profile-btn {

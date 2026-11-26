@@ -10,7 +10,7 @@ import { getInitials, formatDate, withFollowupEvents, enumerateDateRange } from 
 
 /* ── Faculty-specific styles (shared grid styles come from calendarSharedStyles) ── */
 const facultyCalStyles = `
-.fcp-wrapper { height: 100%; animation: scFadeIn 0.35s ease; }
+.fcp-wrapper { min-height: 100%; animation: scFadeIn 0.35s ease; }
 
 .fcp-layout {
   display: flex;
@@ -20,18 +20,27 @@ const facultyCalStyles = `
   max-width: 1200px;
   margin: 0 auto;
 }
-.fcp-layout .sc-right { height: 100%; overflow-y: auto; }
+.fcp-layout .sc-right { height: auto; max-height: calc(100vh - 135px); position: sticky; top: 0; overflow-y: auto; overscroll-behavior: contain; }
 .fcp-layout .sc-day-dean-blocked { cursor: pointer !important; }
 
-/* Stack right panel below calendar when viewport is too narrow */
-@media (max-width: 1200px) {
+/* Stack right panel below calendar when viewport is too narrow (matches .sc-layout) */
+@media (max-width: 1100px) {
   .fcp-layout {
     flex-direction: column;
     width: 100%;
     gap: 1rem;
   }
   .fcp-layout .sc-left  { flex: none !important; width: 100% !important; }
-  .fcp-layout .sc-right { flex: none !important; width: 100% !important; height: auto !important; overflow-y: visible !important; }
+  .fcp-layout .sc-right { flex: none !important; width: 100% !important; height: auto !important; max-height: none !important; position: static !important; overflow-y: visible !important; padding-right: 0 !important; }
+}
+@media (min-width: 1440px) {
+  .fcp-layout { gap: 2rem; }
+}
+@media (min-width: 601px) and (max-width: 1280px) {
+  .fcp-layout { gap: 0.75rem; }
+}
+@media (max-width: 600px) {
+  .fcp-layout { gap: 0.9rem; }
 }
 
 /* Action buttons passed into calendar header */
@@ -226,12 +235,6 @@ const facultyCalStyles = `
   border-radius: 14px; padding: 2rem 1.2rem; text-align: center;
   color: var(--text-muted); font-size: 0.82rem;
   display: flex; flex-direction: column; align-items: center; gap: 0.5rem;
-}
-
-/* Mobile */
-@media (max-width: 900px) {
-  .fcp-layout { flex-direction: column; height: auto; }
-  .fcp-layout .sc-right { height: auto; overflow-y: visible; }
 }
 
 /* ── Modal overlay ── */

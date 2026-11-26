@@ -384,8 +384,6 @@ const adminStyles = `
   display: flex; flex-direction: row; align-items: center; justify-content: space-between; gap: 12px; min-height: 76px;
   text-align: left; font-family: inherit;
 }
-.adm-kpi-card.is-clickable { cursor: pointer; transition: transform 0.15s ease, box-shadow 0.15s ease; }
-.adm-kpi-card.is-clickable:hover { transform: translateY(-2px); box-shadow: 0 8px 20px rgba(11, 30, 84, 0.24); }
 .adm-kpi-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
 .adm-kpi-name { font-size: 0.88rem; font-weight: 700; color: #fff; }
 .adm-kpi-icon {
@@ -1534,26 +1532,18 @@ const AdminContent = ({
               <div className="adm-kpi-val">{loading ? '–' : counts.Pending}</div>
             </div>
 
-            <button
-              type="button"
-              className="adm-kpi-card is-clickable"
-              onClick={() => setTab('appointments', { apptStatus: 'Approved' })}
-            >
+            <div className="adm-kpi-card">
               <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}>
                 <span className="adm-kpi-icon" aria-hidden="true"><CheckCircle size={16} /></span>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '2px', minWidth: 0 }}>
                   <span className="adm-kpi-name">Approved</span>
-                  <span className="adm-kpi-sub">Confirmed · View →</span>
+                  <span className="adm-kpi-sub">Confirmed</span>
                 </div>
               </div>
               <div className="adm-kpi-val">{loading ? '–' : counts.Approved}</div>
-            </button>
+            </div>
 
-            <button
-              type="button"
-              className="adm-kpi-card is-clickable"
-              onClick={() => setTab('appointments', { apptStatus: 'History' })}
-            >
+            <div className="adm-kpi-card">
               <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}>
                 <span className="adm-kpi-icon" aria-hidden="true"><History size={16} /></span>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '2px', minWidth: 0 }}>
@@ -1564,7 +1554,7 @@ const AdminContent = ({
                 </div>
               </div>
               <div className="adm-kpi-val">{loading ? '–' : historyTotal}</div>
-            </button>
+            </div>
           </div>
 
           {/* Needs Attention (Full-Width) */}

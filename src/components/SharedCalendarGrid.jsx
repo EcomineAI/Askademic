@@ -434,12 +434,22 @@ export const calendarSharedStyles = `
 .sc-right {
   flex: 0 0 clamp(200px, 22vw, 280px);
   min-width: 0;
+  max-height: calc(100vh - 135px);
+  position: sticky;
+  top: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-right: 4px;
   display: flex;
   flex-direction: column;
   gap: 0.6rem;
-  scrollbar-width: none;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(26,45,90,0.22) transparent;
 }
-.sc-right::-webkit-scrollbar { display: none; }
+.sc-right::-webkit-scrollbar { width: 5px; }
+.sc-right::-webkit-scrollbar-track { background: transparent; }
+.sc-right::-webkit-scrollbar-thumb { background: rgba(26,45,90,0.22); border-radius: 999px; }
+.sc-right::-webkit-scrollbar-thumb:hover { background: rgba(26,45,90,0.38); }
 
 .sc-cta-btn {
   width: 100%;
@@ -453,6 +463,9 @@ export const calendarSharedStyles = `
   cursor: pointer;
   transition: opacity 0.15s, transform 0.15s;
   flex-shrink: 0;
+  position: sticky;
+  top: 0;
+  z-index: 2;
   font-family: inherit;
 }
 .sc-cta-btn:hover { opacity: 0.9; transform: translateY(-1px); }
@@ -562,7 +575,8 @@ export const calendarSharedStyles = `
   animation: scFadeIn 0.25s ease;
   display: flex;
   flex-direction: column;
-  overflow: hidden;
+  overflow: visible;
+  flex-shrink: 0;
 }
 .sc-detail-sub {
   font-size: 0.63rem;
@@ -830,7 +844,7 @@ export const calendarSharedStyles = `
 @media (max-width: 1100px) {
   .sc-layout { flex-direction: column; height: auto; width: 100%; }
   .sc-left  { flex: none !important; width: 100% !important; height: auto; }
-  .sc-right { flex: none !important; width: 100% !important; height: auto; overflow-y: visible; }
+  .sc-right { flex: none !important; width: 100% !important; height: auto; max-height: none; position: static; overflow-y: visible; padding-right: 0; }
 }
 
 /* iPad portrait */
