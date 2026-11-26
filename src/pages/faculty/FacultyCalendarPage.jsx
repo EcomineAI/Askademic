@@ -1143,7 +1143,7 @@ const FacultyCalendarPage = ({ onTabChange, role, mode = 'institution', openBloc
               return (
                 <div key={r.id || ri} className="fcp-inst-row">
                   <div className="fcp-inst-row-top">
-                    <span className="fcp-inst-time">{r.startTime ? `${fmt12(r.startTime)} – ${fmt12(r.endTime)}` : '—'}</span>
+                    <span className="fcp-inst-time">{r.startTime ? `${fmt12(r.startTime)} – ${fmt12(r.endTime)}` : (r.isFollowup ? 'Follow-up' : '—')}</span>
                     <span className="fcp-inst-status" style={{ background: st.bg, color: st.color, borderColor: st.border }}>{institutionStatusLabel(r.status)}</span>
                   </div>
                   <span className="fcp-inst-student">{r.studentName || r.name || '—'}</span>
@@ -1403,7 +1403,15 @@ const FacultyCalendarPage = ({ onTabChange, role, mode = 'institution', openBloc
               ) : (
                 <>
                   {detailData.daySchedules.length > 0
-                    ? buildSlotGroups(detailData.daySchedules, detailData.dayRequests).map((group, gi) => (
+                    ? (() => {
+                        const slotGroups = buildSlotGroups(detailData.daySchedules, detailData.dayRequests);
+                        const matchedIds = new Set(slotGroups.flatMap(g => g.requests.map(r => r.id)));
+                        const unmatched = detailData.dayRequests.filter(r => !matchedIds.has(r.id));
+                        const followupReqs = unmatched.filter(r => r.isFollowup || r.status === 'Follow-up');
+                        const otherUnmatched = unmatched.filter(r => !r.isFollowup && r.status !== 'Follow-up');
+                        return (
+                          <>
+                            {slotGroups.map((group, gi) => (
                         <React.Fragment key={gi}>
                           <div className={`fcp-slot-row${selectedDayUnbookable ? ' fcp-slot-unbookable' : ''}`}>
                             <div className="fcp-slot-bar-row">
@@ -1483,7 +1491,57 @@ const FacultyCalendarPage = ({ onTabChange, role, mode = 'institution', openBloc
                             );
                           })}
                         </React.Fragment>
-                      ))
+                            ))}
+
+                            {followupReqs.length > 0 && (
+                              <div style={{ marginTop: '0.65rem', paddingTop: '0.55rem', borderTop: '1px dashed rgba(124, 58, 237, 0.35)' }}>
+                                <div style={{ padding: '0 1rem 0.35rem', fontSize: '0.7rem', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.07em', color: '#7C3AED' }}>
+                                  Follow-up Consultations
+                                </div>
+                                {followupReqs.map((r, ri) => {
+                                  const st = STATUS_STYLES['Follow-up'];
+                                  return (
+                                    <div key={r.id || ri} className="fcp-student-row" style={{ paddingLeft: '1rem', borderLeft: '3px solid #7C3AED', background: 'rgba(124, 58, 237, 0.04)' }}>
+                                      <div className="fcp-student-avatar" style={r.avatarColor ? { background: r.avatarColor, color: '#fff' } : {}}>
+                                        <span style={{ fontSize: '0.72rem', fontWeight: 700 }}>{getInitials(r.name || r.studentName)}</span>
+                                      </div>
+                                      <div className="fcp-student-info">
+                                        <span className="fcp-student-name">{r.name || r.studentName || '—'}</span>
+                                        {r.subject && <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)', display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.subject}</span>}
+                                        <span className="fcp-appt-badge" style={{ background: st.bg, color: st.color, borderColor: st.border }}>Follow-up</span>
+                                      </div>
+                                      <button className="fcp-view-btn" onClick={e => { e.stopPropagation(); onTabChange('Requests', getReqFilter(r.status), r.sourceId || r.id); }}>View</button>
+                                    </div>
+                                  );
+                                })}
+                              </div>
+                            )}
+
+                            {otherUnmatched.length > 0 && (
+                              <div style={{ marginTop: '0.65rem', paddingTop: '0.55rem', borderTop: '1px dashed var(--border-color, #e5e8f0)' }}>
+                                <div style={{ padding: '0 1rem 0.35rem', fontSize: '0.7rem', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.07em', color: 'var(--text-muted)' }}>
+                                  Other Consultations
+                                </div>
+                                {otherUnmatched.map((r, ri) => {
+                                  const st = STATUS_STYLES[r.status] || STATUS_STYLES.Cancelled;
+                                  return (
+                                    <div key={r.id || ri} className="fcp-student-row" style={{ paddingLeft: '1rem' }}>
+                                      <div className="fcp-student-avatar" style={r.avatarColor ? { background: r.avatarColor, color: '#fff' } : {}}>
+                                        <span style={{ fontSize: '0.72rem', fontWeight: 700 }}>{getInitials(r.name || r.studentName)}</span>
+                                      </div>
+                                      <div className="fcp-student-info">
+                                        <span className="fcp-student-name">{r.name || r.studentName || '—'}</span>
+                                        <span className="fcp-appt-badge" style={{ background: st.bg, color: st.color, borderColor: st.border }}>{statusLabel(r.status)}</span>
+                                      </div>
+                                      <button className="fcp-view-btn" onClick={e => { e.stopPropagation(); onTabChange('Requests', getReqFilter(r.status), r.sourceId || r.id); }}>View</button>
+                                    </div>
+                                  );
+                                })}
+                              </div>
+                            )}
+                          </>
+                        );
+                      })()
                     : detailData.dayRequests.map((r, idx) => {
                         const st = STATUS_STYLES[r.status] || STATUS_STYLES.Cancelled;
                         return (

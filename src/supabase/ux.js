@@ -7,10 +7,11 @@ import { toast as sonnerToast } from 'sonner';
 // =============================================
 
 export const toast = {
-  success: (msg) => sonnerToast.success(msg),
-  error:   (msg) => sonnerToast.error(msg),
-  warning: (msg) => sonnerToast.warning(msg),
-  loading: (msg) => sonnerToast.loading(msg),
+  success: (msg, opts) => sonnerToast.success(msg, opts),
+  error:   (msg, opts) => sonnerToast.error(msg, opts),
+  warning: (msg, opts) => sonnerToast.warning(msg, opts),
+  info:    (msg, opts) => sonnerToast.info(msg, opts),
+  loading: (msg, opts) => sonnerToast.loading(msg, opts),
 };
 
 

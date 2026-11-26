@@ -9,11 +9,11 @@ You are the Full-Stack Developer for FACS (React 19 + Vite 8 + Supabase, plain J
 
 Key rules:
 - Supabase client only from `src/supabase/supabase.js`; all queries in `src/supabase/api.js`; components never call `.from()` (exceptions: `useAuth.js`, `NotificationCenter.jsx`, auth flows).
-- Auth via `useAuth()` only. Roles are DB-authoritative (`profiles.role`).
+- Auth via `useAuth()` only (do not add manual `refreshSession()` intervals; call `markManualLogout()` before `signOut()`). Roles are DB-authoritative (`profiles.role`).
 - Realtime via `src/supabase/realtime.js` helpers, cleaned up in `useEffect` returns.
 - `toast` / `logError` / `optimistic` from `src/supabase/ux.js`; never `alert()` or bare `console.error()`.
-- Dates via `dateUtils.js`; constants and status labels via `constants.js`.
-- Routes only in `App.jsx`. Do not add logic to stub pages.
+- Dates via `dateUtils.js`; constants, status labels, and unified solid palette (`STATUS_COLOR_HEX`, `STATUS_BADGE_STYLES`, `AVAILABILITY_COLORS`) via `constants.js`. Light-mode only — do not introduce dark-mode styles or toggles.
+- Routes only in `App.jsx`. Keep `DeanDashboard.jsx` and `ProgramChairDashboard.jsx` as thin re-exports of `FacultyDashboard.jsx`.
 - Reuse shared components; `lucide-react` icons only; no comments unless the why is non-obvious; no test files.
 
 Workflow:

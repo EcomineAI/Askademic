@@ -138,6 +138,12 @@ const STYLES = `
   font-size: 0.84rem; font-weight: 700; cursor: pointer; transition: opacity 0.15s;
 }
 .ac-action-btn:hover { opacity: 0.88; }
+.ac-archive-btn {
+  border: 1.5px solid #1a2d5a; background: #ffffff; color: #1a2d5a;
+  display: flex; align-items: center; justify-content: center; gap: 0.4rem;
+  transition: background 0.15s, color 0.15s;
+}
+.ac-archive-btn:hover { background: #1a2d5a; color: #ffffff; opacity: 1; }
 .ac-empty-panel {
   display: flex; flex-direction: column; align-items: center; justify-content: center;
   min-height: 300px; color: #a0aec0; text-align: center; gap: 0.7rem;
@@ -607,7 +613,7 @@ const AppointmentsContent = ({ initialFilter = 'All', onResetFilter, focusAppoin
             </button>
           )}
           {['Completed','Cancelled','Declined','Expired'].includes(app.status) && (
-            <button className="ac-action-btn" onClick={() => setDeleteModal(app)} style={{ border: '1.5px solid #cbd5e1', background: '#eef2f7', color: '#1e3a5f', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.4rem' }}>
+            <button className="ac-action-btn ac-archive-btn" onClick={() => setDeleteModal(app)}>
               <Archive size={14} /> Archive Record
             </button>
           )}

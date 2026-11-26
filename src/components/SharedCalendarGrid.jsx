@@ -13,7 +13,7 @@ export const MONTH_NAMES = ['January','February','March','April','May','June','J
 export const calendarSharedStyles = `
 /* ── Shared calendar layout ── */
 .sc-wrapper {
-  height: 100%;
+  min-height: 100%;
   animation: scFadeIn 0.35s ease;
 }
 @keyframes scFadeIn {

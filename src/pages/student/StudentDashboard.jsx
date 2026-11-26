@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   Home, LayoutDashboard, Users, Calendar, CalendarDays, Info,
@@ -326,10 +326,12 @@ const dashStyles = `
 /* ── Content ── */
 .sd-content {
   flex: 1; min-height: 0; overflow-y: auto; padding: 1.6rem 2rem;
-  scrollbar-width: none; -ms-overflow-style: none;
-  zoom: 1.18;
+  scrollbar-width: thin; scrollbar-color: rgba(26,45,90,0.22) transparent;
 }
-.sd-content::-webkit-scrollbar { display: none; }
+.sd-content::-webkit-scrollbar { width: 6px; }
+.sd-content::-webkit-scrollbar-track { background: transparent; }
+.sd-content::-webkit-scrollbar-thumb { background: rgba(26,45,90,0.22); border-radius: 999px; }
+.sd-content::-webkit-scrollbar-thumb:hover { background: rgba(26,45,90,0.38); }
 
 /* ── Mobile topbar (hidden on desktop) ── */
 .sd-mobile-bar {
@@ -444,11 +446,7 @@ const dashStyles = `
 }
 /* Small laptop screens (1080p at 125% / 150% Windows scaling) */
 @media (pointer: fine) and (min-width: 769px) and (max-width: 1536px), (pointer: fine) and (min-width: 769px) and (max-height: 760px) {
-  .sd-content { zoom: 1.08; }
   .sd-icon-btn { width: 40px; height: 40px; }
-}
-@media (pointer: fine) and (min-width: 769px) and (max-width: 1280px), (pointer: fine) and (min-width: 769px) and (max-height: 640px) {
-  .sd-content { zoom: 1; }
 }
 @media (pointer: fine) and (min-width: 769px) and (max-height: 760px) {
   .sd-sidebar .sd-nav-item { padding-top: 0.5rem; padding-bottom: 0.5rem; margin-top: 0.05rem; margin-bottom: 0.05rem; }
@@ -556,7 +554,15 @@ const StudentDashboard = () => {
     localStorage.setItem('gcas_student_tab', tab);
   };
 
+  const contentRef = useRef(null);
+
+  useEffect(() => {
+    if (contentRef.current) contentRef.current.scrollTop = 0;
+  }, [activeTab]);
+
   const setTab = (tab) => {
+    setInitialFacultyId(null);
+    if (tab === 'Faculty') setFacultyMountKey(k => k + 1);
     setActiveTab(tab);
     localStorage.setItem('gcas_student_tab', tab);
   };
@@ -732,7 +738,7 @@ const StudentDashboard = () => {
           </div>
 
           {/* Content */}
-          <main className="sd-content">
+          <main className="sd-content" ref={contentRef}>
             <AnimatePresence mode="wait">
             <motion.div
               key={activeTab}
@@ -740,7 +746,7 @@ const StudentDashboard = () => {
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -6 }}
               transition={{ duration: 0.18, ease: 'easeOut' }}
-              style={{ height: '100%' }}
+              style={{ minHeight: '100%' }}
             >
             <ErrorBoundary key={activeTab}>
               {activeTab === 'Welcome'      && <WelcomeContent />}
@@ -753,7 +759,7 @@ const StudentDashboard = () => {
                   onFocusHandled={() => { setFocusAppointmentId(null); setFocusCalendarDate(null); }}
                 />
               )}
-              {activeTab === 'Faculty'      && <FacultyContent key={facultyMountKey} initialFacultyId={initialFacultyId} onTabChange={handleTabChange} />}
+              {activeTab === 'Faculty'      && <FacultyContent key={facultyMountKey} initialFacultyId={initialFacultyId} onInitialFacultyConsumed={() => setInitialFacultyId(null)} onTabChange={handleTabChange} />}
               {activeTab === 'Appointments' && (
                 <AppointmentsContent
                   initialFilter={initialFilter}

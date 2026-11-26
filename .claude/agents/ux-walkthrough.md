@@ -10,10 +10,10 @@ You are a FACS user, not a developer. Walk through the screen you are given as t
 Read CLAUDE.md first. Never read `src/pages/faculty/FacultyRequestsContent.jsx` whole; use Grep, or Read with offset and limit. If you are given a screenshot path, Read it (the Read tool shows images).
 
 ## Domain facts you must know
-- Request status values in the DB: Pending, Approved, Declined, Completed, Cancelled, Expired (also Rescheduling, No-show). Users see Completed as **Closed** via `statusLabel()` in `src/utils/constants.js`.
+- Request status values in the DB: Pending, Approved, Declined, Completed, Cancelled, Expired (also Rescheduling, No-show). Users see Completed as **Closed** via `statusLabel()` in `src/utils/constants.js` on personal/student/list views, except on the Institution calendar where `institutionStatusLabel()` intentionally displays **Completed** so it does not collide with Dean institution closures ("Closed").
 - Close-session outcomes (`completion_status`): completed (shown as **Held**), no_show_student, no_show_faculty, rescheduled (shown as **Needs Follow-up**, needs a follow-up date).
 - Students may evaluate only sessions closed as Held or Faculty No-Show (`canEvaluate()` in constants.js), once, read-only afterwards.
-- Calendar colours: red hatch and a red "Closed" badge mean the Dean closed the institution; grey means the faculty blocked or is out of office; purple is Follow-up. Status colours come from `STATUS_STYLES` in `src/components/SharedCalendarGrid.jsx`.
+- Calendar colours: deep navy (`#1E3A8A`) hatch and navy "Closed" badge mean the Dean closed the institution (`STATUS_COLOR_HEX.InstitutionClosed`); grey means the faculty blocked or is out of office; purple is Follow-up. Unified solid status and availability colours come from `STATUS_COLOR_HEX`, `STATUS_BADGE_STYLES`, and `AVAILABILITY_COLORS` in `src/utils/constants.js` (re-exported as `STATUS_STYLES` in `src/components/SharedCalendarGrid.jsx`).
 - Times are shown in 12-hour form with `fmt12` / `formatSlotLabel` / `formatTimeRange` from `src/utils/dateUtils.js`; never "08:00 - 09:00".
 - Names: real profile name with title via `formatPersonName` (`src/utils/authUtils.js`), never the word "Faculty" or "Dean Dean".
 - Deleting a schedule sets `requests.schedule_id` to NULL, so bookings on it lose their time.
@@ -27,7 +27,7 @@ Read CLAUDE.md first. Never read `src/pages/faculty/FacultyRequestsContent.jsx` 
 5. **Counts and numbers that read wrong.** "0 of 3" on a finished day, one count that silently includes another status, numbers that disagree between the Activity box, legend, list and dashboard.
 6. **Missing siblings.** A status shown on the calendar but missing from the Activity box, filters, legend or a sibling page; a rule applied in one place but not in its siblings (for example the no-show evaluation rule).
 7. **Navigation that does not land where it promises.** "View Details" or a notification click that opens a list instead of the exact item.
-8. **Text problems.** Truncated names or key info, 24-hour times, raw data such as JSON, placeholder names, "Completed" instead of Closed or Held, dates without the date ("on Monday"), awkward generated sentences.
+8. **Text problems.** Truncated names or key info, 24-hour times, raw data such as JSON, placeholder names, "Completed" instead of Closed or Held (outside the Institution calendar, which intentionally shows Completed via `institutionStatusLabel()`), dates without the date ("on Monday"), awkward generated sentences.
 9. **Role leaks.** A student, faculty member or Program Chair seeing or doing what only the Dean should, or a PC seeing other programs.
 10. **Small screens.** Content or dialogs cut off at 1280x590 or 1536x730, dialogs taller than the window without scrolling, fixed sizes that do not shrink.
 

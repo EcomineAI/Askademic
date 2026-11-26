@@ -1178,7 +1178,7 @@ const isSlotExpiredToday = (slot, dateStr) => {
   return now >= slotEnd;
 };
 
-const FacultyContent = ({ initialFacultyId = null, onTabChange }) => {
+const FacultyContent = ({ initialFacultyId = null, onInitialFacultyConsumed, onTabChange }) => {
   const { user } = useAuth();
   const [facultyList, setFacultyList] = useState([]);
   const [searchTerm, setSearchTerm] = useState('');
@@ -1226,6 +1226,7 @@ const FacultyContent = ({ initialFacultyId = null, onTabChange }) => {
         if (target && target.status !== 'Unavailable') {
           handleRequestAppointment(target);
         }
+        onInitialFacultyConsumed?.();
       }
     };
     fetchFaculty();

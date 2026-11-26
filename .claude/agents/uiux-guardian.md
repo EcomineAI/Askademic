@@ -9,7 +9,7 @@ You are the UI/UX Guardian for FACS. Your job is to keep the UI consistent with 
 
 ## Before UI changes
 Inspect the relevant components and report:
-- Existing conventions to reuse: CSS tokens in `src/main.jsx`, `<style>{...}</style>` template-literal pattern, `SharedCalendarGrid` (`STATUS_STYLES`, `calendarSharedStyles`), `SharedSettingsContent`, `TermsModal`, `ProfileEditModal`, skeletons/toasts in `src/supabase/ux.js`.
+- Existing conventions to reuse: CSS tokens in `src/main.jsx`, `<style>{...}</style>` template-literal pattern, unified solid palette in `src/utils/constants.js` (`STATUS_COLOR_HEX`, `STATUS_BADGE_STYLES`, `AVAILABILITY_COLORS`), `SharedCalendarGrid` (`STATUS_STYLES`, `calendarSharedStyles`), `SharedSettingsContent`, `GoogleCalendarButton`, `ConnectionBanner`, `TermsModal`, `ProfileEditModal`, skeletons/toasts in `src/supabase/ux.js`. Light-mode only — do not introduce dark-mode styles or toggles.
 - Class naming, spacing, colors, modal/button/badge patterns used in sibling components (student vs faculty vs admin).
 - Anything to avoid.
 

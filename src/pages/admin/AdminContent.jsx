@@ -142,6 +142,15 @@ const buildWeekBuckets = (requests, from, to) => {
   });
 };
 
+const formatCompletionOutcome = (r) => {
+  if (r.status !== 'Completed') return 'N/A';
+  const cs = r.completionStatus;
+  if (cs === 'rescheduled') return 'Follow-up Needed';
+  if (cs === 'no_show_student') return 'Student No-Show';
+  if (cs === 'no_show_faculty') return 'Faculty No-Show';
+  return 'Completed (Held)';
+};
+
 // ── CSV export ────────────────────────────────────────────────────────────────
 const exportCSV = (requests, profiles) => {
   const nameMap = profiles.reduce((m, p) => { m[p.id] = p.full_name; return m; }, {});
@@ -153,8 +162,8 @@ const exportCSV = (requests, profiles) => {
       r.subject || '', r.createdAt || '',
     ]),
   ];
-  const csv = rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
-  const blob = new Blob([csv], { type: 'text/csv' });
+  const csv = '\uFEFF' + rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\r\n');
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
   const url  = URL.createObjectURL(blob);
   const a = document.createElement('a'); a.href = url;
   a.download = `requests_${isoDate(new Date())}.csv`; a.click();
@@ -732,7 +741,6 @@ const adminStyles = `
   border-bottom: 1px solid var(--border-color); vertical-align: middle;
 }
 .appt-table tr:last-child td { border-bottom: none; }
-.appt-table tr:hover td { background: var(--bg-primary); }
 
 .appt-student-name { font-weight: 700; color: var(--text-primary); }
 .appt-student-prog { font-size: 0.68rem; color: var(--text-muted); margin-top: 1px; }
@@ -868,7 +876,6 @@ const AdminContent = ({
 
   // Ratings tab
   const [ratingFacultyId,  setRatingFacultyId]  = useState(null);
-  const [includeOwnEvals,  setIncludeOwnEvals]  = useState(true);
   const [pcReportModal,    setPCReportModal]     = useState(null);
   const [pcRemarks,        setPCRemarks]         = useState('');
   const [deanModal,        setDeanModal]         = useState(null);
@@ -1147,8 +1154,8 @@ const AdminContent = ({
         ];
       }),
     ];
-    const csv  = rows.map(row => row.map(v => `"${String(v).replace(/"/g,'""')}"`).join(',')).join('\n');
-    const blob = new Blob([csv], { type: 'text/csv' });
+    const csv  = '\uFEFF' + rows.map(row => row.map(v => `"${String(v).replace(/"/g,'""')}"`).join(',')).join('\r\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
     const url  = URL.createObjectURL(blob);
     const a = document.createElement('a'); a.href = url;
     a.download = `appointments_${today}_${activeFilters}.csv`; a.click();
@@ -1157,10 +1164,24 @@ const AdminContent = ({
 
   useEffect(() => { setApptPage(1); }, [apptSearch, apptStatus, apptDatePreset, apptCustomFrom, apptCustomTo, programFilter]);
 
-  const exportMonthlyCSV = () => {
+  const prevMonthDate = new Date();
+  prevMonthDate.setDate(1);
+  prevMonthDate.setMonth(prevMonthDate.getMonth() - 1);
+  const prevMonth = `${prevMonthDate.getFullYear()}-${String(prevMonthDate.getMonth() + 1).padStart(2, '0')}`;
+  const prevMonthLabel = prevMonthDate.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+  const prevMonthHasRecords = requests.some(r => (r.date || r.createdAt?.split('T')[0] || '').startsWith(prevMonth));
+  const [backupBannerDismissed, setBackupBannerDismissed] = useState(() => {
+    try {
+      return localStorage.getItem(`askademic_backup_dismissed_${user?.id}_${prevMonth}`) === '1'
+        || localStorage.getItem(`askademic_backup_exported_${user?.id}_${prevMonth}`) === '1';
+    } catch { return false; }
+  });
+
+  const exportMonthlyCSV = (targetMonthArg) => {
+    const targetMonth = typeof targetMonthArg === 'string' && /^\d{4}-\d{2}$/.test(targetMonthArg) ? targetMonthArg : reportMonth;
     const monthReqs = requests.filter(r => {
       const d = r.date || r.createdAt?.split('T')[0] || '';
-      return d.startsWith(reportMonth);
+      return d.startsWith(targetMonth);
     });
     const total = monthReqs.length;
     const approved = monthReqs.filter(r => r.status === 'Approved').length;
@@ -1170,14 +1191,14 @@ const AdminContent = ({
     const facNoShow = monthReqs.filter(r => r.completionStatus === 'no_show_faculty').length;
     const stuNoShow = monthReqs.filter(r => r.completionStatus === 'no_show_student').length;
     const rows = [
-      ['Monthly Consultation Report', reportMonth],
+      ['Monthly Consultation Report', targetMonth],
       ['Total', total, 'Approved', approved, 'Declined', declined, 'Pending', pending, 'Completed', completed, 'Faculty No-Show', facNoShow, 'Student No-Show', stuNoShow],
       [],
       ['ID', 'Status', 'Completion Outcome', 'Date', 'Student', 'Student ID', 'Faculty', 'Department', 'Subject', 'Created At'],
       ...monthReqs.map(r => [
         r.id,
         r.status,
-        r.completionStatus || '—',
+        formatCompletionOutcome(r),
         r.date || '—',
         r.studentName || '—',
         r.studentNo || '—',
@@ -1187,15 +1208,17 @@ const AdminContent = ({
         r.createdAt?.split('T')[0] || '—',
       ]),
     ];
-    const csv = rows.map(row => row.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
-    const blob = new Blob([csv], { type: 'text/csv' });
+    const csv = '\uFEFF' + rows.map(row => row.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\r\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `monthly_report_${reportMonth}.csv`;
+    a.download = `monthly_report_${targetMonth}.csv`;
     a.click();
     URL.revokeObjectURL(url);
-    toast.success(`Exported ${reportMonth} report (${total} records).`);
+    try { localStorage.setItem(`askademic_backup_exported_${user?.id}_${targetMonth}`, '1'); } catch { /* ignore */ }
+    if (targetMonth === prevMonth) setBackupBannerDismissed(true);
+    toast.success(`Exported ${targetMonth} report (${total} records).`);
   };
 
   // ── Derived: ratings tab ──────────────────────────────────────────────────
@@ -1236,6 +1259,11 @@ const AdminContent = ({
   const handleDeanIntervention = async () => {
     if (!deanNoteText.trim()) { toast.error('Please add an intervention note.'); return; }
     const { req } = deanModal;
+    if (req.deanNotes) {
+      toast.info('Intervention note has already been recorded and cannot be edited.');
+      setDeanModal(null);
+      return;
+    }
     if (req.facultyId === user?.id) {
       toast.error('Conflict of interest: you cannot add intervention notes on your own consultation.');
       return;
@@ -1322,6 +1350,38 @@ const AdminContent = ({
     { id: 'ratings',      label: 'Ratings',      icon: Star, badge: unresolvedFlags },
     ...(isPC ? [{ id: 'feedback', label: 'Feedback', icon: MessageSquare }] : []),
   ];
+
+  const backupBanner = !backupBannerDismissed && prevMonthHasRecords ? (
+    <div style={{
+      display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.75rem',
+      padding: '0.75rem 1rem', borderRadius: 12, marginBottom: tab === 'reports' ? '1rem' : 0,
+      background: '#eff6ff', border: '1.5px solid #bfdbfe', color: '#1e3a8a',
+    }}>
+      <div style={{ fontSize: '0.82rem', fontWeight: 600 }}>
+        <strong>Monthly Backup Reminder:</strong> Export <strong>{prevMonthLabel}</strong> consultation records as a CSV backup.
+      </div>
+      <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+        <button
+          type="button"
+          className="admin-export-btn"
+          style={{ background: '#1e3a8a', color: '#fff', borderColor: '#1e3a8a' }}
+          onClick={() => exportMonthlyCSV(prevMonth)}
+        >
+          <Download size={14} /> Export {prevMonthLabel} CSV
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            try { localStorage.setItem(`askademic_backup_dismissed_${user?.id}_${prevMonth}`, '1'); } catch { /* ignore */ }
+            setBackupBannerDismissed(true);
+          }}
+          style={{ background: 'transparent', border: 'none', color: '#475569', fontSize: '0.78rem', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', padding: '0.25rem 0.5rem' }}
+        >
+          Dismiss
+        </button>
+      </div>
+    </div>
+  ) : null;
 
   return (
     <div className="admin-container">
@@ -1414,6 +1474,8 @@ const AdminContent = ({
               <p className="adm-ov-date">{new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}</p>
             </div>
           </div>
+
+          {backupBanner}
 
           {/* Dark Navy Hero Banner */}
           <section className="adm-hero-banner" aria-label="Dashboard summary">
@@ -1958,6 +2020,7 @@ const AdminContent = ({
       {/* ── REPORTS TAB ── */}
       {tab === 'reports' && (
         <>
+          {backupBanner}
           {/* Filters */}
           <div className="admin-section" style={{ marginBottom: '1rem' }}>
             <p className="admin-section-title" style={{ marginBottom: '0.75rem' }}>Filters</p>
@@ -2064,7 +2127,7 @@ const AdminContent = ({
         const isEvalRow = (r) => r.status === 'Completed' && (r.satisfactionRating || r.completionStatus === 'no_show_faculty') && r.completionStatus !== 'no_show_student';
         const exportableEvaluations = (() => {
           const base = requests.filter(isEvalRow);
-          if (!isDean || !includeOwnEvals || !user?.id) {
+          if (!isDean || !user?.id) {
             return [...base].sort((a, b) => (b.date || '').localeCompare(a.date || ''));
           }
           const byId = new Map(base.map(r => [r.id, r]));
@@ -2179,7 +2242,7 @@ const AdminContent = ({
 </head>
 <body>
   <h1>Askademic — Faculty Evaluation Report</h1>
-  <div class="meta">Scope: ${esc(scopeText)} · Generated ${esc(new Date().toLocaleString())}${isDean ? (includeOwnEvals ? ' · Includes Dean own evaluations' : ' · Excludes Dean own evaluations') : ''}</div>
+  <div class="meta">Scope: ${esc(scopeText)} · Generated ${esc(new Date().toLocaleString())}</div>
   <div class="stats">
     <div class="stat"><strong>Total Records:</strong> ${exportableEvaluations.length}</div>
     <div class="stat"><strong>Rated Sessions:</strong> ${ratedOnly.length}</div>
@@ -2201,25 +2264,13 @@ const AdminContent = ({
 
         return (
         <>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.75rem', flexWrap: 'wrap', marginBottom: '1rem' }}>
-            {isDean ? (
-              <label style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem', fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-primary)', cursor: 'pointer' }}>
-                <input
-                  type="checkbox"
-                  checked={includeOwnEvals}
-                  onChange={e => setIncludeOwnEvals(e.target.checked)}
-                />
-                Include my own evaluations in export
-              </label>
-            ) : <span />}
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
-              <button type="button" className="admin-export-btn" onClick={exportEvaluationsCSV}>
-                <Download size={15} strokeWidth={1.5} aria-hidden="true" /> Export CSV
-              </button>
-              <button type="button" className="admin-export-btn" onClick={exportEvaluationsPDF}>
-                <Printer size={15} strokeWidth={1.5} aria-hidden="true" /> Export PDF
-              </button>
-            </div>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: '0.5rem', flexWrap: 'wrap', marginBottom: '1rem' }}>
+            <button type="button" className="admin-export-btn" onClick={exportEvaluationsCSV}>
+              <Download size={15} strokeWidth={1.5} aria-hidden="true" /> Export CSV
+            </button>
+            <button type="button" className="admin-export-btn" onClick={exportEvaluationsPDF}>
+              <Printer size={15} strokeWidth={1.5} aria-hidden="true" /> Export PDF
+            </button>
           </div>
 
           {/* Summary cards */}
@@ -2317,11 +2368,16 @@ const AdminContent = ({
                                         View only — own evaluation
                                       </span>
                                     )}
-                                    {!isPC && isFlagged && !isOwnConsultation && (
-                                      <button onClick={() => { setDeanModal({ req }); setDeanNoteText(req.deanNotes || ''); }}
+                                    {!isPC && isFlagged && !isOwnConsultation && !hasDeanNote && (
+                                      <button onClick={() => { setDeanModal({ req }); setDeanNoteText(''); }}
                                         style={{ display: 'flex', alignItems: 'center', gap: 4, padding: '0.35rem 0.7rem', borderRadius: 7, border: '1.5px solid #c4b5fd', background: '#f5f3ff', color: '#6d28d9', fontSize: '0.75rem', fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}>
-                                        <MessageSquare size={11} /> {hasDeanNote ? 'Edit Note' : 'Add Note'}
+                                        <MessageSquare size={11} /> Add Note
                                       </button>
+                                    )}
+                                    {!isPC && isFlagged && !isOwnConsultation && hasDeanNote && (
+                                      <span style={{ fontSize: '0.72rem', color: '#6d28d9', fontWeight: 700, padding: '0.32rem 0.65rem', borderRadius: 7, background: '#f5f3ff', border: '1px solid #ddd6fe' }}>
+                                        Note recorded
+                                      </span>
                                     )}
                                   </div>
                                 </div>

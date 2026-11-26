@@ -186,10 +186,11 @@ const requestStyles = `
 }
 .frc-btn-complete:hover { background: #1a2d5a; color: #fff; }
 .frc-btn-archive {
-  background: #eef2f7; color: #1e3a5f;
-  border: 1.5px solid #cbd5e1; font-size: 0.76rem; font-weight: 700;
+  background: #ffffff; color: #1a2d5a;
+  border: 1.5px solid #1a2d5a; font-size: 0.76rem; font-weight: 700;
+  transition: background 0.15s, color 0.15s;
 }
-.frc-btn-archive:hover { background: #1a2d5a; border-color: #1a2d5a; color: #fff; }
+.frc-btn-archive:hover { background: #1a2d5a; border-color: #1a2d5a; color: #ffffff; }
 
 /* Empty state */
 .frc-empty {

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Bell, X, Check, Calendar, AlertTriangle, Clock, Trash2 } from 'lucide-react';
 import { supabase } from '../supabase/supabase';
 import { formatTimeAgo, getInitials } from '../utils/dateUtils';
@@ -82,6 +82,12 @@ const NotificationCenter = ({ userId, isOpen, onClose, role = 'Student', onNotif
   const [filter, setFilter]               = useState('All');
   const [confirmClear, setConfirmClear]   = useState(false);
   const [clearing, setClearing]           = useState(false);
+  const seenNotifIdsRef                   = useRef(new Set());
+  const onNotificationClickRef            = useRef(onNotificationClick);
+
+  useEffect(() => {
+    onNotificationClickRef.current = onNotificationClick;
+  }, [onNotificationClick]);
 
   useEffect(() => { if (!isOpen) setConfirmClear(false); }, [isOpen]);
 
@@ -92,14 +98,38 @@ const NotificationCenter = ({ userId, isOpen, onClose, role = 'Student', onNotif
       .channel(`push-notif-${userId}`)
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'notifications', filter: `user_id=eq.${userId}` },
         async (payload) => {
-          showOsNotification(payload.new);
+          const n = payload.new;
+          showOsNotification(n);
           playNotifSound();
+          if (n?.id && !seenNotifIdsRef.current.has(n.id)) {
+            seenNotifIdsRef.current.add(n.id);
+            const meta = getTypeMeta(n.type);
+            const toastFn =
+              n.type === 'approved' || n.type === 'institution_reopened'
+                ? toast.success
+                : n.type === 'declined' || n.type === 'cancelled' || n.type === 'institution_closed'
+                  ? toast.error
+                  : n.type === 'pc_report' || n.type === 'expired'
+                    ? toast.warning
+                    : toast.info;
+            toastFn(meta.label, {
+              description: n.message,
+              duration: 6000,
+              action: {
+                label: 'View',
+                onClick: () => {
+                  markAsRead(n.id);
+                  onNotificationClickRef.current?.(n);
+                },
+              },
+            });
+          }
           let senderProfile = null;
-          if (payload.new.sender_id) {
-            const { data } = await supabase.from('profiles').select('id, avatar_url, avatar_color, full_name').eq('id', payload.new.sender_id).single();
+          if (n.sender_id) {
+            const { data } = await supabase.from('profiles').select('id, avatar_url, avatar_color, full_name').eq('id', n.sender_id).single();
             senderProfile = data || null;
           }
-          setNotifications(prev => [{ ...payload.new, senderProfile }, ...prev]);
+          setNotifications(prev => [{ ...n, senderProfile }, ...prev]);
         })
       .subscribe();
     return () => { supabase.removeChannel(pushChannel); };

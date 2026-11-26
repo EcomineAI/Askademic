@@ -26,6 +26,7 @@ import AdminContent from '../admin/AdminContent';
 const facultyDashStyles = `
 /* ── Faculty dashboard token bridge ── */
 .faculty-dashboard-wrapper {
+  --fac-header-h: 82px;
   --sidebar-bg:     #00004e;
   --sidebar-hover:  rgba(255,255,255,0.07);
   --sidebar-active: #1e3a6e;
@@ -169,6 +170,7 @@ const facultyDashStyles = `
 
 
 .faculty-dashboard-wrapper {
+  --fac-header-h: 82px;
   position: fixed;
   inset: 0;
   background: var(--main-bg, #f0f2f8);
@@ -204,7 +206,10 @@ const facultyDashStyles = `
   display: flex;
   align-items: center;
   gap: 0.8rem;
-  padding: 1.6rem 1.3rem 1.2rem 1.3rem;
+  height: var(--fac-header-h);
+  min-height: var(--fac-header-h);
+  box-sizing: border-box;
+  padding: 0 1.3rem;
   border-bottom: 1px solid var(--sidebar-border, rgba(255,255,255,0.1));
   margin-bottom: 0.7rem;
   flex-shrink: 0;
@@ -260,13 +265,13 @@ const facultyDashStyles = `
 
 /* ── Sidebar collapsed (default) ── */
 .fac-sidebar .fac-sidebar-brand {
-  padding: 1.2rem 0 1.2rem calc((68px - 36px) / 2);
+  padding: 0 0 0 calc((68px - 36px) / 2);
   gap: 0.8rem;
   transition: padding 0.28s cubic-bezier(0.4,0,0.2,1);
 }
 .fac-sidebar .fac-sidebar-brand img { width: 36px; height: 36px; object-fit: contain; flex-shrink: 0; display: block; }
 .fac-sidebar:hover .fac-sidebar-brand {
-  padding: 1.4rem 1.3rem 1.1rem 1.3rem;
+  padding: 0 1.3rem;
 }
 
 .fac-sidebar .fac-sidebar-brand-text,
@@ -468,11 +473,13 @@ const facultyDashStyles = `
 .fac-topbar {
   position: relative;
   z-index: 20;
-  height: auto;
+  height: var(--fac-header-h);
+  min-height: var(--fac-header-h);
+  box-sizing: border-box;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 1.4rem 2rem;
+  padding: 0 2rem;
   background: var(--topbar-bg, #ffffff);
   border-bottom: 1px solid var(--topbar-border, #e5e8f0);
   flex-shrink: 0;
@@ -486,8 +493,9 @@ const facultyDashStyles = `
   padding-left: calc(272px - 68px + 2rem);
 }
 .fac-topbar.fac-topbar-compact {
-  padding: 0.72rem 2rem;
-  min-height: 54px;
+  padding: 0 2rem;
+  height: var(--fac-header-h);
+  min-height: var(--fac-header-h);
 }
 .fac-breadcrumb {
   font-size: 0.8rem;
@@ -966,7 +974,6 @@ const facultyDashStyles = `
 /* Small laptop screens (1080p at 125% / 150% Windows scaling) */
 @media (pointer: fine) and (min-width: 769px) and (max-width: 1536px), (pointer: fine) and (min-width: 769px) and (max-height: 760px) {
   .faculty-main-content { zoom: 1.08; }
-  .fac-topbar { padding-top: 0.7rem; padding-bottom: 0.7rem; }
   .fac-topbar-icon-btn { width: 40px; height: 40px; }
 }
 @media (pointer: fine) and (min-width: 769px) and (max-width: 1280px), (pointer: fine) and (min-width: 769px) and (max-height: 640px) {
@@ -975,7 +982,7 @@ const facultyDashStyles = `
 @media (pointer: fine) and (min-width: 769px) and (max-height: 760px) {
   .fac-sidebar .fac-nav-item,
   .fac-sidebar.fac-sidebar-expanded .fac-nav-item { padding-top: 0.48rem; padding-bottom: 0.48rem; margin-top: 0.05rem; margin-bottom: 0.05rem; }
-  .fac-sidebar .fac-sidebar-brand, .fac-sidebar:hover .fac-sidebar-brand { padding-top: 0.8rem; padding-bottom: 0.7rem; margin-bottom: 0.35rem; }
+  .fac-sidebar .fac-sidebar-brand, .fac-sidebar:hover .fac-sidebar-brand { margin-bottom: 0.35rem; }
   .fac-sidebar:hover .fac-nav-item,
   .fac-sidebar.fac-sidebar-expanded:hover .fac-nav-item { padding-top: 0.48rem; padding-bottom: 0.48rem; margin-top: 0.05rem; margin-bottom: 0.05rem; }
   .fac-section-label,

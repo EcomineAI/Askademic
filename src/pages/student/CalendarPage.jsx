@@ -23,7 +23,6 @@ const CalendarPage = ({ onTabChange, focusAppointmentId = null, focusDate = null
   const [selectedDate, setSelectedDate] = useState(null);
   const [statusFilter, setStatusFilter] = useState('All');
   const [highlightedApptId, setHighlightedApptId] = useState(null);
-  const [popover, setPopover] = useState(null);
   const [detailsGlow, setDetailsGlow] = useState(false);
   const pendingGlowRef = useRef(false);
   const detailsRef = useRef(null);
@@ -145,23 +144,14 @@ const CalendarPage = ({ onTabChange, focusAppointmentId = null, focusDate = null
     return 'History';
   };
 
-  const openPopover = (e, r) => {
-    e.stopPropagation();
-    const rect = e.currentTarget.getBoundingClientRect();
-    let x = rect.left;
-    let y = rect.bottom + 8;
-    if (x + 295 > window.innerWidth) x = window.innerWidth - 300;
-    if (y + 270 > window.innerHeight) y = rect.top - 275;
-    setPopover({ request: r, x, y });
-  };
-  const closePopover = () => setPopover(null);
-
   useEffect(() => {
-    if (!popover) return;
-    const handler = (e) => { if (!e.target.closest('.sc-popover')) closePopover(); };
-    document.addEventListener('mousedown', handler);
-    return () => document.removeEventListener('mousedown', handler);
-  }, [popover]);
+    if (!highlightedApptId) return;
+    const t1 = setTimeout(() => {
+      document.getElementById(`cal-appt-${highlightedApptId}`)?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }, 60);
+    const t2 = setTimeout(() => setHighlightedApptId(null), 2500);
+    return () => { clearTimeout(t1); clearTimeout(t2); };
+  }, [highlightedApptId, selectedDate]);
 
   // Skeleton cells shown while data loads
   const skeletonCells = Array.from({ length: 35 }, (_, i) => (
@@ -219,7 +209,11 @@ const CalendarPage = ({ onTabChange, focusAppointmentId = null, focusDate = null
                       key={r.id || idx}
                       className="sc-pill"
                       style={{ background: st.bg, color: st.color, borderColor: st.border, '--pill-dot': 'rgba(255,255,255,0.85)' }}
-                      onClick={(e) => openPopover(e, r)}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setSelectedDate(dateStr);
+                        setHighlightedApptId(r.id);
+                      }}
                       title={`${r.name} · ${statusLabel(r.status)}`}
                     >
                       <span className="sc-pill-name">{r.name}</span>
@@ -289,39 +283,6 @@ const CalendarPage = ({ onTabChange, focusAppointmentId = null, focusDate = null
           onToday={goToday}
           onFilterChange={setStatusFilter}
         />
-
-        {/* ── Pill popover ── */}
-        {popover && (() => {
-          const r = popover.request;
-          const st = STATUS_STYLES[r.status] || STATUS_STYLES.Cancelled;
-          const timeLabel = r.startTime && r.endTime
-            ? `${fmt12(r.startTime)} – ${fmt12(r.endTime)}`
-            : r.time || 'TBD';
-          return (
-            <>
-              <div className="sc-popover-overlay" onClick={closePopover} />
-              <div className="sc-popover" style={{ left: popover.x, top: popover.y }}>
-                <div className="sc-popover-header">
-                  <span className="sc-popover-title">{r.name}</span>
-                  <button className="sc-popover-close" onClick={closePopover}>×</button>
-                </div>
-                <div className="sc-popover-row">
-                  <span className="sc-popover-badge" style={{ background: st.bg, color: st.color, borderColor: st.border }}>
-                    {statusLabel(r.status)}
-                  </span>
-                </div>
-                <div className="sc-popover-row">{timeLabel}</div>
-                {r.subject && <div className="sc-popover-row" style={{ color: 'var(--text-muted)', fontStyle: 'italic' }}>{r.subject}</div>}
-                <button
-                  className="sc-popover-action"
-                  onClick={() => { closePopover(); onTabChange('Appointments', getApptFilter(r.status), r.sourceId || r.id); }}
-                >
-                  View Details
-                </button>
-              </div>
-            </>
-          );
-        })()}
 
         {/* ── Right: Sidebar ── */}
         <div className="sc-right">
