@@ -76,7 +76,7 @@ const playNotifSound = () => {
   } catch { /* ignore */ }
 };
 
-const NotificationCenter = ({ userId, isOpen, onClose, role = 'Student', onNotificationClick }) => {
+const NotificationCenter = ({ userId, isOpen, onClose, role = 'Student', onNotificationClick, onUnreadChange }) => {
   const [notifications, setNotifications] = useState([]);
   const [loading, setLoading]             = useState(true);
   const [filter, setFilter]               = useState('All');
@@ -84,10 +84,15 @@ const NotificationCenter = ({ userId, isOpen, onClose, role = 'Student', onNotif
   const [clearing, setClearing]           = useState(false);
   const seenNotifIdsRef                   = useRef(new Set());
   const onNotificationClickRef            = useRef(onNotificationClick);
+  const onUnreadChangeRef                 = useRef(onUnreadChange);
 
   useEffect(() => {
     onNotificationClickRef.current = onNotificationClick;
   }, [onNotificationClick]);
+
+  useEffect(() => {
+    onUnreadChangeRef.current = onUnreadChange;
+  }, [onUnreadChange]);
 
   useEffect(() => { if (!isOpen) setConfirmClear(false); }, [isOpen]);
 
@@ -130,6 +135,9 @@ const NotificationCenter = ({ userId, isOpen, onClose, role = 'Student', onNotif
             senderProfile = data || null;
           }
           setNotifications(prev => [{ ...n, senderProfile }, ...prev]);
+          if (!n?.is_read) {
+            onUnreadChangeRef.current?.(c => (typeof c === 'number' ? c + 1 : 1));
+          }
         })
       .subscribe();
     return () => { supabase.removeChannel(pushChannel); };
@@ -150,6 +158,11 @@ const NotificationCenter = ({ userId, isOpen, onClose, role = 'Student', onNotif
           (profiles || []).forEach(p => { profileMap[p.id] = p; });
         }
         setNotifications(data.map(n => ({ ...n, senderProfile: profileMap[n.sender_id] || null })));
+        if (data.length === 0) {
+          onUnreadChangeRef.current?.(0);
+        } else if (data.length < 20) {
+          onUnreadChangeRef.current?.(data.filter(n => !n.is_read).length);
+        }
       }
       setLoading(false);
     };
@@ -158,12 +171,19 @@ const NotificationCenter = ({ userId, isOpen, onClose, role = 'Student', onNotif
 
   const markAsRead = async (id) => {
     await supabase.from('notifications').update({ is_read: true }).eq('id', id);
-    setNotifications(prev => prev.map(n => n.id === id ? { ...n, is_read: true } : n));
+    setNotifications(prev => {
+      const target = prev.find(n => n.id === id);
+      if (target && !target.is_read) {
+        onUnreadChangeRef.current?.(c => Math.max(0, (typeof c === 'number' ? c : 0) - 1));
+      }
+      return prev.map(n => n.id === id ? { ...n, is_read: true } : n);
+    });
   };
 
   const markAllAsRead = async () => {
     await supabase.from('notifications').update({ is_read: true }).eq('user_id', userId).eq('is_read', false);
     setNotifications(prev => prev.map(n => ({ ...n, is_read: true })));
+    onUnreadChangeRef.current?.(0);
   };
 
   const clearAll = async () => {
@@ -174,6 +194,7 @@ const NotificationCenter = ({ userId, isOpen, onClose, role = 'Student', onNotif
     setConfirmClear(false);
     if (error) { logError('[notif] clear failed:', error); toast.error('Could not clear notifications.'); return; }
     setNotifications([]);
+    onUnreadChangeRef.current?.(0);
   };
 
   if (!isOpen) return null;

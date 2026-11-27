@@ -1147,14 +1147,14 @@ const FacultyDashboard = () => {
   // Notification Listener for unread count
   useEffect(() => {
     if (!user) return;
-    
+
     const fetchUnread = async () => {
-      const { count } = await supabase
+      const { count, error } = await supabase
         .from('notifications')
         .select('*', { count: 'exact', head: true })
         .eq('user_id', user.id)
         .eq('is_read', false);
-      setUnreadCount(count || 0);
+      if (!error) setUnreadCount(count || 0);
     };
     fetchUnread();
 
@@ -1164,9 +1164,9 @@ const FacultyDashboard = () => {
         fetchUnread();
       })
       .subscribe();
-    
+
     return () => { supabase.removeChannel(channel); };
-  }, [user]);
+  }, [user, isNotifOpen]);
 
   const openProfileModal = () => setShowProfileModal(true);
 
@@ -1590,6 +1590,7 @@ const FacultyDashboard = () => {
           userId={user?.id}
           isOpen={isNotifOpen}
           onClose={() => setIsNotifOpen(false)}
+          onUnreadChange={setUnreadCount}
           role={isDeanRole ? 'Dean' : isPCRole ? 'Program Chair' : 'Faculty'}
           onNotificationClick={(notif) => {
             if (notif.request_id) {

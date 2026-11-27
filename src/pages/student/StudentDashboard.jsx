@@ -517,17 +517,17 @@ const StudentDashboard = () => {
   useEffect(() => {
     if (!user) return;
     const fetchUnread = async () => {
-      const { count } = await supabase
+      const { count, error } = await supabase
         .from('notifications').select('*', { count: 'exact', head: true })
         .eq('user_id', user.id).eq('is_read', false);
-      setUnreadCount(count || 0);
+      if (!error) setUnreadCount(count || 0);
     };
     fetchUnread();
     const channel = supabase.channel('notif-count-stu')
       .on('postgres_changes', { event: '*', schema: 'public', table: 'notifications', filter: `user_id=eq.${user.id}` }, () => fetchUnread())
       .subscribe();
     return () => { supabase.removeChannel(channel); };
-  }, [user]);
+  }, [user, isNotifOpen]);
 
   const handleProfileSaved = (saved) => {
     // ProfileContext already applied the optimistic update; just merge into local profileData copy
@@ -869,6 +869,7 @@ const StudentDashboard = () => {
           userId={user?.id}
           isOpen={isNotifOpen}
           onClose={() => setIsNotifOpen(false)}
+          onUnreadChange={setUnreadCount}
           onNotificationClick={(notif) => {
             if (!notif.request_id) return;
             setFocusAppointmentId(notif.request_id);
